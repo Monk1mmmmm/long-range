@@ -1183,6 +1183,8 @@
     "altitude": 12
    },
    "vision": 30,
+   "spot_time": 5,
+   "spot_time_moving": 0.5,
    "binoculars": {
     "range": 150,
     "angle": 20,
@@ -1262,6 +1264,8 @@
     "altitude": 8
    },
    "vision": 20,
+   "spot_time": 5,
+   "spot_time_moving": 0.5,
    "weapons": [
     {
      "name": "Shaped Charge",

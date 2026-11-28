@@ -630,7 +630,7 @@ fn ferry_state(d: &crate::data::UnitDef, orders: &[Order]) -> (Option<V2>, Optio
 // "Counter-battery" line. Answer to mortar spam: Pikes out-range tanks (realistic: 120 mm mortar reaches
 // 7 km), but every volley gives them away.
 // **Spotting delay** (unit JSON `spot_time` / `spot_time_moving`, seconds; 0 = seen at once, default: tanks,
-// buildings; three troopers: 5 / 0.5): unit with either is only `seen` by team once that team has had it in
+// buildings; troopers and recon/strike drones: 5 / 0.5): unit with either is only `seen` by team once that team has had it in
 // view (range + line of sight) that long. `Intel.spot[team]` (snapshotted) counts up to `sim::SPOTTED`
 // in `visibility`: at moving rate while it moves or weapon is reloading (`Cen::firing`), at hiding rate
 // while still; out of view it drains over `rules.spot_forget` (3 s). Within `rules.near_sight` seen at

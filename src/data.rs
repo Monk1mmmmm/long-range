@@ -1254,7 +1254,7 @@ impl UnitDef {
     // **Radar levels and stealth**: unit has up to three radar ranges, `radar` (level 1), `radar2`, `radar3`, and a
     // `stealth` level 0-3 (`radar_stealth: true` is old form of 3). Radar of level L finds stealth below L, so a
     // unit of stealth s shows within `UnitDef::radar_vs(s)` = largest range of levels above s; stealth 3
-    // (infantry) never shows. T2 aircraft (Harrier, Hornet, Stork) and T3 Swift are stealth 1, Delivery Boy 2. Radar
+    // (infantry) never shows. T2 aircraft (Harrier, Hornet, Stork), T3 Swift and operator drones are stealth 1, Delivery Boy 2. Radar
     // towers T1 160 / T2 250+160 / T3 360+250+150 (upgrade in place, U), mobile radars UC-01R/02R/03R; build cost
     // rises ~4x and upkeep ~3x per tier. Faust SAM's own radar is level 2. Rings drawn per level
     // (blue, violet, orange); fog shows furthest reach. `--combattest` prints radar-vs-stealth matrix. Vision needs it too and is also blocked by standing trees, rocks and wrecks and by finished buildings
