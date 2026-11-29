@@ -328,6 +328,7 @@ impl HostLobby {
             preset: self.preset_name(),
             data_hash: defs.hash,
             started: false,
+            away: 0,
         }
     }
 }
@@ -429,14 +430,15 @@ fn keep_downloads(map: Option<(MapData, String)>, pack: Option<DataPack>) {
 }
 
 enum Role {
-    /// `waiting`: after taking over from a host that left, the players still expected to
-    /// reconnect; the game waits for them up to `wait_left` seconds. `ai_reclaim`: the lobby's
-    /// AI option, passed on to whoever takes over next.
-    Host { host: Host, remote: Vec<(u32, u8)>, sim: HostSim, waiting: Vec<u8>, wait_left: f32, ai_reclaim: bool },
-    /// `heard`: seconds since the last frame from the host. `rejoin`: after the host left,
-    /// the connection being made to the player taking over (that player, the result to come).
-    /// `skip`: players who could not take over.
-    Client { client: Client, sim: ClientSim, heard: f32, rejoin: Option<(u8, std::sync::mpsc::Receiver<Result<Client, String>>)>, skip: Vec<u8> },
+    /// `away`: players whose connection broke (or who are expected back after this machine took
+    /// over as host). `quiet`: seconds since each connection was last heard from. `ai_reclaim`:
+    /// the lobby's AI option, passed on to whoever takes over next.
+    Host { host: Host, remote: Vec<(u32, u8)>, sim: HostSim, away: Away, quiet: Vec<(u32, f32)>, ai_reclaim: bool },
+    /// `heard`: seconds since the last frame from the host. `rejoin`: the connection being made
+    /// again, to the same host or to the player taking over. `skip`: players who could not take
+    /// over. `verify`: reconnected to the same host, its full state has not come yet (a host that
+    /// turns us away from its lobby or menu has left the game: someone else takes over).
+    Client { client: Client, sim: ClientSim, heard: f32, rejoin: Option<Rejoin>, skip: Vec<u8>, verify: bool },
     /// Playing back a replay: no network, the commands come from the file.
     Replay(Box<ReplayRun>),
 }
@@ -453,13 +455,87 @@ struct ReplayRun {
 /// A host that sends nothing for this long (turns arrive ten times a second, pongs every
 /// second even while paused) is taken for gone.
 const HOST_SILENT_SECS: f32 = 10.0;
+/// A client that sends nothing for this long (it pings every second) is taken for gone: a
+/// connection that died without a word (cable, Wi-Fi, VPN) never reports an error to the reader.
+const CLIENT_SILENT_SECS: f32 = 20.0;
 /// How long the player taking over as host waits for the others to reconnect.
 const REJOIN_WAIT_SECS: f32 = 20.0;
+/// How long a host waits for a player whose connection broke (the game pauses meanwhile; any
+/// player may resume it without them). Then that player resigns.
+const DROP_WAIT_SECS: f32 = 180.0;
+/// How long a client whose connection to the host broke tries to reach that host again before
+/// it takes the host for gone (host migration). A host that refuses the connection (its game has
+/// ended) or says it quits (`S2C::Leaving`) is given up on at once.
+const RECONNECT_SECS: u64 = 45;
+
+/// **Dropped players** (host side): a player whose connection breaks does not resign. The game
+/// pauses (`pause`), every machine shows who it waits for (`S2C::Away`), and that player can
+/// come back for `DROP_WAIT_SECS`: their client reconnects by itself (`C2S::Rejoin`, `RECONNECT_SECS`),
+/// or after a crash or restart they join again from the game browser under the same name
+/// (`C2S::Hello`, answered with `S2C::Start` and the current state). Any player may resume the
+/// game meanwhile and play on without them; the wait still runs out. A player who quits on
+/// purpose sends `C2S::Leave` and resigns at once; a host that quits sends `S2C::Leaving`, so
+/// the others take over at once instead of trying to reconnect.
+#[derive(Default)]
+struct Away {
+    /// Players and the seconds left to come back.
+    list: Vec<(u8, f32)>,
+    /// The game was paused because of them (not by a player): it resumes once nobody is away.
+    pause: bool,
+}
+
+/// A connection being made again (`Role::Client`): to player `to` (the host, or the player
+/// taking over), `back`: to the host this client lost (not one that took over).
+struct Rejoin {
+    to: u8,
+    rx: std::sync::mpsc::Receiver<Result<Client, String>>,
+    back: bool,
+}
+
+/// The line shown while players are away: their names and the seconds left of the shortest wait.
+fn away_note(game: &Game, away: &[(u8, f32)]) -> Option<String> {
+    if away.is_empty() {
+        return None;
+    }
+    let names: Vec<String> = away.iter().map(|&(p, _)| game.players.get(p as usize).map_or(tr!("connection.player_fallback", p), |pl| pl.name.clone())).collect();
+    let left = away.iter().map(|a| a.1).fold(f32::MAX, f32::min).max(0.0);
+    Some(tr!("connection.waiting_for", names.join(", "), left.ceil()))
+}
+
+fn send_all(host: &Host, remote: &[(u32, u8)], m: &S2C) {
+    for (conn, _) in remote {
+        host.send_msg(*conn, m);
+    }
+}
+
+/// Tells every client (and the game browser) who is away.
+fn send_away(host: &Host, remote: &[(u32, u8)], away: &Away) {
+    send_all(host, remote, &S2C::Away(away.list.iter().map(|&(p, t)| (p, t.max(0.0).ceil() as u16)).collect()));
+    host.set_away(away.list.len() as u8);
+}
+
+/// The map a player joining a game in progress starts from: the one the game began on (the
+/// state carries the changes to the ground).
+fn start_map(world: &World) -> MapData {
+    let mut map = world.resource::<MapData>().clone();
+    map.heights = world.resource::<Ground>().base.clone();
+    map
+}
+
+/// Our game data for a player whose own differs, with the model and picture files the standard
+/// game does not have.
+fn data_for_others(defs: &Defs) -> DataPack {
+    let mut p = (*defs.pack).clone();
+    if let Ok(standard) = Defs::load(&asset_root()) {
+        p.attach_assets(&asset_root(), defs, &standard);
+    }
+    p
+}
 
 /// The host left and this client is next in line: it becomes the host, from the last state the
 /// old host confirmed. The AIs start again there (their few own variables are not part of the
-/// game state), the old host's player resigns, and the other players get `REJOIN_WAIT_SECS`
-/// to reconnect.
+/// game state), the old host's player resigns, and the game pauses while the other players get
+/// `REJOIN_WAIT_SECS` to reconnect (they are `Away`).
 fn take_over(world: &mut World, sim: &mut ClientSim, me: u8, name: &str) -> Result<Role, String> {
     let host = Host::start(name)?;
     info!("the host left; this machine takes over as host");
@@ -479,8 +555,10 @@ fn take_over(world: &mut World, sim: &mut ClientSim, me: u8, name: &str) -> Resu
         hsim.command(world, old, 0, 0, Command::Resign);
     }
     host.set_started(&world.resource::<MapData>().name);
-    let waiting: Vec<u8> = sim.peers.iter().map(|p| p.0).filter(|&p| p != me).collect();
-    Ok(Role::Host { host, remote: vec![], sim: hsim, waiting, wait_left: REJOIN_WAIT_SECS, ai_reclaim: sim.ai_reclaim })
+    let list: Vec<(u8, f32)> = sim.peers.iter().map(|p| p.0).filter(|&p| p != me).map(|p| (p, REJOIN_WAIT_SECS)).collect();
+    host.set_away(list.len() as u8);
+    let away = Away { pause: !list.is_empty(), list };
+    Ok(Role::Host { host, remote: vec![], sim: hsim, away, quiet: vec![], ai_reclaim: sim.ai_reclaim })
 }
 
 /// Tells every client who would take over if this host left.
@@ -489,6 +567,23 @@ fn send_peers(host: &Host, remote: &[(u32, u8)], me: u8, ai_reclaim: bool) {
     let peers: Vec<(u8, Option<std::net::IpAddr>)> = remote.iter().filter(|r| r.1 != OBSERVER).map(|&(conn, p)| (p, host.peer_ip(conn))).collect();
     for (conn, _) in remote {
         host.send_msg(*conn, &S2C::Peers { host: me, peers: peers.clone(), ai_reclaim });
+    }
+}
+
+/// A player (re)joins the game in progress on connection `id`: they get the full state, the
+/// pause, the game speed and who is away. (`S2C::Start` comes first for one who joins anew.)
+#[allow(clippy::too_many_arguments)]
+fn welcome(world: &mut World, host: &Host, remote: &mut Vec<(u32, u8)>, quiet: &mut Vec<(u32, f32)>, paused: Option<u8>, speed: f32, id: u32, player: u8) {
+    remote.push((id, player));
+    quiet.push((id, 0.0));
+    if let Ok(data) = bincode::serialize(&make_snapshot(world)) {
+        host.send(id, &frame(TAG_SNAP, data));
+    }
+    if paused.is_some() {
+        host.send_msg(id, &S2C::Paused(paused));
+    }
+    if speed != 1.0 {
+        host.send_msg(id, &S2C::Speed(speed));
     }
 }
 
@@ -1032,11 +1127,7 @@ fn start_game(world: &mut World, mut l: HostLobby) -> Result<Session, String> {
         for (conn, idx) in &remote {
             let differs = hashes.iter().any(|h| h.0 == *conn && h.1 != defs.hash);
             if differs && pack.is_none() {
-                let mut p = (*defs.pack).clone();
-                if let Ok(standard) = Defs::load(&asset_root()) {
-                    p.attach_assets(&asset_root(), &defs, &standard);
-                }
-                pack = Some(p);
+                pack = Some(data_for_others(&defs));
             }
             l.host.send_msg(*conn, &S2C::Start { map: sent_map.clone(), you: *idx, data: if differs { pack.clone() } else { None } });
             l.host.send(*conn, &state);
@@ -1046,7 +1137,8 @@ fn start_game(world: &mut World, mut l: HostLobby) -> Result<Session, String> {
     let sim = HostSim::new(world);
     l.host.set_started("");
     view::start_view(world, me, true);
-    Ok(Session { role: Role::Host { host: l.host, remote, sim, waiting: vec![], wait_left: 0.0, ai_reclaim }, acc: 0.0, paused: None, held: vec![], speed_sent: 1.0, rec })
+    let quiet = remote.iter().map(|r| (r.0, 0.0)).collect();
+    Ok(Session { role: Role::Host { host: l.host, remote, sim, away: Away::default(), quiet, ai_reclaim }, acc: 0.0, paused: None, held: vec![], speed_sent: 1.0, rec })
 }
 
 /// One frame of a replay: plays on at its speed, jumps where the time line asks, and keeps the
@@ -1163,6 +1255,7 @@ fn session_frame(world: &mut World) {
     let Some(mut app) = world.remove_non_send::<AppState>() else { return };
     let mut over: Option<String> = None;
     let mut promoted: Option<Role> = None;
+    let mut quitting = false;
     if let Screen::Game(s) = &mut app.screen {
         let me = world.get_resource::<ViewState>().map_or(0, |v| v.me);
         let local: Vec<Command> = world.get_resource_mut::<LocalCommands>().map(|mut c| c.0.drain(..).collect()).unwrap_or_default();
@@ -1171,7 +1264,8 @@ fn session_frame(world: &mut World) {
         let my_marks: Vec<Mark> = world.get_resource_mut::<view::marks::Marks>().map(|mut m| std::mem::take(&mut m.out)).unwrap_or_default();
         let mut heard_marks: Vec<(u8, Mark)> = vec![];
         match &mut s.role {
-            Role::Host { host, remote, sim, waiting, wait_left, ai_reclaim } => {
+            Role::Host { host, remote, sim, away, quiet, ai_reclaim } => {
+                let dt = world.resource::<Time>().delta_secs().min(0.25);
                 let mut cmds: Vec<(u8, Command)> = std::mem::take(&mut s.held);
                 if me != OBSERVER {
                     cmds.extend(local.into_iter().map(|c| (me, c)));
@@ -1190,7 +1284,16 @@ fn session_frame(world: &mut World) {
                 if toggle {
                     pause.push((me, s.paused.is_none()));
                 }
+                // Connections that broke, players who came back (the list of who is away changed),
+                // the peer list changed.
+                let mut dropped: Vec<u32> = vec![];
+                let (mut away_changed, mut peers_changed) = (false, false);
                 while let Ok(ev) = host.events.try_recv() {
+                    if let HostEvent::Msg(id, _) = &ev {
+                        if let Some(q) = quiet.iter_mut().find(|q| q.0 == *id) {
+                            q.1 = 0.0;
+                        }
+                    }
                     match ev {
                         HostEvent::Msg(id, C2S::Cmd { tick, seq, cmd }) => {
                             if let Some((_, p)) = remote.iter().find(|r| r.0 == id && r.1 != OBSERVER) {
@@ -1229,52 +1332,122 @@ fn session_frame(world: &mut World) {
                             }
                         }
                         HostEvent::Msg(id, C2S::Rejoin { player }) => {
-                            // A player of this game, after its host left and this machine took over.
-                            // Observers are not waited for, but welcome back.
-                            if let Some(k) = waiting.iter().position(|&w| w == player).or((player == OBSERVER).then_some(usize::MAX)) {
-                                if k != usize::MAX {
-                                    waiting.remove(k);
+                            // A player of this game whose connection broke, or who was a client of the
+                            // host this machine took over from. Its old connection may not have been
+                            // noticed as broken yet: the new one replaces it. Observers are not waited
+                            // for, but welcome back.
+                            let back = away.list.iter().position(|a| a.0 == player);
+                            let old = remote.iter().position(|r| r.1 == player && r.1 != OBSERVER && r.0 != id);
+                            if back.is_some() || old.is_some() || player == OBSERVER {
+                                if let Some(k) = back {
+                                    away.list.remove(k);
+                                    away_changed = true;
+                                }
+                                if let Some(k) = old {
+                                    let (conn, _) = remote.remove(k);
+                                    host.kick(conn);
                                 }
                                 info!("player {player} reconnected");
-                                remote.push((id, player));
-                                if let Ok(data) = bincode::serialize(&make_snapshot(world)) {
-                                    host.send(id, &frame(TAG_SNAP, data));
-                                }
-                                if s.paused.is_some() {
-                                    host.send_msg(id, &S2C::Paused(s.paused));
-                                }
-                                if s.speed_sent != 1.0 {
-                                    host.send_msg(id, &S2C::Speed(s.speed_sent));
-                                }
-                                send_peers(host, remote, me, *ai_reclaim);
+                                welcome(world, host, remote, quiet, s.paused, s.speed_sent, id, player);
+                                peers_changed = true;
                             } else {
                                 host.send_msg(id, &S2C::Kicked(tx!("connection.kicked_not_in_game").into()));
                             }
                         }
-                        HostEvent::Msg(id, C2S::Hello { .. }) => host.send_msg(id, &S2C::Kicked(tx!("connection.kicked_started").into())),
-                        HostEvent::Left(id) => {
-                            if let Some(k) = remote.iter().position(|r| r.0 == id) {
-                                if remote[k].1 != OBSERVER {
-                                    info!("player {} left; the game goes on without them", remote[k].1);
-                                    cmds.push((remote[k].1, Command::Resign));
+                        HostEvent::Msg(id, C2S::Hello { name, data_hash }) => {
+                            // Someone joining the game in progress: a player whose connection broke and
+                            // whose game was restarted, back under the same name, gets the game as it is now.
+                            let name: String = name.chars().take(16).collect();
+                            let game = world.resource::<Game>();
+                            match away.list.iter().position(|a| game.players.get(a.0 as usize).map_or(false, |pl| !pl.is_ai && pl.name == name)) {
+                                Some(k) => {
+                                    let (player, _) = away.list.remove(k);
+                                    away_changed = true;
+                                    info!("player {player} ({name}) joined again");
+                                    let defs = world.resource::<Defs>();
+                                    let data = (data_hash != defs.hash).then(|| data_for_others(defs));
+                                    host.send_msg(id, &S2C::Start { map: start_map(world), you: player, data });
+                                    welcome(world, host, remote, quiet, s.paused, s.speed_sent, id, player);
+                                    peers_changed = true;
                                 }
-                                remote.remove(k);
-                                send_peers(host, remote, me, *ai_reclaim);
+                                None => host.send_msg(id, &S2C::Kicked(tx!("connection.kicked_started").into())),
                             }
                         }
+                        HostEvent::Msg(id, C2S::Leave) => {
+                            if let Some(k) = remote.iter().position(|r| r.0 == id) {
+                                let (_, p) = remote.remove(k);
+                                if p != OBSERVER {
+                                    info!("player {p} left; the game goes on without them");
+                                    cmds.push((p, Command::Resign));
+                                }
+                                host.kick(id);
+                                peers_changed = true;
+                            }
+                        }
+                        HostEvent::Left(id) => dropped.push(id),
                         _ => {}
                     }
                 }
+                // A connection silent for long is as good as broken.
+                for q in quiet.iter_mut() {
+                    q.1 += dt;
+                    if q.1 > CLIENT_SILENT_SECS {
+                        warn!("connection {} silent for {:.0} s", q.0, q.1);
+                        host.kick(q.0);
+                        dropped.push(q.0);
+                    }
+                }
+                // A player whose connection broke is waited for (the game pauses); observers just go.
+                for id in dropped {
+                    let Some(k) = remote.iter().position(|r| r.0 == id) else { continue };
+                    let (_, p) = remote.remove(k);
+                    host.kick(id);
+                    peers_changed = true;
+                    if p == OBSERVER || !world.resource::<Game>().players.get(p as usize).map_or(false, |pl| pl.alive) {
+                        continue;
+                    }
+                    warn!("player {p}'s connection broke; waiting up to {DROP_WAIT_SECS:.0} s for them to come back");
+                    away.list.push((p, DROP_WAIT_SECS));
+                    away_changed = true;
+                    if s.paused.is_none() {
+                        s.paused = Some(p);
+                        away.pause = true;
+                        send_all(host, remote, &S2C::Paused(s.paused));
+                    }
+                }
+                quiet.retain(|q| remote.iter().any(|r| r.0 == q.0));
+                // Those who do not come back in time resign.
+                for a in away.list.iter_mut() {
+                    a.1 -= dt;
+                }
+                for &(p, _) in away.list.iter().filter(|a| a.1 <= 0.0) {
+                    warn!("player {p} did not come back");
+                    cmds.push((p, Command::Resign));
+                    away_changed = true;
+                }
+                away.list.retain(|a| a.1 > 0.0);
                 // Any player may pause or resume the whole game. Clients hear of it after the last
                 // turn simulated before it, so they stop on exactly the same tick.
                 for (p, on) in pause {
                     let now = if on { s.paused.or(Some(p)) } else { None };
                     if now != s.paused {
                         s.paused = now;
-                        for (conn, _) in remote.iter() {
-                            host.send_msg(*conn, &S2C::Paused(now));
+                        away.pause = false;
+                        send_all(host, remote, &S2C::Paused(now));
+                    }
+                }
+                if away_changed {
+                    if away.list.is_empty() && away.pause {
+                        away.pause = false;
+                        if s.paused.is_some() {
+                            s.paused = None;
+                            send_all(host, remote, &S2C::Paused(None));
                         }
                     }
+                    send_away(host, remote, away);
+                }
+                if peers_changed {
+                    send_peers(host, remote, me, *ai_reclaim);
                 }
                 if let Some(mut v) = world.get_resource_mut::<ViewState>() {
                     v.paused = s.paused;
@@ -1301,29 +1474,11 @@ fn session_frame(world: &mut World) {
                         }
                     }
                 }
-                let dt = world.resource::<Time>().delta_secs().min(0.25);
                 s.acc += dt * speed;
                 if s.paused.is_some() {
                     s.acc = 0.0;
                 }
-                // Taken over from a host that left: hold the game until the others are back
-                // (they reconnect with the full state), or resign those who do not come.
-                let mut note = None;
-                if !waiting.is_empty() {
-                    *wait_left -= dt;
-                    s.acc = 0.0;
-                    if *wait_left <= 0.0 {
-                        for p in waiting.drain(..) {
-                            warn!("player {p} did not reconnect");
-                            cmds.push((p, Command::Resign));
-                        }
-                        s.acc = DT;
-                    } else {
-                        let game = world.resource::<Game>();
-                        let names: Vec<String> = waiting.iter().map(|&p| game.players.get(p as usize).map_or(tr!("connection.player_fallback", p), |pl| pl.name.clone())).collect();
-                        note = Some(tr!("connection.host_left_now_host", names.join(", "), wait_left.ceil()));
-                    }
-                }
+                let note = away_note(world.resource::<Game>(), &away.list);
                 if let Some(mut v) = world.get_resource_mut::<ViewState>() {
                     v.net_note = note;
                 }
@@ -1371,7 +1526,7 @@ fn session_frame(world: &mut World) {
                 // own player (a leaver's `Resign` must not become the host's).
                 s.held = cmds;
             }
-            Role::Client { client, sim, heard, rejoin, skip } => {
+            Role::Client { client, sim, heard, rejoin, skip, verify } => {
                 // Lobby option "speed slider": this player's change goes to the host, otherwise
                 // the slider shows the speed the host runs at.
                 let shared = world.resource::<Game>().speed_control && me != OBSERVER;
@@ -1386,24 +1541,35 @@ fn session_frame(world: &mut World) {
                     v.speed_changed = false;
                 }
                 let dt = world.resource::<Time>().delta_secs().min(0.25);
-                let mut lost = false;
+                // `lost`: the connection broke, the same host is tried again. `gone`: the host has
+                // left the game, the player next in line takes over.
+                let (mut lost, mut gone) = (false, false);
                 let mut note = None;
-                if let Some((to, rx)) = rejoin {
-                    // The host left: connecting to the player who takes over.
-                    let name = world.resource::<Game>().players.get(*to as usize).map_or(String::new(), |p| p.name.clone());
-                    note = Some(tr!("connection.host_left_reconnecting_to", name));
-                    match rx.try_recv() {
+                if let Some(r) = rejoin {
+                    // Reconnecting: to the same host, or (it left) to the player who takes over.
+                    let name = world.resource::<Game>().players.get(r.to as usize).map_or(String::new(), |p| p.name.clone());
+                    note = Some(if r.back { tr!("connection.reconnecting").to_string() } else { tr!("connection.host_left_reconnecting_to", name) });
+                    match r.rx.try_recv() {
                         Ok(Ok(c)) => {
-                            info!("connected to the new host (player {to})");
+                            info!("connected again (to player {})", r.to);
                             *client = c;
-                            *rejoin = None;
                             *heard = 0.0;
-                        }
-                        Ok(Err(_)) | Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                            warn!("player {to} did not take over as host");
-                            skip.push(*to);
+                            *verify = r.back;
                             *rejoin = None;
-                            lost = true;
+                        }
+                        res @ (Ok(Err(_)) | Err(std::sync::mpsc::TryRecvError::Disconnected)) => {
+                            let e = match res {
+                                Ok(Err(e)) => e,
+                                _ => "no answer".to_string(),
+                            };
+                            if r.back {
+                                warn!("could not reach the host again ({e}); someone takes over");
+                            } else {
+                                warn!("player {} did not take over as host ({e})", r.to);
+                                skip.push(r.to);
+                            }
+                            *rejoin = None;
+                            gone = true;
                         }
                         Err(std::sync::mpsc::TryRecvError::Empty) => {}
                     }
@@ -1427,12 +1593,30 @@ fn session_frame(world: &mut World) {
                         }
                     }
                     *heard += dt;
+                    // LR_CUT=secs: the connection breaks once at that game time (testing reconnection).
+                    static CUT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+                    if let Some(t) = std::env::var("LR_CUT").ok().and_then(|v| v.parse::<f32>().ok()) {
+                        if world.resource::<Game>().tick as f32 * DT >= t && !CUT.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                            warn!("LR_CUT: cutting the connection to the host");
+                            client.cut();
+                        }
+                    }
                     loop {
                         match client.frames.try_recv() {
                             Ok(Some((tag, data))) => {
                                 *heard = 0.0;
+                                if tag == TAG_SNAP {
+                                    *verify = false;
+                                }
                                 if let Err(why) = sim.receive(tag, &data) {
-                                    over = Some(why);
+                                    // Turned away by the host reconnected to: dropped from the game for
+                                    // good (it went on without us), or the game there is over (its
+                                    // lobby or menu answered) and someone else takes over.
+                                    if *verify && why != "connection.kicked_not_in_game" {
+                                        gone = true;
+                                    } else {
+                                        over = Some(tr(&why).to_string());
+                                    }
                                     break;
                                 }
                             }
@@ -1446,11 +1630,17 @@ fn session_frame(world: &mut World) {
                     if *heard > HOST_SILENT_SECS || client.broken() {
                         lost = true;
                     }
-                    if lost {
-                        warn!("lost the connection to the host");
-                        sim.host_lost();
+                    // The host quit, or closed the connection before taking us back.
+                    if (lost && *verify) || sim.host_leaving {
+                        gone = true;
                     }
-                    if over.is_none() && !lost {
+                    if lost || gone {
+                        warn!("lost the connection to the host{}", if sim.host_leaving { " (it left the game)" } else { "" });
+                        sim.host_lost();
+                        sim.host_leaving = false;
+                        *verify = false;
+                    }
+                    if over.is_none() && !lost && !gone {
                         match sim.update(world, dt) {
                             Ok(out) => {
                                 for m in out {
@@ -1477,9 +1667,16 @@ fn session_frame(world: &mut World) {
                     }
                     heard_marks.extend(sim.marks.drain(..));
                 }
+                // The connection broke: reach the same host again (it waits for us, the game paused).
+                if lost && !gone && over.is_none() {
+                    let to = sim.host_player.unwrap_or(OBSERVER);
+                    info!("reconnecting to the host at {}", client.addr);
+                    *rejoin = Some(Rejoin { to, rx: Client::rejoin(client.addr, me, std::time::Duration::from_secs(RECONNECT_SECS), true), back: true });
+                    note = Some(tr!("connection.reconnecting").to_string());
+                }
                 // Who takes over: the human player with the lowest number who has not failed
                 // to already. Every client works it out from the same list, so they agree.
-                if lost && over.is_none() {
+                if gone && over.is_none() {
                     match sim.peers.iter().find(|p| !skip.contains(&p.0)).copied() {
                         None => over = Some(tr!("connection.host_lost").into()),
                         Some((p, _)) if p == me => match take_over(world, sim, me, &app.name) {
@@ -1489,10 +1686,17 @@ fn session_frame(world: &mut World) {
                         Some((p, ip)) => {
                             let ip = ip.unwrap_or(client.addr.ip());
                             info!("the host left; reconnecting to player {p} at {ip}");
-                            *rejoin = Some((p, Client::rejoin(ip, me, std::time::Duration::from_secs(15))));
+                            *rejoin = Some(Rejoin { to: p, rx: Client::rejoin(std::net::SocketAddr::new(ip, TCP_PORT), me, std::time::Duration::from_secs(15), false), back: false });
                             note = Some(tr!("connection.host_left_reconnecting").into());
                         }
                     }
+                }
+                // Players the host waits for.
+                for a in sim.away.iter_mut() {
+                    a.1 -= dt;
+                }
+                if note.is_none() {
+                    note = away_note(world.resource::<Game>(), &sim.away);
                 }
                 if let Some(mut v) = world.get_resource_mut::<ViewState>() {
                     v.paused = sim.paused;
@@ -1503,13 +1707,20 @@ fn session_frame(world: &mut World) {
         }
         view::marks::heard(world, heard_marks);
         if let Some(role) = promoted {
+            // Paused while the others reconnect: by the host who left.
+            let waits = matches!(&role, Role::Host { away, .. } if away.pause);
+            let old_host = match &s.role {
+                Role::Client { sim, .. } => sim.host_player,
+                _ => None,
+            };
             s.role = role;
-            s.paused = None;
+            s.paused = waits.then(|| old_host.unwrap_or(me));
             s.held.clear();
             s.acc = 0.0;
         }
         if world.get_resource::<ViewState>().map_or(false, |v| v.quit) {
             over = Some(String::new());
+            quitting = true;
         }
     }
     if let Some(msg) = over {
@@ -1520,6 +1731,16 @@ fn session_frame(world: &mut World) {
         }
         // Back from watching a replay: to the replay list.
         let watched = matches!(&app.screen, Screen::Game(s) if matches!(s.role, Role::Replay(_)));
+        // Quitting on purpose: the others are told, so they do not wait for this machine.
+        if quitting {
+            if let Screen::Game(s) = std::mem::replace(&mut app.screen, Screen::Menu) {
+                match s.role {
+                    Role::Host { host, remote, .. } => send_all(&host, &remote, &S2C::Leaving),
+                    Role::Client { client, rejoin: None, .. } => client.close_with(&C2S::Leave),
+                    _ => {}
+                }
+            }
+        }
         leave_game(world);
         restore_defs(world, &app.base_defs);
         app.message = msg;
@@ -1757,7 +1978,8 @@ fn browser_ui(ui: &mut egui::Ui, ctx: &egui::Context, b: &mut Browser, defs: &De
             let (addr, ad, version, ping) = (f.ip, f.ad.clone(), f.version.clone(), f.ping_ms);
             let compatible = version == longrange::net::version();
             let open = ad.humans + ad.ais < ad.slots;
-            let joinable = compatible && !ad.started && (open || ad.can_watch);
+            // A started game takes back players whose connection broke (by name, `C2S::Hello`).
+            let joinable = compatible && if ad.started { ad.away > 0 } else { open || ad.can_watch };
             let (rect, resp) = ui.allocate_exact_size(vec2(width, row_h), egui::Sense::click());
             let selected = b.selected == Some(addr);
             if selected && joinable {
@@ -1832,6 +2054,8 @@ fn browser_ui(ui: &mut egui::Ui, ctx: &egui::Context, b: &mut Browser, defs: &De
             cell(6, tr!("browser.ms", ping), if ping < 60 { text } else { amber }, None);
             let (status, status_col) = if !compatible {
                 (tr!("browser.status_other_version"), red)
+            } else if ad.started && ad.away > 0 {
+                (tr!("browser.status_rejoin"), amber)
             } else if ad.started {
                 (tr!("browser.status_started"), weak)
             } else if open {
@@ -2561,7 +2785,7 @@ fn menu_ui(world: &mut World) {
                     }
                     if let Some((sim, rec)) = started {
                         if let Screen::ClientLobby(l) = std::mem::replace(&mut app.screen, Screen::Menu) {
-                            next = Some(Screen::Game(Session { role: Role::Client { client: l.client, sim, heard: 0.0, rejoin: None, skip: vec![] }, acc: 0.0, paused: None, held: vec![], speed_sent: 1.0, rec }));
+                            next = Some(Screen::Game(Session { role: Role::Client { client: l.client, sim, heard: 0.0, rejoin: None, skip: vec![], verify: false }, acc: 0.0, paused: None, held: vec![], speed_sent: 1.0, rec }));
                         }
                     } else if let Some(why) = lost {
                         app.message = why;
@@ -6043,14 +6267,13 @@ fn nettest() {
     drop(host);
     drop(client);
     std::thread::sleep(Duration::from_millis(300));
-    let Role::Host { host: host2, sim: mut hsim2, mut waiting, .. } = take_over(cw, &mut csim, 1, "tester").expect("take over") else { unreachable!() };
-    assert!(waiting.is_empty());
-    waiting.push(0);
+    let Role::Host { host: host2, sim: mut hsim2, away, .. } = take_over(cw, &mut csim, 1, "tester").expect("take over") else { unreachable!() };
+    assert!(away.list.is_empty() && !away.pause);
     let taken_at = cw.resource::<Game>().tick;
     hw.remove_resource::<Ais>();
     hw.remove_resource::<TurnLog>();
     let mut rsim = ClientSim::new(0, make_snapshot(hw));
-    let mut rclient = Client::rejoin("127.0.0.1".parse().unwrap(), 0, Duration::from_secs(5)).recv().expect("rejoin thread").expect("rejoin");
+    let mut rclient = Client::rejoin(std::net::SocketAddr::new("127.0.0.1".parse().unwrap(), TCP_PORT), 0, Duration::from_secs(5), false).recv().expect("rejoin thread").expect("rejoin");
     let mut conn2 = 0;
     while conn2 == 0 {
         if let HostEvent::Msg(id, C2S::Rejoin { player: 0 }) = host2.events.recv_timeout(Duration::from_secs(2)).expect("rejoin event") {

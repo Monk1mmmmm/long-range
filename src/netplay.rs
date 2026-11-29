@@ -152,13 +152,18 @@ pub struct ClientSim {
     logged: u32,
     /// Pings and drawings of other players, taken by the session each frame.
     pub marks: Vec<(u8, crate::net::Mark)>,
+    /// From `S2C::Away`: players whose connection broke, and the seconds the host still waits
+    /// for them (counted down by the session).
+    pub away: Vec<(u8, f32)>,
+    /// The host said it quits (`S2C::Leaving`): no point reconnecting to it.
+    pub host_leaving: bool,
 }
 
 impl ClientSim {
     /// `state` is the starting state, already loaded into the world (`join_game`).
     pub fn new(me: u8, state: Snapshot) -> ClientSim {
         let fx_high = state.game.tick;
-        ClientSim { me, confirmed: state, turns: vec![], resync: None, pending: vec![], seq: 0, lead: 1, acc: 0.0, fx_high, resyncs: 0, clock: std::time::Instant::now(), ping_in: 0.0, rtt: 0.0, paused: None, speed: 1.0, host_player: None, peers: vec![], ai_reclaim: true, log: vec![], log_hashes: vec![], rewound: None, logged: fx_high, marks: vec![] }
+        ClientSim { me, confirmed: state, turns: vec![], resync: None, pending: vec![], seq: 0, lead: 1, acc: 0.0, fx_high, resyncs: 0, clock: std::time::Instant::now(), ping_in: 0.0, rtt: 0.0, paused: None, speed: 1.0, host_player: None, peers: vec![], ai_reclaim: true, log: vec![], log_hashes: vec![], rewound: None, logged: fx_high, marks: vec![], away: vec![], host_leaving: false }
     }
 
     pub fn confirmed_tick(&self) -> u32 {
@@ -188,6 +193,8 @@ impl ClientSim {
                     self.ai_reclaim = ai_reclaim;
                 }
                 Ok(S2C::Mark(p, m)) => self.marks.push((p, m)),
+                Ok(S2C::Away(list)) => self.away = list.into_iter().map(|(p, secs)| (p, secs as f32)).collect(),
+                Ok(S2C::Leaving) => self.host_leaving = true,
                 Ok(S2C::Kicked(why)) => return Err(why),
                 Ok(_) => {}
                 Err(_) => return Err("Protocol mismatch - are both players on the same version?".into()),
@@ -201,15 +208,16 @@ impl ClientSim {
         Ok(())
     }
 
-    /// The host left. Turns of the old host still unread are dropped and so are own commands it
-    /// had not confirmed (the new host's state is what counts from now on; a new host sends it
-    /// as a full state). Returns the confirmed state, which is where a client taking over as
-    /// host carries on from.
+    /// The connection to the host broke, or the host left. Turns still unread are dropped and so
+    /// are own commands the host had not confirmed (the state a host sends on reconnecting -
+    /// the same host or one that took over - is what counts from now on). Returns the confirmed
+    /// state, which is where a client taking over as host carries on from.
     pub fn host_lost(&mut self) -> &Snapshot {
         self.turns.clear();
         self.pending.clear();
         self.resync = None;
         self.paused = None;
+        self.away.clear();
         self.rtt = 0.0;
         self.lead = 1;
         &self.confirmed
@@ -251,7 +259,7 @@ impl ClientSim {
         let mut k = self.confirmed.game.tick;
         if self.resync.is_some() || !self.turns.is_empty() {
             if let Some(s) = self.resync.take() {
-                info!("the host sent a full state for tick {} (this machine had diverged)", s.game.tick);
+                info!("the host sent a full state for tick {} (this machine had diverged, or connected again)", s.game.tick);
                 self.confirmed = s;
                 self.resyncs += 1;
                 k = self.confirmed.game.tick;

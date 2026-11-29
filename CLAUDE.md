@@ -184,8 +184,13 @@ drops terrain at screen sides (edit `fov/near/far` in place).
   re-simulates as `OBSERVER` with pause, speed slider (log scale x0.25-x32, double-click = x1), time line, vision (`ViewState.replay`, `hud::replay_bar`); jumping back
   restores nearest state kept every `HASH_EVERY` ticks. A fingerprint mismatch (another version) is shown, not
   fatal. `--nettest` writes host's and client's replay and plays both back.
-- A player who leaves resigns (`Command::Resign`), game goes on. When host leaves (connection closed, or
-  silent for `HOST_SILENT_SECS`), remaining humans take over (host migration, `main.rs::take_over`): host
+- A player who quits resigns (`C2S::Leave` -> `Command::Resign`), game goes on. A player whose connection only
+  breaks (closed, or silent `CLIENT_SILENT_SECS`) is `Away` (`main.rs`, details there): game pauses, they have
+  `DROP_WAIT_SECS` to come back - client reconnects to same host by itself (`RECONNECT_SECS`, `C2S::Rejoin`), or
+  after restart joins again from browser under same name (`C2S::Hello` -> `S2C::Start` with current state);
+  anyone may resume meanwhile. Debug: `LR_CUT=secs` breaks a client's connection once. A host that quits
+  sends `S2C::Leaving`. When host leaves (said so, refused reconnect, or unreachable for `RECONNECT_SECS`),
+  remaining humans take over (host migration, `main.rs::take_over`): host
   sends `S2C::Peers` (human players + addresses) at start and whenever someone leaves; lowest-numbered
   remaining human becomes host from its last confirmed state (AIs restart, old host's player resigns), others
   reconnect with `C2S::Rejoin` and get full state; game waits up to `REJOIN_WAIT_SECS` for them.

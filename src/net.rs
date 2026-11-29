@@ -106,6 +106,8 @@ pub struct GameAd {
     pub preset: String,
     pub data_hash: u64,
     pub started: bool,
+    /// Started game: players whose connection broke, who can join again (by the same name).
+    pub away: u8,
 }
 
 /// The game version a host advertises.
@@ -169,6 +171,9 @@ pub enum C2S {
     Rejoin { player: u8 },
     /// A ping or a line drawn on the map, for the player's team (the host passes it on).
     Mark(Mark),
+    /// The player quits the game on purpose: the host resigns them at once instead of waiting
+    /// for them to come back (a connection that only broke is waited for, `main.rs::Away`).
+    Leave,
 }
 
 /// A map marking a player makes for their team: never part of the simulation, the replay or the
@@ -201,6 +206,12 @@ pub enum S2C {
     Mark(u8, Mark),
     /// The game speed now (lobby option "speed slider"): sent when it changes and on rejoining.
     Speed(f32),
+    /// Players whose connection broke and who may still come back, with the seconds the host
+    /// waits for them before they resign. Sent whenever the list changes (empty: nobody).
+    Away(Vec<(u8, u16)>),
+    /// The host quits the game on purpose: the clients take over at once (host migration)
+    /// instead of first trying to reconnect to it.
+    Leaving,
 }
 
 fn write_frame(s: &mut TcpStream, tag: u8, data: &[u8]) -> std::io::Result<()> {
@@ -344,6 +355,11 @@ impl Host {
         *cur = ad;
     }
 
+    /// Players of the started game who can come back (`GameAd::away`).
+    pub fn set_away(&self, n: u8) {
+        self.ad.lock().unwrap().away = n;
+    }
+
     /// The game has begun: the browser shows it as in progress.
     pub fn set_started(&self, map: &str) {
         let mut ad = self.ad.lock().unwrap();
@@ -402,24 +418,28 @@ pub struct Client {
     pub addr: SocketAddr,
     /// A write failed or stalled (the host is gone or stuck): the connection is unusable.
     broken: Arc<AtomicBool>,
+    /// The writer thread has finished.
+    done: Receiver<()>,
 }
 
 impl Client {
     pub fn connect(addr: &str, name: &str, data_hash: u64) -> Result<Client, String> {
         let addr = if addr.contains(':') { addr.to_string() } else { format!("{addr}:{TCP_PORT}") };
         let sa: SocketAddr = addr.parse().map_err(|_| format!("'{addr}' is not a valid address"))?;
-        let mut c = Client::open(sa, Duration::from_secs(3))?;
+        let mut c = Client::open(sa, Duration::from_secs(3)).map_err(|e| format!("connect failed: {e}"))?;
         c.send(&C2S::Hello { name: name.to_string(), data_hash });
         Ok(c)
     }
 
-    /// Connects to the player who took over as host, in the background: tries for `wait`
-    /// (that machine may not be listening yet), then gives up.
-    pub fn rejoin(ip: IpAddr, player: u8, wait: Duration) -> Receiver<Result<Client, String>> {
+    /// Connects to a host of the game this player is in, in the background, and asks to come
+    /// back (`C2S::Rejoin`): the player who took over as host, or the same host after the
+    /// connection broke. Tries for `wait` (that machine may not be listening yet, or the
+    /// network may be down for a while), then gives up. `refused_ends`: a machine that refuses
+    /// the connection (nothing listens: the game there has ended) is given up on at once.
+    pub fn rejoin(sa: SocketAddr, player: u8, wait: Duration, refused_ends: bool) -> Receiver<Result<Client, String>> {
         let (tx, rx) = channel();
         std::thread::spawn(move || {
             let until = std::time::Instant::now() + wait;
-            let sa = SocketAddr::new(ip, TCP_PORT);
             loop {
                 match Client::open(sa, Duration::from_secs(1)) {
                     Ok(mut c) => {
@@ -427,40 +447,42 @@ impl Client {
                         tx.send(Ok(c)).ok();
                         return;
                     }
-                    Err(e) if std::time::Instant::now() >= until => {
-                        tx.send(Err(e)).ok();
+                    Err(e) if std::time::Instant::now() >= until || (refused_ends && e.kind() == std::io::ErrorKind::ConnectionRefused) => {
+                        tx.send(Err(format!("connect failed: {e}"))).ok();
                         return;
                     }
-                    Err(_) => std::thread::sleep(Duration::from_millis(300)),
+                    Err(_) => std::thread::sleep(Duration::from_millis(500)),
                 }
             }
         });
         rx
     }
 
-    fn open(sa: SocketAddr, timeout: Duration) -> Result<Client, String> {
-        let stream = TcpStream::connect_timeout(&sa, timeout).map_err(|e| format!("connect failed: {e}"))?;
+    fn open(sa: SocketAddr, timeout: Duration) -> std::io::Result<Client> {
+        let stream = TcpStream::connect_timeout(&sa, timeout)?;
         stream.set_nodelay(true).ok();
         stream.set_write_timeout(Some(Duration::from_secs(STALL_SECS))).ok();
         let broken = Arc::new(AtomicBool::new(false));
         // Writer: the game's frame loop only queues (a host that stopped reading, or a busy
         // link, used to freeze it for the write timeout).
         let (out, orx) = sync_channel::<Vec<u8>>(CLIENT_QUEUE);
+        let (done_tx, done) = channel::<()>();
         {
-            let mut ws = stream.try_clone().map_err(|e| e.to_string())?;
+            let mut ws = stream.try_clone()?;
             let broken = broken.clone();
             std::thread::spawn(move || {
                 while let Ok(data) = orx.recv() {
                     if write_frame(&mut ws, TAG_MSG, &data).is_err() {
                         broken.store(true, Ordering::Relaxed);
                         ws.shutdown(std::net::Shutdown::Both).ok();
-                        return;
+                        break;
                     }
                 }
+                done_tx.send(()).ok();
             });
         }
         let (tx, rx): (Sender<Option<(u8, Vec<u8>)>>, _) = channel();
-        let mut rs = stream.try_clone().map_err(|e| e.to_string())?;
+        let mut rs = stream.try_clone()?;
         std::thread::spawn(move || {
             while let Ok(f) = read_frame(&mut rs) {
                 if tx.send(Some(f)).is_err() {
@@ -469,7 +491,16 @@ impl Client {
             }
             tx.send(None).ok();
         });
-        Ok(Client { frames: rx, stream, out, addr: sa, broken })
+        Ok(Client { frames: rx, stream, out, addr: sa, broken, done })
+    }
+
+    /// Sends `last` and closes the connection once everything queued is written (up to a
+    /// second): dropping the client cuts it off at once, losing what was still queued.
+    pub fn close_with(mut self, last: &C2S) {
+        self.send(last);
+        let (dead, _) = sync_channel(1);
+        drop(std::mem::replace(&mut self.out, dead));
+        self.done.recv_timeout(Duration::from_secs(1)).ok();
     }
 
     pub fn send(&mut self, m: &C2S) {
@@ -481,6 +512,11 @@ impl Client {
                 self.broken.store(true, Ordering::Relaxed);
             }
         }
+    }
+
+    /// Cuts the connection the way a network failure would (testing: `LR_CUT`).
+    pub fn cut(&self) {
+        self.stream.shutdown(std::net::Shutdown::Both).ok();
     }
 
     /// A write failed or stalled, or too much is waiting to be written: the connection is unusable.
