@@ -266,10 +266,12 @@ pub fn profile(kind: AiKind, s: Strategy) -> Profile {
         AiKind::Turtle => TURTLE,
         AiKind::Overseer => match s {
             Strategy::Rush => RUSH,
-            Strategy::Main => Profile { raiders: 2, ..BASE },
+            Strategy::Main => Profile { raiders: 2, expand: 0.65, ..BASE },
             Strategy::Eco => Profile { tech: 0.6, eng: 3.0, raiders: 2, attack: 1.6, min_force: 900.0, ..BASE },
             Strategy::Air => Profile { air: 0.9, air_at: 3, attack: 1.5, landing: 0.8, ..BASE },
-            Strategy::Turtle => Profile { defense: 2, arty: 0.45, attack: 2.0, retreat: 1.0, min_force: 900.0, ..BASE },
+            // Behind: dig in, but keep growing the economy and teching (holding still only let a
+            // faster-expanding enemy pull further ahead until it rolled over the base).
+            Strategy::Turtle => Profile { defense: 2, arty: 0.45, attack: 1.6, retreat: 0.8, min_force: 900.0, tech: 0.7, eng: 2.5, eng_max: 10.0, ..BASE },
             Strategy::Kill => Profile { attack: 0.0, retreat: 0.25, min_force: 0.0, landing: 0.0, ..BASE },
         },
     }
@@ -451,7 +453,11 @@ enum Phase {
 // - march: bounds follow the walking path (`walk_along`, not straight over rivers), next zone on the
 // route kept for up to a minute (`Brain::hop`);
 // - `LR_AIOFF=landing,tries,...` (also infantry, works, carrier, crescent, focus, bounds, outgunned, outposts,
-// spread, lanes, walk, hop) switches parts off for tests.
+// spread, lanes, walk, hop, engcap, hold) switches parts off for tests;
+// - Overseer strategy is held a minute at least (`strategy_since`), Turtle not before 8 min and left only below
+// 1.2x (entered at 1.6x), Eco only at 2x + 500 ahead; past 4 engineers factories make more only while the
+// land army is worth 80 mass per engineer (`army_ok`);
+// - `LR_AIDEBUG=n` traces player n's attacking body.
 // Report line ends with `landings N (air/amphibious/land) shelters N hunts N`. Premade maps have towns
 // (`LR_MAP=frankivsk_mini#1`); generated `--selftest` maps have no buildings.
 // Test change with duels against `simple` on few seeds (`LR_PLAYERS=2 LR_AI=zones,simple LR_SEED=n`); new
@@ -498,6 +504,8 @@ pub struct Brain {
     /// fall-back no new attack starts before `calm`.
     lost: (usize, u32),
     calm: u32,
+    /// When the Overseer took up its current strategy.
+    strategy_since: u32,
     /// The zone the march heads for next (target zone, that zone, since): kept until reached or
     /// for a minute, so a route that changes with every update does not swing the army to and fro.
     hop: (usize, usize, u32),
@@ -1076,19 +1084,27 @@ impl Brain {
         let home = &self.zones[self.home];
         let home_safe = home.enemy < home.ally * 0.5 + 50.0;
         // The enemy commander in sight and hurt, or caught by our army (`spot_kill`): everything goes for it.
-        self.strategy = if self.kill != 0 {
+        // A strategy is kept a minute at least (it flipped between Turtle and Main every ten
+        // seconds, each time changing the force an attack waits for), and Turtle is left only
+        // once the balance is clearly better than the one that started it.
+        let turtle = if self.strategy == Strategy::Turtle { self.enemy_peak > 1.2 * army + 100.0 } else { self.enemy_peak > 1.6 * army + 200.0 };
+        let next = if self.kill != 0 {
             Strategy::Kill
-        } else if secs > 180 && self.enemy_peak > 1.6 * army + 200.0 {
+        } else if secs > 480 && turtle {
             Strategy::Turtle
         } else if secs < 360 && near < cx.map.extent() * 0.6 && self.wave < 2 {
             Strategy::Rush
         } else if secs > 360 && air_fac && enemy_aa < strike * 0.5 + 250.0 && self.enemy_air_peak < 300.0 && p.income_m > 12.0 {
             Strategy::Air
-        } else if secs > 240 && home_safe && army > 1.5 * self.enemy_peak + 300.0 {
+        } else if secs > 240 && home_safe && army > 2.0 * self.enemy_peak + 500.0 {
             Strategy::Eco
         } else {
             Strategy::Main
         };
+        if next != self.strategy && (next == Strategy::Kill || self.strategy == Strategy::Kill || tick >= self.strategy_since + 600 || off("hold")) {
+            self.strategy = next;
+            self.strategy_since = tick;
+        }
     }
 }
 
@@ -1582,7 +1598,10 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
             let eng = opts.iter().filter(|d| d.is_engineer()).max_by_key(|d| d.tier).copied();
             let scouts = of(Role::Scout);
             let radar = of(Role::Radar);
-            if eng.is_some() && eng_count < want_eng {
+            // Past a few builders the army has to keep pace (an Overseer once had a dozen
+            // engineers and no army at all at six minutes).
+            let army_ok = eng_count < 4 || land_mass + queued[Role::Tank as usize] + queued[Role::Arty as usize] >= 80.0 * eng_count as f32;
+            if eng.is_some() && eng_count < want_eng && (army_ok || off("engcap")) {
                 eng_count += 1;
                 pick = eng;
             } else if !scouts.is_empty() && n_of(Role::Scout, false) + (queued[Role::Scout as usize] > 0.0) as u32 * 9 < pf.scouts {
@@ -2384,7 +2403,7 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
                 }
                 b.note += &format!(" to target {:.0} step {:.0} at step {} foes {} pushes {}", mc.dist(b.zones[zi].pos), mc.dist(b.step), at_step, foes.len(), b.pushes);
                 let push = b.pushes > 0 && tick < b.best.1 + 200;
-                if std::env::var("LR_AIDEBUG").is_ok() && me == 0 && tick % 300 == 0 {
+                if std::env::var("LR_AIDEBUG").ok().map(|v| v.parse::<u8>().unwrap_or(0)) == Some(me) && tick % 300 < 10 {
                     let mut h = String::new();
                     for m in &body {
                         let o = match m.order { Some(Order::Move(_)) => "M", Some(Order::AttackMove(_)) => "A", Some(Order::Attack(_)) => "T", Some(Order::Load(_)) => "L", None => "-", _ => "?" };

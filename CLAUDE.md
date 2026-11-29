@@ -71,7 +71,7 @@ for `--selftest`: one game proves little, compare few), `LR_SURFACE_DEBUG=n` (gr
 For `--selftest` only: `LR_AI=zones,overseer,simple,...` (AI type of each player in turn; default one of
 each), `LR_TEAMS=2` (player i in team i % n), `LR_POINTS=1200` (control points mode), `LR_COMP=1` (lists
 what every player owns), `LR_MOAT=1` (water around second start: tests transports and island play), `LR_INFCAP=0` (lobby option "infantry capture buildings" off; on by default), `LR_RUBBLE=0/1` (lobby option "rubble blocks paths", default from data), `LR_EVERY=300`
-(report every that many ticks instead of 3000), `LR_AIDEBUG=1` (player 0's attacking body to stderr every 30 s: each unit's
+(report every that many ticks instead of 3000), `LR_AIDEBUG=n` (player n's attacking body to stderr every 30 s: each unit's
 distance to step and march centre, its order, `*` = firing). For `--combattest` with `LR_TEST=tanks`: `LR_FIGHTS=bastion:1:overtaker:4;...` (own equal-mass fights instead of built-in list), `LR_OPEN=1` (open ground only). Report prints each AI's state (`Brain::debug`): strategy, army phase, zones held.
 unlit: 1 base layer, 2 scorch, 3 masks 1-3, 4 roads, 5 blended colour, 6 vertex tint), `LR_SHOT=file.png,secs,unit,dist[,shore|x:z]`
 (screenshot of running game after `secs` game time, then quit; `file.png,secs,menu`: main menu after `secs`; `shore` looks at steep shore near map centre, `x:z` at that point). `LR_PROFILE=1` (`--selftest` prints time of every tick system: per report interval, then whole game; in a

@@ -3,6 +3,12 @@
 Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 (`scripts/release.sh` / `scripts/release.ps1` pick it up automatically).
 
+## Unreleased
+
+AI
+- Overseer no longer flips its strategy every few seconds: it keeps one for a minute at least, digs in only when clearly outgunned later in the game (and keeps growing its economy while dug in), and turns to teching only when well ahead. It used to fall behind every other AI type; now it holds its own.
+- AI factories no longer turn out only engineers while there is no army.
+
 ## v0.17.8
 
 Fixes
