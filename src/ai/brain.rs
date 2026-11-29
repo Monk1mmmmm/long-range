@@ -204,6 +204,10 @@ pub struct Profile {
     /// Below this ratio in a fight the army falls back.
     retreat: f32,
     min_force: f32,
+    /// Share of the main force that has to be at the rally point before an attack sets out.
+    /// (Threshold sweeps, `LR_ATK`: Zones' attacks already end in disaster about half the time at
+    /// the base numbers; Rusher and Adaptive came to no harm with half of them and less.)
+    muster: f32,
     /// Factories keep producing while spending is below this many times the mass income.
     spend: f32,
     /// Scavengers kept while there are wrecks to work on; infantry put into buildings near the front.
@@ -248,6 +252,7 @@ const BASE: Profile = Profile {
     attack: 1.3,
     retreat: 0.7,
     min_force: 500.0,
+    muster: 0.4,
     spend: 1.8,
     scav: 1,
     garrison: 4,
@@ -259,14 +264,14 @@ const BASE: Profile = Profile {
     adapt: false,
 };
 
-const RUSH: Profile = Profile { fac_first: true, fac_income: 4.0, max_facs: 6, air_at: 99, air: 0.0, eng: 1.0, eng_max: 5.0, tech: 2.5, mex_up_at: 8, scouts: 1, raiders: 3, defense: 0, arty: 0.15, tier_pow: 1.0, attack: 0.85, retreat: 0.45, min_force: 200.0, spend: 2.5, scav: 0, garrison: 3, infantry: 0.15, works: 0, landing: 1.0, tasks: 3, ..BASE };
+const RUSH: Profile = Profile { fac_first: true, fac_income: 4.0, max_facs: 6, air_at: 99, air: 0.0, eng: 1.0, eng_max: 5.0, tech: 2.5, mex_up_at: 8, scouts: 1, raiders: 3, defense: 0, arty: 0.15, tier_pow: 1.0, attack: 0.6, retreat: 0.45, min_force: 150.0, muster: 0.25, spend: 2.5, scav: 0, garrison: 3, infantry: 0.15, works: 0, landing: 1.0, tasks: 3, ..BASE };
 const TURTLE: Profile = Profile { expand: 0.45, tech: 0.65, scouts: 1, defense: 3, radar_forward: true, arty: 0.6, air: 0.25, attack: 2.0, retreat: 1.0, min_force: 1500.0, scav: 2, garrison: 8, infantry: 0.2, works: 12, landing: 0.15, tasks: 1, ..BASE };
 
 pub fn profile(kind: AiKind, s: Strategy) -> Profile {
     match kind {
         AiKind::Simple => BASE,
         AiKind::Zones => Profile { garrison: 6, infantry: 0.16, works: 8, scouts: 3, raiders: 2, radar_forward: true, attack: 1.4, retreat: 0.8, landing: 0.6, team: true, ..BASE },
-        AiKind::Adaptive => Profile { scav: 3, expand: 0.72, eng: 3.0, eng_max: 12.0, raiders: 4, air: 0.3, attack: 1.15, min_force: 400.0, landing: 0.7, tasks: 3, adapt: true, ..BASE },
+        AiKind::Adaptive => Profile { scav: 3, expand: 0.72, eng: 3.0, eng_max: 12.0, raiders: 4, air: 0.3, attack: 0.95, min_force: 320.0, muster: 0.32, landing: 0.7, tasks: 3, adapt: true, ..BASE },
         AiKind::Rusher => RUSH,
         AiKind::Turtle => TURTLE,
         AiKind::Overseer => match s {
@@ -2716,7 +2721,7 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
                     }
                     eprintln!("t={} gather rally {:.0},{:.0} room {:.0} main:{}", tick / 10, rally.x, rally.y, room, h);
                 }
-                if ready >= min_force && ready >= (0.4 - 0.2 * press) * k_atk.min(1.0) * (total - away) && (tick >= b.calm || press > 0.5) {
+                if ready >= min_force && ready >= pf.muster * (1.0 - 0.5 * press) * k_atk.min(1.0) * (total - away) && (tick >= b.calm || press > 0.5) {
                     if let Some(t) = b.pick_target(cx, team, rally, ready, &eager) {
                         b.nerve = nerve;
                         b.phase = Phase::Attack(t);

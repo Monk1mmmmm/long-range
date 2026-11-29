@@ -13,6 +13,7 @@ AI
 - AI players that are clearly ahead press their advantage: attacks go sooner and with smaller waves, need less superiority, keep going through worse odds, and reinforcements stream in; they also build more factories and spend harder. Overseer no longer switches to growing its economy when its army is twice the enemy's. All AIs build somewhat more factories, and more artillery against an enemy that has dug in, so armies besiege turrets more often.
 - AI players no longer let mass pile up in storage: while it does, they put up more factories, engineers and engineering stations.
 - AI players pick a plan to win by once they are ahead: against a thin enemy army they build tanks and go straight for its bases, putting mass into units rather than extractor upgrades; against an enemy that has dug in they build artillery and besiege its turrets; against an enemy spread over many outposts they send more and faster raiding groups after its extractors.
+- Rusher and Adaptive attack more readily: they set out with less of their army gathered and with smaller waves (tests showed their attacks came to no harm that way, while Zones' already end badly about half the time at its current numbers, so it and the others stay as they are).
 
 ## v0.17.8
 
