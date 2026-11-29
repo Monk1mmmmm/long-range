@@ -13,6 +13,9 @@ AI
 - After taking a zone, or when stuck in front of one, the army goes straight on to the next target instead of walking home first.
 - Units that drop out of the attacking army catch up with it instead of walking back to the rally point.
 - Every AI type (not only Overseer) goes all out for an enemy commander that is hurt or caught by its army.
+- AI players build on the land they take: extractors wherever their army holds the ground, generators out in their own territory instead of all at home, and one or two forward factories (with a turret) in their zones nearest the front.
+- AI players keep the ground in front of their factory doors free of buildings.
+- Armies no longer swing to and fro on the march: they follow the way units can actually walk (round rivers and cliffs), and keep heading for the same next zone instead of changing their mind every second.
 
 ## v0.17.7
 
