@@ -135,6 +135,8 @@ pub struct ClientSim {
     pub rtt: f32,
     /// The host paused the game (by that player): the client shows the confirmed state and waits.
     pub paused: Option<u8>,
+    /// Game speed the host runs at (`S2C::Speed`): the prediction advances that much faster.
+    pub speed: f32,
     /// From `S2C::Peers`: the host's player, the other human players and their addresses, the
     /// lobby's AI option. Decides who takes over when the host leaves.
     pub host_player: Option<u8>,
@@ -156,7 +158,7 @@ impl ClientSim {
     /// `state` is the starting state, already loaded into the world (`join_game`).
     pub fn new(me: u8, state: Snapshot) -> ClientSim {
         let fx_high = state.game.tick;
-        ClientSim { me, confirmed: state, turns: vec![], resync: None, pending: vec![], seq: 0, lead: 1, acc: 0.0, fx_high, resyncs: 0, clock: std::time::Instant::now(), ping_in: 0.0, rtt: 0.0, paused: None, host_player: None, peers: vec![], ai_reclaim: true, log: vec![], log_hashes: vec![], rewound: None, logged: fx_high, marks: vec![] }
+        ClientSim { me, confirmed: state, turns: vec![], resync: None, pending: vec![], seq: 0, lead: 1, acc: 0.0, fx_high, resyncs: 0, clock: std::time::Instant::now(), ping_in: 0.0, rtt: 0.0, paused: None, speed: 1.0, host_player: None, peers: vec![], ai_reclaim: true, log: vec![], log_hashes: vec![], rewound: None, logged: fx_high, marks: vec![] }
     }
 
     pub fn confirmed_tick(&self) -> u32 {
@@ -178,6 +180,7 @@ impl ClientSim {
                     self.lead = (((self.rtt + 30.0) / (DT * 1000.0)).ceil() as u32).clamp(1, MAX_LEAD);
                 }
                 Ok(S2C::Paused(p)) => self.paused = p,
+                Ok(S2C::Speed(v)) => self.speed = v.clamp(0.25, 20.0),
                 Ok(S2C::Peers { host, mut peers, ai_reclaim }) => {
                     peers.sort_by_key(|p| p.0);
                     self.host_player = Some(host);
@@ -233,14 +236,15 @@ impl ClientSim {
             self.ping_in = 1.0;
             out.push(C2S::Ping(self.clock.elapsed().as_millis() as u32));
         }
-        self.acc += dt;
+        self.acc += dt * self.speed;
         let mut due = 0;
         while self.acc >= DT {
             self.acc -= DT;
             due += 1;
         }
-        if due > 3 {
-            due = 3;
+        let most = (3.0 * self.speed).ceil() as u32;
+        if due > most {
+            due = most;
             self.acc = 0.0;
         }
         let shown = world.resource::<Game>().tick;
@@ -300,7 +304,7 @@ impl ClientSim {
             return Ok(out);
         }
         // Prediction: from the confirmed state (after a rollback) or from where it already was.
-        let target = (shown + due).clamp(k + self.lead, k + self.lead + 2);
+        let target = (shown + due).clamp(k + self.lead, k + self.lead + 2 + most.saturating_sub(3));
         loop {
             let next = world.resource::<Game>().tick + 1;
             if next > target {

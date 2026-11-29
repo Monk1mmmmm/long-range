@@ -79,6 +79,8 @@ struct HostLobby {
     infantry_capture: bool,
     /// Infantry dig trenches under themselves (`Game.dig_in`, off by default).
     dig_in: bool,
+    /// Every player gets the game speed slider (`Game.speed_control`, off by default).
+    speed_control: bool,
     /// Everyone sees every player's mass and energy income in the player list (`Game.eco_public`).
     eco_public: bool,
     /// Wrecks and ruins block land units' paths (`Game.rubble_blocks`); set from the data
@@ -216,6 +218,9 @@ impl HostLobby {
         }
         if self.dig_in {
             t += &tr!("lobby.summary_dig_in", tr!("lobby.yes"));
+        }
+        if self.speed_control {
+            t += &tr!("lobby.summary_speed_control", tr!("lobby.yes"));
         }
         t += &tr!("lobby.summary_eco_public", if self.eco_public { tr!("lobby.yes") } else { tr!("lobby.no") });
         t += &tr!("lobby.summary_rubble_blocks", if self.rubble_blocks { tr!("lobby.yes") } else { tr!("lobby.no") });
@@ -494,6 +499,8 @@ struct Session {
     paused: Option<u8>,
     /// Host: commands (with their player) that came in while no tick was due; the next tick takes them.
     held: Vec<(u8, Command)>,
+    /// Host: the game speed last sent to the clients (lobby option "speed slider").
+    speed_sent: f32,
     /// The replay being recorded (`Settings::save_replays`).
     rec: Option<Recorder>,
 }
@@ -527,7 +534,7 @@ fn start_replay(world: &mut World, path: &std::path::Path, base: &Defs) -> Resul
     world.insert_resource(if defs.hash == base.hash { base.clone() } else { defs });
     let pb = Playback::begin(world, l);
     view::start_view(world, OBSERVER, true);
-    Ok(Session { role: Role::Replay(Box::new(ReplayRun { pb, speed: 1.0, paused: false, seek: None })), acc: 0.0, paused: None, held: vec![], rec: None })
+    Ok(Session { role: Role::Replay(Box::new(ReplayRun { pb, speed: 1.0, paused: false, seek: None })), acc: 0.0, paused: None, held: vec![], speed_sent: 1.0, rec: None })
 }
 
 /// The preset editor: a preset is a named copy of the game data that can be changed freely.
@@ -909,6 +916,7 @@ fn new_lobby(name: &str, defs: &Defs) -> Result<HostLobby, String> {
         reveal_props: true,
         infantry_capture: true,
         dig_in: false,
+        speed_control: false,
         eco_public: false,
         rubble_blocks: defs.rules.rubble_blocks_paths,
         weather: 0,
@@ -976,6 +984,7 @@ fn start_game(world: &mut World, mut l: HostLobby) -> Result<Session, String> {
     world.resource_mut::<Game>().reveal_props = l.reveal_props;
     world.resource_mut::<Game>().infantry_capture = l.infantry_capture;
     world.resource_mut::<Game>().dig_in = l.dig_in;
+    world.resource_mut::<Game>().speed_control = l.speed_control;
     world.resource_mut::<Game>().eco_public = l.eco_public;
     world.resource_mut::<Game>().rubble_blocks = l.rubble_blocks;
     let weather = env_weather(world.resource::<Defs>()).unwrap_or_else(|| l.weather_index(world.resource::<Defs>()));
@@ -1037,7 +1046,7 @@ fn start_game(world: &mut World, mut l: HostLobby) -> Result<Session, String> {
     let sim = HostSim::new(world);
     l.host.set_started("");
     view::start_view(world, me, true);
-    Ok(Session { role: Role::Host { host: l.host, remote, sim, waiting: vec![], wait_left: 0.0, ai_reclaim }, acc: 0.0, paused: None, held: vec![], rec })
+    Ok(Session { role: Role::Host { host: l.host, remote, sim, waiting: vec![], wait_left: 0.0, ai_reclaim }, acc: 0.0, paused: None, held: vec![], speed_sent: 1.0, rec })
 }
 
 /// One frame of a replay: plays on at its speed, jumps where the time line asks, and keeps the
@@ -1176,6 +1185,8 @@ fn session_frame(world: &mut World) {
                 }
                 // Pause requests: (player, pause or resume).
                 let mut pause: Vec<(u8, bool)> = vec![];
+                // A player's game speed (lobby option "speed slider").
+                let mut asked_speed: Option<f32> = None;
                 if toggle {
                     pause.push((me, s.paused.is_none()));
                 }
@@ -1198,6 +1209,11 @@ fn session_frame(world: &mut World) {
                         HostEvent::Msg(id, C2S::Pause(on)) => {
                             if let Some((_, p)) = remote.iter().find(|r| r.0 == id && r.1 != OBSERVER) {
                                 pause.push((*p, on));
+                            }
+                        }
+                        HostEvent::Msg(id, C2S::Speed(v)) => {
+                            if world.resource::<Game>().speed_control && v.is_finite() && remote.iter().any(|r| r.0 == id && r.1 != OBSERVER) {
+                                asked_speed = Some(v.clamp(0.25, 20.0));
                             }
                         }
                         HostEvent::Msg(id, C2S::Hash { tick, hash }) => {
@@ -1226,6 +1242,9 @@ fn session_frame(world: &mut World) {
                                 }
                                 if s.paused.is_some() {
                                     host.send_msg(id, &S2C::Paused(s.paused));
+                                }
+                                if s.speed_sent != 1.0 {
+                                    host.send_msg(id, &S2C::Speed(s.speed_sent));
                                 }
                                 send_peers(host, remote, me, *ai_reclaim);
                             } else {
@@ -1262,12 +1281,24 @@ fn session_frame(world: &mut World) {
                 }
                 // LR_SPEED=4 fast-forwards a hosted game (testing, watching AIs).
                 let mut speed = std::env::var("LR_SPEED").ok().and_then(|s| s.parse::<f32>().ok()).unwrap_or(1.0).clamp(0.1, 20.0);
-                // A game of AIs only: the host sets the speed in the HUD.
+                // A game of AIs only: the host sets the speed in the HUD. Lobby option "speed
+                // slider": every player does, and the host passes the speed on.
                 let ai_only = world.resource::<Game>().players.iter().all(|p| p.is_ai);
+                let shared = world.resource::<Game>().speed_control;
                 if let Some(mut v) = world.get_resource_mut::<ViewState>() {
-                    v.host_speed_ui = ai_only;
-                    if ai_only {
+                    v.host_speed_ui = ai_only || shared;
+                    v.speed_changed = false;
+                    if let Some(a) = asked_speed {
+                        v.host_speed = a;
+                    }
+                    if ai_only || shared {
                         speed *= v.host_speed;
+                    }
+                    if shared && v.host_speed != s.speed_sent {
+                        s.speed_sent = v.host_speed;
+                        for (conn, _) in remote.iter() {
+                            host.send_msg(*conn, &S2C::Speed(v.host_speed));
+                        }
                     }
                 }
                 let dt = world.resource::<Time>().delta_secs().min(0.25);
@@ -1341,8 +1372,18 @@ fn session_frame(world: &mut World) {
                 s.held = cmds;
             }
             Role::Client { client, sim, heard, rejoin, skip } => {
+                // Lobby option "speed slider": this player's change goes to the host, otherwise
+                // the slider shows the speed the host runs at.
+                let shared = world.resource::<Game>().speed_control && me != OBSERVER;
                 if let Some(mut v) = world.get_resource_mut::<ViewState>() {
-                    v.host_speed_ui = false;
+                    v.host_speed_ui = shared;
+                    if shared && v.speed_changed && rejoin.is_none() {
+                        client.send(&C2S::Speed(v.host_speed));
+                        sim.speed = v.host_speed;
+                    } else {
+                        v.host_speed = sim.speed;
+                    }
+                    v.speed_changed = false;
                 }
                 let dt = world.resource::<Time>().delta_secs().min(0.25);
                 let mut lost = false;
@@ -2309,6 +2350,9 @@ fn menu_ui(world: &mut World) {
                                 if ui.checkbox(&mut l.dig_in, tr!("lobby.dig_in")).on_hover_text(tr!("lobby.dig_in_tip")).changed() {
                                     l.dirty = true;
                                 }
+                                if ui.checkbox(&mut l.speed_control, tr!("lobby.speed_control")).on_hover_text(tr!("lobby.speed_control_tip")).changed() {
+                                    l.dirty = true;
+                                }
                                 if ui.checkbox(&mut l.eco_public, tr!("lobby.eco_public")).on_hover_text(tr!("lobby.eco_public_tip")).changed() {
                                     l.dirty = true;
                                 }
@@ -2517,7 +2561,7 @@ fn menu_ui(world: &mut World) {
                     }
                     if let Some((sim, rec)) = started {
                         if let Screen::ClientLobby(l) = std::mem::replace(&mut app.screen, Screen::Menu) {
-                            next = Some(Screen::Game(Session { role: Role::Client { client: l.client, sim, heard: 0.0, rejoin: None, skip: vec![] }, acc: 0.0, paused: None, held: vec![], rec }));
+                            next = Some(Screen::Game(Session { role: Role::Client { client: l.client, sim, heard: 0.0, rejoin: None, skip: vec![] }, acc: 0.0, paused: None, held: vec![], speed_sent: 1.0, rec }));
                         }
                     } else if let Some(why) = lost {
                         app.message = why;

@@ -503,6 +503,10 @@ pub struct Game {
     /// Lobby option (off by default): infantry dig trenches under themselves (`Order::DigIn`).
     #[serde(default)]
     pub dig_in: bool,
+    /// Lobby option (off by default): every player gets the game speed slider; any of them may
+    /// change the speed (the host passes it on, `S2C::Speed`). Not read by the simulation.
+    #[serde(default)]
+    pub speed_control: bool,
     /// Lobby option: the player list shows every player's mass and energy income to everyone
     /// (off: only observers see it). View only.
     #[serde(default)]

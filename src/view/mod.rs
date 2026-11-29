@@ -138,6 +138,8 @@ pub struct ViewState {
     pub host_speed: f32,
     /// The session allows the speed control this frame (host, every player an AI).
     pub host_speed_ui: bool,
+    /// The player moved the speed slider this frame (a client sends the new speed to the host).
+    pub speed_changed: bool,
 }
 
 /// Replay controls. The session fills in where the playback is; the HUD sets the `want_*` requests.
@@ -216,6 +218,7 @@ impl ViewState {
             auto_garrison_tick: 0,
             host_speed: 1.0,
             host_speed_ui: false,
+            speed_changed: false,
         }
     }
 }

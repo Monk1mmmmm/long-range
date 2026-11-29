@@ -3771,7 +3771,11 @@ pub fn ui_system(mut p: UiParams) -> Result {
                 });
             });
         });
-        view.host_speed = round_speed(speed).clamp(0.25, 20.0);
+        let speed = round_speed(speed).clamp(0.25, 20.0);
+        if speed != view.host_speed {
+            view.host_speed = speed;
+            view.speed_changed = true;
+        }
     }
 
     let top = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::new("top")));

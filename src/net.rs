@@ -162,6 +162,8 @@ pub enum C2S {
     Ping(u32),
     /// The player wants the whole game paused (`true`) or running again.
     Pause(bool),
+    /// The player sets the game speed (lobby option "speed slider", `Game.speed_control`).
+    Speed(f32),
     /// After the host left: this player connects to the player who took over as host
     /// (instead of `Hello`). The new host answers with its full state.
     Rejoin { player: u8 },
@@ -197,6 +199,8 @@ pub enum S2C {
     /// A player's ping or drawing (`C2S::Mark`), passed on to everybody else; the receiver keeps
     /// those of its own team.
     Mark(u8, Mark),
+    /// The game speed now (lobby option "speed slider"): sent when it changes and on rejoining.
+    Speed(f32),
 }
 
 fn write_frame(s: &mut TcpStream, tag: u8, data: &[u8]) -> std::io::Result<()> {
