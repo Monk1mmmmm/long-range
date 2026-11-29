@@ -320,6 +320,8 @@ pub struct Zone {
     pub alert: u32,
     /// Enemy start positions: the army assumed to stand there while nobody is looking.
     pub guess: f32,
+    /// An enemy commander is (or was last seen) here.
+    pub boss: bool,
 }
 
 impl Zone {
@@ -364,7 +366,14 @@ enum Phase {
 // (`pick_target`), travel zone by zone as one body with reinforcements following in groups, retreat when
 // outmatched (`Phase`). Waiting makes impatient (`nerve`), stand-off without progress ends in push or in
 // leaving zone alone (`avoid`), so do three fall-backs in row from same zone (`lost`), and after a
-// fall-back next attack waits 20 s (`calm`). Local fight (`enemy_near`) counts turrets only within the
+// fall-back next attack waits 20 s (`calm`). Determination (requested: armies gathered, set out and turned
+// back, commanders died only by accident): an attack is seen through for 60 s (`commit`) unless routed (our
+// guns within 70 under 0.6 x `retreat` of theirs), then falls back only after 8 bad updates in row (`doubt`);
+// reinforcements on the way count half; zone defence never takes body or joiners (only home defence may); a
+// stand-off or a cleared zone sends body on to next target from where it stands (`next_target`, falling
+// back on nearest enemy base it can hold) instead of home; known enemy commander's zone is worth +1500
+// (`Zone::boss`), and every brain type (not only Overseer) goes all out for commander in sight and hurt or
+// caught by our army (`spot_kill`, kept while remembered; army then counts as attacking that zone). Local fight (`enemy_near`) counts turrets only within the
 // radius looked at, not every battery whose range reaches (heavy battery covers half map: attacks used to
 // turn back at rally point for hours). Units far from rally standing still without firing get plain
 // Move back (attack-move would wait for ever at target they have no line of fire to); units shelling something
@@ -480,6 +489,11 @@ pub struct Brain {
     /// fall-back no new attack starts before `calm`.
     lost: (usize, u32),
     calm: u32,
+    /// An attack is seen through until this tick unless the body is being routed, and after it
+    /// falls back only once the odds were bad for `doubt` updates in a row (one look at the
+    /// base's turrets used to turn every attack back the moment it got there).
+    commit: u32,
+    doubt: u32,
     note: String,
     /// Slowly decaying peaks of what the enemy was seen to have.
     enemy_peak: f32,
@@ -739,6 +753,7 @@ impl Brain {
             z.enemy_aa = 0.0;
             z.enemy_air = 0.0;
             z.prize = 0.0;
+            z.boss = false;
         }
         for c in &census.list {
             if c.team != team || c.hosted {
@@ -810,6 +825,9 @@ impl Brain {
             let zi = self.zone_at(s.pos);
             let z = &mut self.zones[zi];
             let player = s.team != TEAM_HOSTILE;
+            if player && cx.defs.factions.iter().any(|f| f.commander == Some(s.def)) {
+                z.boss = true;
+            }
             let mut weight = inf.mass.max(10.0);
             if s.structure {
                 z.enemy_static += inf.threat;
@@ -868,6 +886,10 @@ impl Brain {
             if cp.owner != team {
                 v += 500.0;
             }
+        }
+        // Killing the commander ends the enemy: the army goes for it, not for the outposts round it.
+        if z.boss {
+            v += 1500.0;
         }
         v
     }
@@ -941,6 +963,41 @@ impl Brain {
         best.map(|b| b.1)
     }
 
+    /// Where an army already in the field goes next: the best zone it can take, else the nearest
+    /// enemy base it would not have to fall back from at once (the enemy is to be finished, not
+    /// left alone once the outposts are gone).
+    fn next_target(&self, cx: &Ctx, team: u8, from: V2, force: f32, pf: &Profile) -> Option<usize> {
+        self.pick_target(cx, team, from, force, pf).or_else(|| {
+            let tick = cx.game.tick;
+            (0..self.zones.len())
+                .filter(|&i| {
+                    let z = &self.zones[i];
+                    let base = z.base.map_or(false, |o| cx.game.players[o as usize].alive && hostile(team, cx.game.players[o as usize].team));
+                    (base || z.boss) && z.reachable && !(self.avoid.0 == i && tick < self.avoid.1) && force >= pf.retreat * 1.2 * self.defence(z)
+                })
+                .min_by(|&x, &y| from.dist(self.zones[x].pos).total_cmp(&from.dist(self.zones[y].pos)))
+        })
+    }
+
+    /// The enemy commander to go all out for: in sight and hurt, or caught near a strong force of
+    /// ours. Once picked it stays the target while it is remembered (half a minute out of sight),
+    /// so the army does not turn round each time it slips out of view.
+    fn spot_kill(&mut self, cx: &Ctx) {
+        if self.kill != 0 && self.memory.contains_key(&self.kill) {
+            return;
+        }
+        self.kill = 0;
+        for (id, s) in &self.memory {
+            let commander = s.team != TEAM_HOSTILE && cx.defs.factions.iter().any(|f| f.commander == Some(s.def));
+            if commander && s.known {
+                let z = &self.zones[self.zone_at(s.pos)];
+                if s.hp < 0.5 || z.ally > 1.8 * (self.defence(z) + 400.0) {
+                    self.kill = *id;
+                }
+            }
+        }
+    }
+
     /// Zones to travel through from `a` to `b`, keeping away from defended ones (M28).
     fn route(&self, a: usize, b: usize, force: f32) -> Vec<usize> {
         let n = self.zones.len();
@@ -1004,17 +1061,7 @@ impl Brain {
         let near = self.zones.iter().filter(|z| z.base.map_or(false, |o| hostile(team, cx.game.players[o as usize].team) && cx.game.players[o as usize].alive)).map(|z| z.d_home).fold(f32::MAX, f32::min);
         let home = &self.zones[self.home];
         let home_safe = home.enemy < home.ally * 0.5 + 50.0;
-        // The enemy commander in sight and hurt, or caught by our army: everything goes for it.
-        self.kill = 0;
-        for (id, s) in &self.memory {
-            let commander = s.team != TEAM_HOSTILE && cx.defs.factions.iter().any(|f| f.commander == Some(s.def));
-            if commander && s.known {
-                let z = &self.zones[self.zone_at(s.pos)];
-                if s.hp < 0.45 || z.ally > 2.5 * (self.defence(z) + 700.0) {
-                    self.kill = *id;
-                }
-            }
-        }
+        // The enemy commander in sight and hurt, or caught by our army (`spot_kill`): everything goes for it.
         self.strategy = if self.kill != 0 {
             Strategy::Kill
         } else if secs > 180 && self.enemy_peak > 1.6 * army + 200.0 {
@@ -1050,6 +1097,7 @@ pub fn run(b: &mut Brain, rng: &mut Rng, kind: AiKind, reclaim: bool, me: u8, cx
     }
     b.set_front(cx, me);
     b.refresh(cx, me, team);
+    b.spot_kill(cx);
     if kind == AiKind::Overseer {
         b.pick_strategy(cx, me, team, mine);
     }
@@ -1714,10 +1762,15 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
     }
     b.hunted = hunted;
     needs.sort_by(|x, y| y.0.total_cmp(&x.0));
-    for (_, need, at) in needs {
+    // The attacking body and its reinforcements are not picked apart for these (only home's own
+    // defence may call them): every scout in one of our zones used to take a few, the body melted
+    // away and the attack fell back.
+    let committed = |m: &Mine| attacking && (b.body.contains(&m.id) || b.joiners.contains(&m.id));
+    for (prio, need, at) in needs {
+        let home_need = prio >= 1.0e6;
         let mut got = 0.0;
         while got < need && !free.is_empty() {
-            let k = (0..free.len()).min_by(|&x, &y| free[x].pos.dist(at).total_cmp(&free[y].pos.dist(at))).unwrap();
+            let Some(k) = (0..free.len()).filter(|&k| home_need || !committed(free[k])).min_by(|&x, &y| free[x].pos.dist(at).total_cmp(&free[y].pos.dist(at))) else { break };
             let m = free.swap_remove(k);
             got += threat(m);
             go(&mut orders, m, Order::AttackMove(at));
@@ -2051,20 +2104,25 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
         if back || (m.pos.dist(rally) > 60.0 && still(m) && !busy(m)) { Order::Move(rally) } else { Order::AttackMove(rally) }
     };
     let mut centre = rally;
-    if b.strategy == Strategy::Kill && !main.is_empty() {
-        // M27's commander kill: everything on the enemy commander.
-        let o = match b.memory.get(&b.kill) {
-            Some(s) if s.known => Order::Attack(b.kill),
-            Some(s) => Order::AttackMove(s.pos),
-            None => Order::AttackMove(rally),
-        };
+    if let (true, Some(s)) = (b.kill != 0 && !main.is_empty(), b.memory.get(&b.kill).copied()) {
+        // M27's commander kill: everything on the enemy commander. The army counts as attacking
+        // the commander's zone, so when the commander is lost from view (or dead) it carries on
+        // there, at the enemy base, instead of walking all the way back to the rally point.
+        let o = if s.known { Order::Attack(b.kill) } else { Order::AttackMove(s.pos) };
         for m in &main {
             go(&mut orders, m, o);
         }
         centre = mid(&main);
-        b.phase = Phase::Gather;
-        b.body.clear();
+        b.phase = Phase::Attack(b.zone_at(s.pos));
+        b.body = main.iter().map(|m| m.id).collect();
         b.joiners.clear();
+        b.step = centre;
+        b.step_tick = tick;
+        b.best = (f32::MAX, tick);
+        b.pushes = 0;
+        b.commit = tick + 600;
+        b.doubt = 0;
+        b.note = format!("kill {} main {:.0}", b.kill, total);
     } else if !main.is_empty() {
         if matches!(b.phase, Phase::Gather) {
             b.body.clear();
@@ -2079,13 +2137,21 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
         }
         if let Phase::Attack(zi) = b.phase {
             let z = &b.zones[zi];
-            let local = within(&body, centre, 45.0);
+            // Our side of the fight and theirs, counted over the same circle.
+            let local = within(&body, centre, 70.0);
             let foe = enemy_near(centre, 70.0);
             let cleared = tick - z.seen < 100 && b.worth(cx, team, z) <= 0.0 && z.enemy <= 0.0;
+            // Reinforcements on the way count for half.
+            let coming = force + 0.5 * sum(&joiners);
+            // Being cut to pieces ends an attack at once; worse odds than hoped only once the
+            // commitment is up and they stayed bad for a while.
+            let rout = foe > 0.0 && local < pf.retreat * 0.6 * foe;
+            let losing = (foe > 0.0 && local < pf.retreat * foe) || coming < pf.retreat * b.nerve * b.defence(z);
+            b.doubt = if losing { b.doubt + 1 } else { 0 };
             if body.is_empty() {
                 b.phase = Phase::Gather;
                 b.wave += 1;
-            } else if (foe > 0.0 && local < pf.retreat * foe) || force < pf.retreat * b.nerve * b.defence(z) {
+            } else if rout || (tick >= b.commit && b.doubt >= 8) {
                 b.phase = Phase::Retreat(tick + 400);
                 b.wave += 1;
                 // Thrown back from the same zone again and again: try somewhere else for a while.
@@ -2098,12 +2164,13 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
                 if cleared {
                     b.lost = (zi, 0);
                 }
-                b.phase = match b.pick_target(cx, team, centre, force, &Profile { attack: pf.attack * b.nerve, ..*pf }) {
+                b.phase = match b.next_target(cx, team, centre, coming, &Profile { attack: pf.attack * b.nerve, ..*pf }) {
                     Some(t) => Phase::Attack(t),
                     None => Phase::Gather,
                 };
                 b.best = (f32::MAX, tick);
                 b.pushes = 0;
+                b.commit = tick + 300;
             } else {
                 // No progress for a minute (a stand-off without a line of fire, a cliff in the
                 // way): drive in for a while; after three tries leave that zone alone.
@@ -2114,9 +2181,20 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
                     b.best = (d, tick);
                     b.pushes += 1;
                     if b.pushes > 3 {
+                        // Stuck here: the army stays in the field and goes for the next zone
+                        // from where it stands; it only falls back if there is none.
                         b.avoid = (zi, tick + 3000);
-                        b.phase = Phase::Retreat(tick + 300);
-                        b.wave += 1;
+                        b.pushes = 0;
+                        match b.next_target(cx, team, centre, coming, &Profile { attack: pf.attack * b.nerve, ..*pf }) {
+                            Some(t) => {
+                                b.phase = Phase::Attack(t);
+                                b.commit = tick + 300;
+                            }
+                            None => {
+                                b.phase = Phase::Retreat(tick + 300);
+                                b.wave += 1;
+                            }
+                        }
                     }
                 }
             }
@@ -2142,6 +2220,8 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
                         b.phase = Phase::Attack(t);
                         b.best = (f32::MAX, tick);
                         b.pushes = 0;
+                        b.commit = tick + 600;
+                        b.doubt = 0;
                         // Everything near the rally point goes: the first bound waits for it.
                         b.body = main.iter().filter(|m| m.pos.dist(rally) < (room * 2.0).max(80.0)).map(|m| m.id).collect();
                         b.step = rally;
@@ -2742,7 +2822,7 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
     }
     let idle: Vec<&Mine> = live.iter().filter(|m| role(m) == Role::Bomber && m.orders == 0 && !b.info[m.def as usize].suicide).copied().collect();
     let strike: f32 = idle.iter().map(|m| b.info[m.def as usize].mass).sum();
-    if b.strategy == Strategy::Kill && b.memory.contains_key(&b.kill) {
+    if b.kill != 0 && b.memory.contains_key(&b.kill) {
         for m in live.iter().filter(|m| role(m) == Role::Bomber) {
             go(&mut orders, m, Order::Attack(b.kill));
         }
