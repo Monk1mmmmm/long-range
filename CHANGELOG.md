@@ -3,6 +3,11 @@
 Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 (`scripts/release.sh` / `scripts/release.ps1` pick it up automatically).
 
+## v0.17.6
+
+Gameplay
+- New lobby option "Speed slider" (off by default): every player gets the game speed slider (x0.25 to x20), and any of them can change the speed for everybody.
+
 ## v0.17.5
 
 Gameplay
