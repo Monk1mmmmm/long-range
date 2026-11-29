@@ -1457,7 +1457,7 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
     let radars = total(&is_radar);
     let aa_structs = total(&|d| d.is_structure() && b.info[d.idx as usize].aa > 0.0 && b.info[d.idx as usize].threat == 0.0);
     let stations = total(&|d| d.is_station());
-    let satellites = total(&|d| d.satellite.is_some());
+    let mut satellites = total(&|d| d.satellite.is_some());
 
     // --- state of the economy (M27's stall and float flags)
     let stall_m = p.mass < 40.0 && p.spend_m > p.income_m * 1.2;
@@ -1726,6 +1726,8 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
             } else if !off("uplink") && satellites == 0 && !is_com && tick > 18000 && home_safe && may_spend {
                 let sat = opts.iter().find(|d| d.satellite.is_some() && d.eco.upkeep <= p.income_e * 0.4 && d.cost.mass < p.mass + p.income_m * 200.0);
                 choice = sat.and_then(|d| spot(rng, d.idx, start - fwd * 12.0));
+                // (One only: two engineers free in the same second both started one.)
+                satellites += choice.is_some() as u32;
             } else if (float_m && stations < 2) || (piling > 0.2 && stations < (1.0 + piling * p.income_m / 10.0).min(6.0) as u32) {
                 choice = opts.iter().find(|d| d.is_station() && afford(d)).and_then(|d| spot(rng, d.idx, start + fwd * 5.0));
             }
