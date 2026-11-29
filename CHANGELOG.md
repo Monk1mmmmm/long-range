@@ -3,6 +3,17 @@
 Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 (`scripts/release.sh` / `scripts/release.ps1` pick it up automatically).
 
+## Unreleased
+
+Fixes
+- Units no longer get trapped next to their factory: when buildings stood in front of the factory door, new units could be put into a one-cell gap walled in on every side, and stayed there for the rest of the game. They now always come out onto open ground (the same goes for units leaving transports and buildings). This was what made AI players (Adaptive above all) sit on huge armies for hours without attacking: the units they waited for never arrived.
+
+AI
+- Attacks are seen through: an army that sets out keeps going for a minute and only falls back if it is being cut to pieces or the odds stay bad for a while. Zone defence no longer takes units from the attacking army.
+- After taking a zone, or when stuck in front of one, the army goes straight on to the next target instead of walking home first.
+- Units that drop out of the attacking army catch up with it instead of walking back to the rally point.
+- Every AI type (not only Overseer) goes all out for an enemy commander that is hurt or caught by its army.
+
 ## v0.17.7
 
 Multiplayer

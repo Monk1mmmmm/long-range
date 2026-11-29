@@ -2254,7 +2254,10 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
                 let fighting = foe_force >= 0.1 * force || foes.iter().any(|(_, s)| s.pos.dist(mc) < 45.0);
                 let foes = if fighting && !off("crescent") { foes } else { vec![] };
                 let r = 14.0 + (body.len() as f32).sqrt() * 2.5;
-                let at_step = marching.iter().filter(|m| m.pos.dist(b.step) < r).count() as f32 >= 0.6 * marching.len() as f32;
+                // (With every unit busy firing, the whole body counts: an empty count used to read
+                // as "arrived", and the step ran ahead to the target while the body stood far behind.)
+                let pace: &[&Mine] = if marching.is_empty() { &body } else { &marching };
+                let at_step = pace.iter().filter(|m| m.pos.dist(b.step) < r).count() as f32 >= 0.6 * pace.len() as f32;
                 let left = b.step.dist(dest);
                 if off("bounds") {
                     b.step = dest;
@@ -2384,6 +2387,13 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
                     // Set down by a carrier next to the body, or caught up with it: part of it now.
                     if m.pos.dist(centre) < 30.0 {
                         b.body.push(m.id);
+                    } else if m.pos.dist(rally) > 80.0 && m.pos.dist(centre) < m.pos.dist(rally) {
+                        // Out in the field, nearer the body than home (let go for a moment by home
+                        // defence or a shelter, or left behind): it catches up instead of walking
+                        // all the way back to the rally point and out again (5-30 units at a time
+                        // used to stream back from the front during every attack).
+                        b.joiners.push(m.id);
+                        go(&mut orders, m, Order::AttackMove(centre));
                     } else {
                         go(&mut orders, m, to_rally(m));
                     }
