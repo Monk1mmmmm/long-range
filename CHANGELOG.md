@@ -9,6 +9,7 @@ AI
 - Overseer no longer flips its strategy every few seconds: it keeps one for a minute at least, digs in only when clearly outgunned later in the game (and keeps growing its economy while dug in), and turns to teching only when well ahead. It used to fall behind every other AI type; now it holds its own.
 - AI factories no longer turn out only engineers while there is no army.
 - AI artillery fights as a battery: it keeps back at its own long range instead of marching in the ranks, and the guns fire together on the turret or gun that matters most. An army that comes up against turrets stops just out of their reach and lets its artillery shell them before going in, marches round ground covered by turrets where there is a way round, and goes for the least defended part of an enemy base first.
+- AI players send small task forces to raid weakly held enemy zones and take buildings over there, instead of sending the whole army after every lone extractor.
 
 ## v0.17.8
 

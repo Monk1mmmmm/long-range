@@ -217,6 +217,10 @@ pub struct Profile {
     /// driven (amphibious carriers across rivers) to buildings near the enemy or ahead of the
     /// attack, to hold them until the army comes.
     landing: f32,
+    /// Task forces at most out at once: small groups that harass weakly held enemy zones
+    /// (extractors, outposts) and capture buildings there, so the main army is not sent after
+    /// every lone extractor.
+    tasks: u32,
     /// Defends allied zones too.
     team: bool,
     /// Production follows what the enemy fields.
@@ -250,18 +254,19 @@ const BASE: Profile = Profile {
     infantry: 0.12,
     works: 6,
     landing: 0.4,
+    tasks: 2,
     team: false,
     adapt: false,
 };
 
-const RUSH: Profile = Profile { fac_first: true, fac_income: 4.0, max_facs: 6, air_at: 99, air: 0.0, eng: 1.0, eng_max: 5.0, tech: 2.5, mex_up_at: 8, scouts: 1, raiders: 3, defense: 0, arty: 0.15, tier_pow: 1.0, attack: 0.85, retreat: 0.45, min_force: 200.0, spend: 2.5, scav: 0, garrison: 3, infantry: 0.15, works: 0, landing: 1.0, ..BASE };
-const TURTLE: Profile = Profile { expand: 0.45, tech: 0.65, scouts: 1, defense: 3, radar_forward: true, arty: 0.6, air: 0.25, attack: 2.0, retreat: 1.0, min_force: 1500.0, scav: 2, garrison: 8, infantry: 0.2, works: 12, landing: 0.15, ..BASE };
+const RUSH: Profile = Profile { fac_first: true, fac_income: 4.0, max_facs: 6, air_at: 99, air: 0.0, eng: 1.0, eng_max: 5.0, tech: 2.5, mex_up_at: 8, scouts: 1, raiders: 3, defense: 0, arty: 0.15, tier_pow: 1.0, attack: 0.85, retreat: 0.45, min_force: 200.0, spend: 2.5, scav: 0, garrison: 3, infantry: 0.15, works: 0, landing: 1.0, tasks: 3, ..BASE };
+const TURTLE: Profile = Profile { expand: 0.45, tech: 0.65, scouts: 1, defense: 3, radar_forward: true, arty: 0.6, air: 0.25, attack: 2.0, retreat: 1.0, min_force: 1500.0, scav: 2, garrison: 8, infantry: 0.2, works: 12, landing: 0.15, tasks: 1, ..BASE };
 
 pub fn profile(kind: AiKind, s: Strategy) -> Profile {
     match kind {
         AiKind::Simple => BASE,
         AiKind::Zones => Profile { garrison: 6, infantry: 0.16, works: 8, scouts: 3, raiders: 2, radar_forward: true, attack: 1.4, retreat: 0.8, landing: 0.6, team: true, ..BASE },
-        AiKind::Adaptive => Profile { scav: 3, expand: 0.72, eng: 3.0, eng_max: 12.0, raiders: 4, air: 0.3, attack: 1.15, min_force: 400.0, landing: 0.7, adapt: true, ..BASE },
+        AiKind::Adaptive => Profile { scav: 3, expand: 0.72, eng: 3.0, eng_max: 12.0, raiders: 4, air: 0.3, attack: 1.15, min_force: 400.0, landing: 0.7, tasks: 3, adapt: true, ..BASE },
         AiKind::Rusher => RUSH,
         AiKind::Turtle => TURTLE,
         AiKind::Overseer => match s {
@@ -272,7 +277,7 @@ pub fn profile(kind: AiKind, s: Strategy) -> Profile {
             // Behind: dig in, but keep growing the economy and teching (holding still only let a
             // faster-expanding enemy pull further ahead until it rolled over the base).
             Strategy::Turtle => Profile { defense: 2, arty: 0.45, attack: 1.6, retreat: 0.8, min_force: 900.0, tech: 0.7, eng: 2.5, eng_max: 10.0, ..BASE },
-            Strategy::Kill => Profile { attack: 0.0, retreat: 0.25, min_force: 0.0, landing: 0.0, ..BASE },
+            Strategy::Kill => Profile { attack: 0.0, retreat: 0.25, min_force: 0.0, landing: 0.0, tasks: 0, ..BASE },
         },
     }
 }
@@ -464,8 +469,15 @@ enum Phase {
 // - bypass: bounds go round the reach of turrets covering neither end (`path_round`), zone routes count
 // turrets double, and in the target zone the march heads for the softest building worth having
 // (`Brain::soft`: mass over turret cover and distance), not the middle;
+// - task forces (`Task`, `Profile.tasks`: Rusher and Adaptive 3, Turtle 1, others 2; report `tasks N (out, took,
+// beaten)`): after 3 min, groups of tanks (fast first, 2 x zone defence + 250, at most 8, at most a third of
+// what waits at the rally point, plus up to 3 infantry to take buildings over) go for weakly held enemy zones
+// with a prize, away from the main target; once one is taken they go on to the next within 150, and they
+// come home when met by more than 1.2x their strength (that zone is then left 2 min). Zone defence and the
+// main army leave them alone; the main army skips prizes under 1/20 of its force (not bases, commanders,
+// control points) while there is a bigger one (`pick_target_of`);
 // - `LR_AIOFF=landing,tries,...` (also infantry, works, carrier, crescent, focus, bounds, outgunned, outposts,
-// spread, lanes, walk, hop, engcap, hold, battery, siege, bypass, soft) switches parts off for tests;
+// spread, lanes, walk, hop, engcap, hold, battery, siege, bypass, soft, tasks) switches parts off for tests;
 // - Overseer strategy is held a minute at least (`strategy_since`), Turtle not before 8 min and left only below
 // 1.2x (entered at 1.6x), Eco only at 2x + 500 ahead; past 4 engineers factories make more only while the
 // land army is worth 80 mass per engineer (`army_ok`);
@@ -529,6 +541,11 @@ pub struct Brain {
     siege: Siege,
     soft: (usize, u32),
     sieges: u32,
+    /// Task forces out (harassing, capturing) and, for the report, how many were sent.
+    tasks: Vec<Task>,
+    tasks_sent: u32,
+    tasks_won: u32,
+    tasks_lost: u32,
     salvos: u32,
     /// An attack is seen through until this tick unless the body is being routed, and after it
     /// falls back only once the odds were bad for `doubt` updates in a row (one look at the
@@ -585,6 +602,15 @@ struct Siege {
     stormed: bool,
 }
 
+/// A task force: a few units sent to take a weakly held enemy zone (harass its extractors,
+/// capture its buildings) while the main army does something else. Until `until`.
+#[derive(Clone, Debug)]
+struct Task {
+    zone: usize,
+    units: Vec<u32>,
+    until: u32,
+}
+
 /// Infantry carried to buildings near the enemy or ahead of the attack (an airborne or
 /// amphibious landing): who is on it, what carries them, until when it counts as under way.
 #[derive(Clone, Debug)]
@@ -599,7 +625,7 @@ impl Brain {
     pub fn debug(&self) -> String {
         let held = self.zones.iter().filter(|z| z.mine > 0.0).count();
         let known: f32 = self.zones.iter().map(|z| z.danger()).sum();
-        format!("{:?} {:?} wave {} zones {}/{} raiders {} enemy known {:.0} peak {:.0} air {:.0} | {}", self.strategy, self.phase, self.wave, held, self.zones.len(), self.raiders.len(), known, self.enemy_peak, self.enemy_air_peak, self.note) + &format!(" | revives {} trips {} housed {} abroad {} | focus {} storms {} works {} ({} stand) ferries {} | landings {} (air {} amphibious {} land {}) shelters {} hunts {} captures {} forward factories {} sieges {} salvos {}", self.stats[0], self.stats[1], self.stats[2], self.stats[3], self.acts[0], self.acts[1], self.acts[2], self.dug, self.acts[3], self.ops[0], self.ops[3], self.ops[4], self.ops[5], self.ops[1], self.ops[2], self.ops[6], self.fwd_facs, self.sieges, self.salvos)
+        format!("{:?} {:?} wave {} zones {}/{} raiders {} enemy known {:.0} peak {:.0} air {:.0} | {}", self.strategy, self.phase, self.wave, held, self.zones.len(), self.raiders.len(), known, self.enemy_peak, self.enemy_air_peak, self.note) + &format!(" | revives {} trips {} housed {} abroad {} | focus {} storms {} works {} ({} stand) ferries {} | landings {} (air {} amphibious {} land {}) shelters {} hunts {} captures {} forward factories {} sieges {} salvos {} tasks {} ({} out, took {}, beaten {})", self.stats[0], self.stats[1], self.stats[2], self.stats[3], self.acts[0], self.acts[1], self.acts[2], self.dug, self.acts[3], self.ops[0], self.ops[3], self.ops[4], self.ops[5], self.ops[1], self.ops[2], self.ops[6], self.fwd_facs, self.sieges, self.salvos, self.tasks_sent, self.tasks.iter().filter(|t| !t.units.is_empty()).count(), self.tasks_won, self.tasks_lost)
     }
     pub fn zone_at(&self, p: V2) -> usize {
         let mut best = (f32::MAX, 0);
@@ -991,6 +1017,13 @@ impl Brain {
     /// The zone the main army should take next (RNG's zone score: value over distance, scaled
     /// down by how strong the enemy is there), or nothing if every prize is too well defended.
     fn pick_target(&self, cx: &Ctx, team: u8, from: V2, force: f32, pf: &Profile) -> Option<usize> {
+        self.pick_target_of(cx, team, from, force, pf, true).or_else(|| self.pick_target_of(cx, team, from, force, pf, false))
+    }
+
+    /// `big`: only prizes worth the main army (an enemy base, its commander, a control point, or
+    /// worth a twentieth of the force): lone extractors are the task forces' job (whole armies
+    /// used to walk the map from one extractor to the next).
+    fn pick_target_of(&self, cx: &Ctx, team: u8, from: V2, force: f32, pf: &Profile, big: bool) -> Option<usize> {
         let mut best: Option<(f32, usize)> = None;
         let mut any = false;
         for (i, z) in self.zones.iter().enumerate() {
@@ -999,6 +1032,13 @@ impl Brain {
                 continue;
             }
             any = true;
+            let base = z.base.is_some_and(|o| cx.game.players[o as usize].alive && hostile(team, cx.game.players[o as usize].team));
+            if big && pf.tasks > 0 && !off("tasks") && !base && !z.boss && z.cp.is_none() && v < 0.05 * force {
+                continue;
+            }
+            if big && self.tasks.iter().any(|t| t.zone == i) {
+                continue;
+            }
             let def = self.defence(z);
             if force < pf.attack * def {
                 continue;
@@ -1947,6 +1987,117 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
     }
     b.hunted = hunted;
     needs.sort_by(|x, y| y.0.total_cmp(&x.0));
+
+    // --- task forces: a few units each (the fast ones first, a handful of infantry along to take
+    // buildings over) go for weakly held enemy zones away from the main attack: extractors,
+    // outposts. They take what they find there, go on to the next such zone near it, and fall
+    // back when they meet more than they can take on (that zone is then left alone a while).
+    // Zone defence does not pick them apart, and the main army leaves such zones to them.
+    let main_target = if let Phase::Attack(zi) = b.phase { Some(zi) } else { None };
+    let committed_now = |id: u32| attacking && (b.body.contains(&id) || b.joiners.contains(&id));
+    for t in b.tasks.iter_mut() {
+        t.units.retain(|id| free.iter().any(|m| m.id == *id) && !committed_now(*id));
+    }
+    // (A task force that is gone leaves its zone alone for two minutes at most.)
+    for t in b.tasks.iter_mut().filter(|t| t.units.is_empty()) {
+        t.until = t.until.min(tick + 1200);
+    }
+    b.tasks.retain(|t| tick < t.until);
+    let in_task = |b: &Brain, id: u32| b.tasks.iter().any(|t| t.units.contains(&id));
+    // Zones a task force could take (zone, need): known prizes, weakly held, away from the main attack.
+    let task_zone = |b: &Brain, from: V2, pool: f32, near: Option<V2>| -> Option<(usize, f32)> {
+        let mt = main_target.map(|zi| b.zones[zi].pos);
+        (0..b.zones.len())
+            .filter_map(|i| {
+                let z = &b.zones[i];
+                let base = z.base.is_some_and(|o| game.players[o as usize].alive && hostile(team, game.players[o as usize].team));
+                if !z.reachable || base || z.boss || z.prize <= 0.0 || Some(i) == main_target || mt.is_some_and(|q| q.dist(z.pos) < 80.0) || b.tasks.iter().any(|t| t.zone == i) || near.is_some_and(|q| q.dist(z.pos) > 150.0) {
+                    return None;
+                }
+                let def = b.defence(z);
+                let need = (def * 2.0 + 250.0).max(300.0);
+                (need <= pool).then(|| (b.worth(cx, team, z) / (60.0 + from.dist(z.pos)) / (1.0 + def / 200.0), i, need))
+            })
+            .max_by(|x, y| x.0.total_cmp(&y.0).then(y.1.cmp(&x.1)))
+            .map(|x| (x.1, x.2))
+    };
+    if pf.tasks > 0 && !off("tasks") && b.kill == 0 && tick > 1800 {
+        let active = b.tasks.iter().filter(|t| !t.units.is_empty()).count() as u32;
+        // Only what waits at the rally point, and never more than a third of it.
+        let pool: Vec<&Mine> = free.iter().filter(|m| m.pos.dist(rally) < 60.0 && !committed_now(m.id) && !in_task(b, m.id) && !b.party.contains(&m.id) && !b.raiders.contains(&m.id) && b.info[m.def as usize].role == Role::Tank).copied().collect();
+        let pool_force: f32 = pool.iter().map(|m| threat(m)).sum();
+        if active < pf.tasks && pool_force >= 900.0 {
+            if let Some((zi, need)) = task_zone(b, rally, pool_force * 0.33, None) {
+                let mut cands = pool.clone();
+                cands.sort_by(|x, y| (b.info[x.def as usize].infantry, -b.info[x.def as usize].speed, x.id).partial_cmp(&(b.info[y.def as usize].infantry, -b.info[y.def as usize].speed, y.id)).unwrap());
+                let (mut got, mut units, mut foot) = (0.0, vec![], 0);
+                for m in cands {
+                    let inf = b.info[m.def as usize];
+                    if inf.infantry {
+                        // A few riflemen along to take the buildings over.
+                        if game.infantry_capture && foot < 3 && got >= need {
+                            foot += 1;
+                            units.push(m.id);
+                        }
+                    } else if got < need && units.len() < 8 {
+                        got += threat(m);
+                        units.push(m.id);
+                    }
+                }
+                if got >= need {
+                    b.tasks.push(Task { zone: zi, units, until: tick + 3000 });
+                    b.tasks_sent += 1;
+                }
+            }
+        }
+    }
+    for k in 0..b.tasks.len() {
+        if b.tasks[k].units.is_empty() {
+            continue;
+        }
+        let group: Vec<&Mine> = free.iter().filter(|m| b.tasks[k].units.contains(&m.id)).copied().collect();
+        let force: f32 = group.iter().map(|m| threat(m)).sum();
+        let gc = group.iter().fold(v2(0.0, 0.0), |a, m| a + m.pos) * (1.0 / group.len() as f32);
+        let zi = b.tasks[k].zone;
+        let z = &b.zones[zi];
+        let done = b.worth(cx, team, z) <= 0.0 && tick - z.seen < 50;
+        if enemy_near(gc, 50.0) > force * 1.2 + 30.0 {
+            // Too much for us: back home, and that zone is left alone for two minutes.
+            for m in &group {
+                go(&mut orders, m, Order::Move(rally));
+            }
+            b.tasks[k].units.clear();
+            b.tasks[k].until = tick + 1200;
+            b.tasks_lost += 1;
+            continue;
+        }
+        if done {
+            b.tasks_won += 1;
+            match task_zone(b, gc, force, Some(gc)) {
+                Some((next, _)) => {
+                    b.tasks[k].zone = next;
+                    b.tasks[k].until = b.tasks[k].until.max(tick + 1200);
+                }
+                None => {
+                    b.tasks[k].units.clear();
+                    b.tasks[k].until = tick;
+                    continue;
+                }
+            }
+        }
+        let goal = b.zones[b.tasks[k].zone].enemy_pos;
+        // Together: those running ahead wait for the rest.
+        let lead = gc.dist(goal);
+        for m in &group {
+            if m.pos.dist(gc) > 25.0 && m.pos.dist(goal) < lead - 15.0 && lead > 60.0 {
+                go(&mut orders, m, Order::Move(free_at(gc)));
+            } else {
+                go(&mut orders, m, Order::AttackMove(goal));
+            }
+        }
+    }
+    free.retain(|m| !b.tasks.iter().any(|t| t.units.contains(&m.id)));
+
     // The attacking body and its reinforcements are not picked apart for these (only home's own
     // defence may call them): every scout in one of our zones used to take a few, the body melted
     // away and the attack fell back.
