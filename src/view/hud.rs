@@ -2183,6 +2183,19 @@ pub fn ui_system(mut p: UiParams) -> Result {
                     ring(g, map, u.pos, minr, Color::srgba(1.0, 0.6, 0.2, 0.4));
                 }
             }
+            // An occupied building: the weapon ranges of the infantry firing from its roof.
+            if d.is_garrison() {
+                let mut shown: Vec<(u32, u32)> = vec![];
+                for r in infos.values().filter(|r| r.host == u.id && r.built.is_none()) {
+                    for (rad, c) in range_rings(fr.d(r.def), 0.6) {
+                        let key = (rad.to_bits(), c.to_srgba().blue.to_bits());
+                        if !shown.contains(&key) {
+                            shown.push(key);
+                            ring(g, map, u.pos, rad, c);
+                        }
+                    }
+                }
+            }
             let wx = fr.defs.rules.weather_of(fr.game.weather);
             radar_rings(g, map, u.pos, d, 0.6, wx.radar);
             if let Some(bd) = d.binoculars.as_ref().filter(|b| b.range > 0.0) {
