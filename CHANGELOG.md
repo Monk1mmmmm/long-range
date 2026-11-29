@@ -3,7 +3,7 @@
 Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 (`scripts/release.sh` / `scripts/release.ps1` pick it up automatically).
 
-## Unreleased
+## v0.17.8
 
 Fixes
 - Units no longer get trapped next to their factory: when buildings stood in front of the factory door, new units could be put into a one-cell gap walled in on every side, and stayed there for the rest of the game. They now always come out onto open ground (the same goes for units leaving transports and buildings). This was what made AI players (Adaptive above all) sit on huge armies for hours without attacking: the units they waited for never arrived.
