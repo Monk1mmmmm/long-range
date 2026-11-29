@@ -224,11 +224,11 @@ Run it:
     scripts/release.sh --only linux         # one platform (linux | windows)
     scripts/release.sh --tag vX.Y.Z --draft
 
-**It looks hung near the end, but is working.** After the last `bundled dist/...` line the script
-compresses the updater files and prints nothing, `--no-upload` included. It downloads the previous release's
-archives and runs `zstd -19`: on a 12-thread PC the Windows pair alone took about 4 minutes (about
-700 MB of memory), and Linux comes on top. The upload that follows is about 300 MB. Let it run; to see that it
-is alive, run `pgrep -af "zstd|gh release"` in another terminal. The first build is slow too.
+**The end is slow.** After the builds the script makes the updater files: it downloads the previous release's
+archives and runs `zstd -19`, `--no-upload` included. On a 12-thread PC the Windows pair alone took about
+4 minutes (about 700 MB of memory), and Linux comes on top. Each step is announced with the seconds passed;
+nothing moves between two lines. The upload that follows is about 300 MB. Let it run; to see that it is alive,
+run `pgrep -af "zstd|gh release"` in another terminal. The first build is slow too.
 
 Things to know:
 
@@ -242,7 +242,7 @@ If you stopped a run, just start it again (the compiled code is reused). If the 
 complete and only the updater files or the upload are missing, finish by hand from the release commit.
 For a release that does not exist yet:
 
-    scripts/exe_updates.sh vX.Y.Z                      # takes minutes; prints each file when done
+    scripts/exe_updates.sh vX.Y.Z                      # takes minutes; reports each step
     gh release create vX.Y.Z dist/*.zip dist/*.tar.gz dist/*.zst \
         --target "$(git rev-parse HEAD)" --title "Long Range vX.Y.Z" --generate-notes
 
