@@ -293,17 +293,47 @@ fn order_sd(kind: &str, x: f32, y: f32) -> f32 {
     }
 }
 
+/// Colour families of the orders, shared by order buttons and mouse cursors so the two read
+/// alike: movement green, attacks red-orange, engineering amber, transport blue, the rest
+/// (stop, pause...) neutral. Few families on purpose: glyphs tell orders apart, colour the kind.
+pub const TINT_MOVE: [f32; 3] = [0.5, 0.95, 0.5];
+pub const TINT_ATTACK: [f32; 3] = [1.0, 0.5, 0.32];
+pub const TINT_BUILD: [f32; 3] = [1.0, 0.8, 0.32];
+pub const TINT_CARRY: [f32; 3] = [0.45, 0.75, 1.0];
+pub const TINT_PLAIN: [f32; 3] = [0.88, 0.9, 0.93];
+
+/// The colour family of order glyph `kind` (`TINT_*`).
+pub fn order_tint(kind: &str) -> [f32; 3] {
+    match kind {
+        // The dig-in shovel is green, as asked for when it came.
+        "move" | "patrol" | "dig" => TINT_MOVE,
+        "attack_move" | "ground" => TINT_ATTACK,
+        "assist" | "reclaim" | "revive" | "capture" | "terraform" | "upgrade" | "repeat" => TINT_BUILD,
+        "load" | "unload" | "ferry" => TINT_CARRY,
+        _ => TINT_PLAIN,
+    }
+}
+
+/// White order glyph `kind` with a dark rim on transparency, `ICON` px (tinted where drawn).
 pub fn render_order(kind: &str) -> Vec<u8> {
-    let sd = |x: f32, y: f32| order_sd(kind, x, y);
-    let mut out = vec![0u8; ICON * ICON * 4];
-    let aa = 2.0 / ICON as f32;
-    for py in 0..ICON {
-        for px in 0..ICON {
-            let (x, y) = ((px as f32 + 0.5) / ICON as f32 * 2.2 - 1.1, (py as f32 + 0.5) / ICON as f32 * 2.2 - 1.1);
-            let d = sd(x, y);
+    render_order_sized(kind, ICON)
+}
+
+/// `render_order` at `size` px. Small sizes get slightly bolder strokes and a firm rim, so a
+/// texture made at the size it is shown stays crisp (egui textures have no mipmaps).
+pub fn render_order_sized(kind: &str, size: usize) -> Vec<u8> {
+    let mut out = vec![0u8; size * size * 4];
+    let px_w = 2.2 / size as f32;
+    let aa = px_w * 1.2;
+    let bold = if size < ICON { 0.025 } else { 0.0 };
+    let rim = 0.07f32.max(px_w * 1.3);
+    for py in 0..size {
+        for px in 0..size {
+            let (x, y) = ((px as f32 + 0.5) * px_w - 1.1, (py as f32 + 0.5) * px_w - 1.1);
+            let d = order_sd(kind, x, y) - bold;
             let fill = (0.5 - d / aa).clamp(0.0, 1.0);
-            let edge = (0.5 - (d - 0.07) / aa).clamp(0.0, 1.0);
-            let i = (py * ICON + px) * 4;
+            let edge = (0.5 - (d - rim) / aa).clamp(0.0, 1.0);
+            let i = (py * size + px) * 4;
             let v = (fill * 255.0) as u8;
             out[i] = v;
             out[i + 1] = v;

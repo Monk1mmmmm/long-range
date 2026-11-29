@@ -54,21 +54,23 @@ impl CursorKind {
 
     /// Order glyph (`icons::render_order` name) and tint.
     fn look(self) -> (&'static str, [f32; 3]) {
-        match self {
-            CursorKind::Move => ("move", [0.55, 1.0, 0.55]),
-            CursorKind::AttackMove => ("attack_move", [1.0, 0.55, 0.35]),
-            CursorKind::Patrol => ("patrol", [0.55, 0.8, 1.0]),
-            CursorKind::Attack => ("ground", [1.0, 0.3, 0.25]),
-            CursorKind::Ground => ("ground", [1.0, 0.7, 0.25]),
-            CursorKind::Assist => ("assist", [0.45, 1.0, 0.75]),
-            CursorKind::Reclaim => ("reclaim", [0.6, 1.0, 0.4]),
-            CursorKind::Revive => ("revive", [0.5, 0.9, 1.0]),
-            CursorKind::Capture => ("capture", [1.0, 0.9, 0.35]),
-            CursorKind::Load => ("load", [0.4, 0.8, 1.0]),
-            CursorKind::Unload => ("unload", [1.0, 0.75, 0.3]),
-            CursorKind::Ferry => ("ferry", [0.75, 0.6, 1.0]),
-            CursorKind::Terraform => ("terraform", [0.85, 0.65, 0.35]),
-        }
+        let glyph = match self {
+            CursorKind::Move => "move",
+            CursorKind::AttackMove => "attack_move",
+            CursorKind::Patrol => "patrol",
+            CursorKind::Attack | CursorKind::Ground => "ground",
+            CursorKind::Assist => "assist",
+            CursorKind::Reclaim => "reclaim",
+            CursorKind::Revive => "revive",
+            CursorKind::Capture => "capture",
+            CursorKind::Load => "load",
+            CursorKind::Unload => "unload",
+            CursorKind::Ferry => "ferry",
+            CursorKind::Terraform => "terraform",
+        };
+        // Same colours as the order buttons; attacking a unit is a deeper red than ground fire.
+        let tint = if self == CursorKind::Attack { [1.0, 0.3, 0.26] } else { icons::order_tint(glyph) };
+        (glyph, tint)
     }
 }
 

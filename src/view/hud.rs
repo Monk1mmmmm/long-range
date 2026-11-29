@@ -50,8 +50,11 @@ impl HudAssets {
     fn order_icons(&mut self, ctx: &egui::Context) -> HashMap<&'static str, TextureHandle> {
         if self.orders.is_empty() {
             for k in ["move", "attack_move", "patrol", "ground", "reclaim", "stop", "pause", "resume", "repeat", "upgrade", "assist", "mass", "energy", "time", "power", "capture", "revive", "terraform", "load", "unload", "ferry", "flag", "dig"] {
-                let px = icons::render_order(k);
-                self.orders.insert(k, ctx.load_texture(format!("order_{k}"), egui::ColorImage::from_rgba_unmultiplied([icons::ICON, icons::ICON], &px), egui::TextureOptions::LINEAR));
+                // Made near the pixel size the buttons show them at (24 points): sharper than
+                // shrinking the big sheet texture, which egui does without mipmaps.
+                let n = ((24.0 * ctx.pixels_per_point()).round() as usize).clamp(20, icons::ICON);
+                let px = icons::render_order_sized(k, n);
+                self.orders.insert(k, ctx.load_texture(format!("order_{k}"), egui::ColorImage::from_rgba_unmultiplied([n, n], &px), egui::TextureOptions::LINEAR));
             }
         }
         self.orders.clone()
@@ -3432,8 +3435,10 @@ pub fn ui_system(mut p: UiParams) -> Result {
             ax += 30.0;
             let hov = button(r, active);
             if let Some(t) = order_tex.get(icon) {
-                // The dig-in shovel is always green.
-                let tint = if icon == "dig" { rgba(90, 220, 80, 255) } else if active { rgba(170, 255, 190, 255) } else { Color32::WHITE };
+                // Colour family shared with the mouse cursors; a little dimmer until hovered or on.
+                let c = icons::order_tint(icon);
+                let k = if active || hov { 1.0 } else { 0.85 };
+                let tint = Color32::from_rgb((c[0] * k * 255.0) as u8, (c[1] * k * 255.0) as u8, (c[2] * k * 255.0) as u8);
                 hud.image(t.id(), egui::Rect::from_center_size(r.center(), egui::vec2(22.0, 22.0)), UV, tint);
             }
             if !key.is_empty() {

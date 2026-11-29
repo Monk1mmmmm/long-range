@@ -6134,7 +6134,7 @@ fn icon_sheet(path: &str) {
         blit_sized(k, &icons::render(&d.icon, d.tier), [0.3, 0.6, 1.0], icons::ICON);
     }
     for (k, o) in orders.iter().enumerate() {
-        blit_sized(defs.units.len() + k, &icons::render_order(o), [1.0, 1.0, 1.0], icons::ICON);
+        blit_sized(defs.units.len() + k, &icons::render_order(o), icons::order_tint(o), icons::ICON);
     }
     for (k, c) in cursor::CursorKind::ALL.iter().enumerate() {
         blit_sized(cur0 + k, &c.pixels(64), [1.0, 1.0, 1.0], 64);
