@@ -470,7 +470,7 @@ enum Phase {
 // turrets double, and in the target zone the march heads for the softest building worth having
 // (`Brain::soft`: mass over turret cover and distance), not the middle;
 // - task forces (`Task`, `Profile.tasks`: Rusher and Adaptive 3, Turtle 1, others 2; report `tasks N (out, took,
-// beaten)`): after 3 min, groups of tanks (fast first, 2 x zone defence + 250, at most 8, at most a third of
+// beaten)`): after 3 min, groups of tanks (fast first, 2.5 x zone defence + 400 (600 at least), at most 8, at most a third of
 // what waits at the rally point, plus up to 3 infantry to take buildings over) go for weakly held enemy zones
 // with a prize, away from the main target; once one is taken they go on to the next within 150, and they
 // come home when met by more than 1.2x their strength (that zone is then left 2 min). Zone defence and the
@@ -2015,7 +2015,7 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
                     return None;
                 }
                 let def = b.defence(z);
-                let need = (def * 2.0 + 250.0).max(300.0);
+                let need = (def * 2.5 + 400.0).max(600.0);
                 (need <= pool).then(|| (b.worth(cx, team, z) / (60.0 + from.dist(z.pos)) / (1.0 + def / 200.0), i, need))
             })
             .max_by(|x, y| x.0.total_cmp(&y.0).then(y.1.cmp(&x.1)))
