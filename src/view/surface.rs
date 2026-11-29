@@ -989,11 +989,12 @@ mod tests {
         // Markings: the asphalt road (long and wide enough) has them, dashed; the track none.
         let (cs, c) = m.centre_raster(1.0);
         let t = c[40 * cs.0 + 30];
-        assert!(t[2] == 255 && t[3] < 128, "drawn and dashed: {t:?}");
+        assert!(t[2] == 255, "drawn: {t:?}");
         assert!((t[1] as f32 / 255.0 * 8.0 - 4.0).abs() < 0.6, "offset from the centre line");
         assert_eq!(c[60 * cs.0 + 60][2], 0, "no markings on the track");
+        // Only dashed centre lines are drawn, wide roads included (no solid lines since 73d4c5d).
         m.roads[0].width = 7.0;
         let (_, c) = m.centre_raster(1.0);
-        assert!(c[40 * cs.0 + 30][3] >= 128, "wide roads get a solid line");
+        assert!(c[40 * cs.0 + 30][2] == 255 && c[40 * cs.0 + 30][3] == 0, "wide roads: the same dashed line");
     }
 }
