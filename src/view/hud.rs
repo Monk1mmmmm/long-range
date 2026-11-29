@@ -49,7 +49,7 @@ impl HudAssets {
     /// Textures of the order-button icons, created on first use.
     fn order_icons(&mut self, ctx: &egui::Context) -> HashMap<&'static str, TextureHandle> {
         if self.orders.is_empty() {
-            for k in ["move", "attack_move", "patrol", "ground", "reclaim", "stop", "pause", "resume", "repeat", "upgrade", "assist", "mass", "energy", "time", "power", "capture", "revive", "terraform", "load", "unload", "ferry", "flag"] {
+            for k in ["move", "attack_move", "patrol", "ground", "reclaim", "stop", "pause", "resume", "repeat", "upgrade", "assist", "mass", "energy", "time", "power", "capture", "revive", "terraform", "load", "unload", "ferry", "flag", "dig"] {
                 let px = icons::render_order(k);
                 self.orders.insert(k, ctx.load_texture(format!("order_{k}"), egui::ColorImage::from_rgba_unmultiplied([icons::ICON, icons::ICON], &px), egui::TextureOptions::LINEAR));
             }
@@ -925,6 +925,7 @@ fn can_do(d: &UnitDef, o: &Order) -> bool {
         Order::Attack(_) | Order::AttackGround { .. } => d.armed() && !d.is_scavenger(),
         Order::Load(_) | Order::LoadArea { .. } | Order::Unload { .. } => d.transport.is_some() && !d.is_garrison(),
         Order::Ferry { pick, .. } => ferries(d) || (*pick && carriable(d)),
+        Order::DigIn => d.is_infantry() && !d.is_structure(),
         Order::Assist(_) | Order::Move(_) | Order::AttackMove(_) | Order::Patrol(_) => true,
     }
 }
@@ -970,6 +971,7 @@ fn distribute_orders(defs: &Defs, map: &MapData, infos: &Infos, wrecks: &[(u32, 
             | Order::Unload { pos, .. }
             | Order::Ferry { pos, .. } => pos,
             Order::Attack(id) | Order::Assist(id) | Order::Reclaim(id) | Order::Capture(id) | Order::Revive(id) | Order::Load(id) => by_id(id).unwrap_or(fallback),
+            Order::DigIn => fallback,
         }
     };
     let cap = pool.len().div_ceil(units.len());
@@ -2253,6 +2255,14 @@ pub fn ui_system(mut p: UiParams) -> Result {
                     ring(g, map, *pos, *radius, Color::srgba(0.6, 1.0, 0.4, 0.7));
                     (Some(*pos), Color::srgba(0.6, 1.0, 0.4, 0.7))
                 }
+                // Digging in where the previous order ends: a small square there.
+                Order::DigIn => {
+                    let c = Color::srgba(0.45, 0.9, 0.35, 0.85);
+                    for (a, b) in [((-1.0, -1.0), (1.0, -1.0)), ((1.0, -1.0), (1.0, 1.0)), ((1.0, 1.0), (-1.0, 1.0)), ((-1.0, 1.0), (-1.0, -1.0))] {
+                        ground_line(g, map, last + v2(a.0, a.1), last + v2(b.0, b.1), c);
+                    }
+                    (None, c)
+                }
             };
             if let Some(pt) = pt {
                 ground_line(g, map, last, pt, c);
@@ -3409,7 +3419,9 @@ pub fn ui_system(mut p: UiParams) -> Result {
             ax += 30.0;
             let hov = button(r, active);
             if let Some(t) = order_tex.get(icon) {
-                hud.image(t.id(), egui::Rect::from_center_size(r.center(), egui::vec2(22.0, 22.0)), UV, if active { rgba(170, 255, 190, 255) } else { Color32::WHITE });
+                // The dig-in shovel is always green.
+                let tint = if icon == "dig" { rgba(90, 220, 80, 255) } else if active { rgba(170, 255, 190, 255) } else { Color32::WHITE };
+                hud.image(t.id(), egui::Rect::from_center_size(r.center(), egui::vec2(22.0, 22.0)), UV, tint);
             }
             if !key.is_empty() {
                 hud.text(Pos2::new(r.max.x - 2.0, r.max.y - 1.0), Align2::RIGHT_BOTTOM, key, font(9.5), rgba(150, 230, 255, 255));
@@ -3445,6 +3457,12 @@ pub fn ui_system(mut p: UiParams) -> Result {
         }
         if can_capture && action("capture", tr!("hud_orders.capture"), "", view.mode == Mode::Capture) {
             new_mode = Some(Mode::Capture);
+        }
+        // Lobby option "infantry dig in": the infantry stop and dig a trench where they stand
+        // (Shift: after their other orders).
+        let diggers: Vec<u32> = if fr.game.dig_in { units.iter().filter(|u| fr.d(u.def).is_infantry() && !fr.d(u.def).is_structure() && u.host == 0).map(|u| u.id).collect() } else { vec![] };
+        if !diggers.is_empty() && action("dig", tr!("hud_orders.dig_in"), "", false) {
+            out.push(Command::Orders { ids: diggers, orders: vec![Order::DigIn], queue: shift });
         }
         if can_reclaim && action("reclaim", tr!("hud_orders.reclaim"), if faf { "Q" } else { "E" }, view.mode == Mode::Reclaim) {
             new_mode = Some(Mode::Reclaim);

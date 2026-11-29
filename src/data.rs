@@ -36,6 +36,9 @@ fn capture_energy() -> f32 {
 fn infantry_capture_secs() -> f32 {
     20.0
 }
+fn dig_in_secs() -> f32 {
+    30.0
+}
 fn infantry_capture_guard() -> f32 {
     15.0
 }
@@ -417,6 +420,10 @@ pub struct Rules {
     /// capturable building by themselves when one is within this distance, no order needed.
     #[serde(default = "infantry_capture_reach")]
     pub infantry_capture_reach: f32,
+    /// Lobby option "infantry dig in" (`Game.dig_in`): seconds one infantryman takes to dig a
+    /// trench piece under himself (n men in the same cell take 1/n of it), free.
+    #[serde(default = "dig_in_secs")]
+    pub dig_in_secs: f32,
     #[serde(default = "yes")]
     pub friendly_fire: bool,
     /// Armored units (category `armored`) take this share of a hit on their front, side or rear,
@@ -1582,6 +1589,14 @@ impl Defs {
     }
     pub fn id(&self, name: &str) -> Option<DefId> {
         self.by_name.get(name).copied()
+    }
+    /// The field work infantry dig under themselves (`Order::DigIn`): the smallest structure with a
+    /// `fieldwork.dig` (a trench piece), of the digger's faction when it has one.
+    pub fn dig_in_work(&self, faction: u8) -> Option<DefId> {
+        let best = |own: bool| {
+            self.units.iter().filter(|d| d.footprint > 0 && d.work().is_some_and(|w| w.1 > 0.0) && (!own || d.faction == faction)).min_by_key(|d| (d.footprint, d.idx)).map(|d| d.idx)
+        };
+        best(true).or_else(|| best(false))
     }
     /// Feature type by id.
     pub fn feature_id(&self, name: &str) -> Option<u16> {

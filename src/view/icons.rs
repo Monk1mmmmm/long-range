@@ -274,6 +274,15 @@ fn order_sd(kind: &str, x: f32, y: f32) -> f32 {
             "ferry" => ring(x, y, -0.62, 0.0, 0.24)
                 .min(arrow(x, y, -0.3, -0.32, 0.82, -0.32, 0.32))
                 .min(arrow(x, y, 0.82, 0.32, -0.3, 0.32, 0.32)),
+            // A spade, tilted: D-grip, shaft, a blade with shoulders and a pointed tip.
+            "dig" => {
+                let (c, sn) = (0.819f32, 0.574f32);
+                let (x, y) = (x * c + y * sn, -x * sn + y * c);
+                let grip = (((x * x) + (y + 0.68).powi(2)).sqrt() - 0.2).abs() - t * 0.8;
+                let shaft = seg(x, y, 0.0, -0.48, 0.0, 0.02) - t;
+                let blade = poly(x, y, &[(-0.3, 0.0), (0.3, 0.0), (0.3, 0.5), (0.0, 0.88), (-0.3, 0.5)]);
+                grip.min(shaft).min(blade)
+            }
             // Resource symbols, enlarged versions of the unit-icon glyphs.
             "mass" => poly(x, y, &[(0.0, -0.72), (0.62, -0.36), (0.62, 0.36), (0.0, 0.72), (-0.62, 0.36), (-0.62, -0.36)]),
             "energy" => glyph_sd("bolt", x * 0.42, y * 0.42) / 0.42,

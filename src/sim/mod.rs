@@ -64,6 +64,9 @@ pub enum Order {
     /// it on the loop it sets them down, the points between are waypoints. For any other unit: go to
     /// the beacon at `pos` and wait for a ferry; once carried, it goes on with its next orders.
     Ferry { pos: V2, pick: bool },
+    /// Infantry (lobby option "infantry dig in", `Game.dig_in`): stop and dig a trench piece
+    /// (`Defs::dig_in_work`) in the cell the man stands in, free; done once it is finished.
+    DigIn,
 }
 
 #[derive(Clone, Serialize, Deserialize, Debug)]
@@ -497,6 +500,9 @@ pub struct Game {
     /// style: free, while no armed unit of the building's side stands near it.
     #[serde(default)]
     pub infantry_capture: bool,
+    /// Lobby option (off by default): infantry dig trenches under themselves (`Order::DigIn`).
+    #[serde(default)]
+    pub dig_in: bool,
     /// Lobby option: the player list shows every player's mass and energy income to everyone
     /// (off: only observers see it). View only.
     #[serde(default)]
@@ -1036,6 +1042,8 @@ pub struct Effects {
     pub capture: Vec<(u32, f32, u8)>,
     /// Infantry capturing this tick (`Game.infantry_capture`): (target id, player), one per man.
     pub seize: Vec<(u32, u8)>,
+    /// Infantry digging in this tick (`Order::DigIn`): trench site id, one entry per man.
+    pub dig: Vec<u32>,
     /// Wrecks turned back into units this tick: (wreck id, new unit id).
     pub revived: Vec<(u32, u32)>,
     /// Reclaim work on live buildings this tick: (unit id, mass, player).

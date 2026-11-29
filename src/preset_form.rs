@@ -94,6 +94,7 @@ pub const RULE_ECONOMY: &[Field] = &[
     num("infantry_capture_secs", tx!("preset_rules.eco_infantry_capture_secs"), 20.0, 1000.0, tx!("preset_rules.eco_infantry_capture_secs_tip")),
     num("infantry_capture_guard", tx!("preset_rules.eco_infantry_capture_guard"), 15.0, 1000.0, tx!("preset_rules.eco_infantry_capture_guard_tip")),
     num("infantry_capture_reach", tx!("preset_rules.eco_infantry_capture_reach"), 12.0, 1000.0, tx!("preset_rules.eco_infantry_capture_reach_tip")),
+    num("dig_in_secs", tx!("preset_rules.eco_dig_in_secs"), 30.0, 1000.0, tx!("preset_rules.eco_dig_in_secs_tip")),
 ];
 
 pub const RULE_COMBAT: &[Field] = &[

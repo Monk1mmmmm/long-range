@@ -77,6 +77,8 @@ struct HostLobby {
     reveal_props: bool,
     /// Infantry capture enemy buildings other than factories (`Game.infantry_capture`).
     infantry_capture: bool,
+    /// Infantry dig trenches under themselves (`Game.dig_in`, off by default).
+    dig_in: bool,
     /// Everyone sees every player's mass and energy income in the player list (`Game.eco_public`).
     eco_public: bool,
     /// Wrecks and ruins block land units' paths (`Game.rubble_blocks`); set from the data
@@ -211,6 +213,9 @@ impl HostLobby {
         t += &tr!("lobby.summary_props", if self.reveal_props { tr!("lobby.yes") } else { tr!("lobby.no") });
         if self.infantry_capture {
             t += &tr!("lobby.summary_infantry_capture", tr!("lobby.yes"));
+        }
+        if self.dig_in {
+            t += &tr!("lobby.summary_dig_in", tr!("lobby.yes"));
         }
         t += &tr!("lobby.summary_eco_public", if self.eco_public { tr!("lobby.yes") } else { tr!("lobby.no") });
         t += &tr!("lobby.summary_rubble_blocks", if self.rubble_blocks { tr!("lobby.yes") } else { tr!("lobby.no") });
@@ -903,6 +908,7 @@ fn new_lobby(name: &str, defs: &Defs) -> Result<HostLobby, String> {
         tab: 0,
         reveal_props: true,
         infantry_capture: true,
+        dig_in: false,
         eco_public: false,
         rubble_blocks: defs.rules.rubble_blocks_paths,
         weather: 0,
@@ -969,6 +975,7 @@ fn start_game(world: &mut World, mut l: HostLobby) -> Result<Session, String> {
     }
     world.resource_mut::<Game>().reveal_props = l.reveal_props;
     world.resource_mut::<Game>().infantry_capture = l.infantry_capture;
+    world.resource_mut::<Game>().dig_in = l.dig_in;
     world.resource_mut::<Game>().eco_public = l.eco_public;
     world.resource_mut::<Game>().rubble_blocks = l.rubble_blocks;
     let weather = env_weather(world.resource::<Defs>()).unwrap_or_else(|| l.weather_index(world.resource::<Defs>()));
@@ -2299,6 +2306,9 @@ fn menu_ui(world: &mut World) {
                                 if ui.checkbox(&mut l.infantry_capture, tr!("lobby.infantry_capture")).on_hover_text(tr!("lobby.infantry_capture_tip")).changed() {
                                     l.dirty = true;
                                 }
+                                if ui.checkbox(&mut l.dig_in, tr!("lobby.dig_in")).on_hover_text(tr!("lobby.dig_in_tip")).changed() {
+                                    l.dirty = true;
+                                }
                                 if ui.checkbox(&mut l.eco_public, tr!("lobby.eco_public")).on_hover_text(tr!("lobby.eco_public_tip")).changed() {
                                     l.dirty = true;
                                 }
@@ -2960,6 +2970,8 @@ fn selftest() {
     // The lobby options "infantry capture buildings" (on by default, LR_INFCAP=0: off) and
     // "rubble blocks paths" (from the data, LR_RUBBLE=0/1 overrides).
     world.resource_mut::<Game>().infantry_capture = std::env::var("LR_INFCAP").as_deref() != Ok("0");
+    // "Infantry dig in" (off by default, LR_DIGIN=1: on).
+    world.resource_mut::<Game>().dig_in = std::env::var("LR_DIGIN").as_deref() == Ok("1");
     let rubble = std::env::var("LR_RUBBLE").map_or(world.resource::<Defs>().rules.rubble_blocks_paths, |v| v != "0");
     world.resource_mut::<Game>().rubble_blocks = rubble;
     // LR_WEATHER=rain (an id of `rules.weather`).
@@ -5132,6 +5144,35 @@ fn fieldwork_tests(defs: &Defs) {
         assert!(left == 0 && wrecks == 0 && (after - floor).abs() < 0.01, "a destroyed trench leaves its ditch");
     }
 
+    // 2b. Lobby option "infantry dig in": two troopers in one cell and one alone dig trench pieces
+    // under themselves, free; with the option off the order is refused.
+    let mut spent_off = (0.0f32, 0.0f32);
+    for on in [false, true] {
+        let (mut app, map) = new_world();
+        let world = app.world_mut();
+        world.resource_mut::<Game>().dig_in = on;
+        let men = [spawn(world, &map, "trooper", 0, v2(121.0, 101.0), 0.0), spawn(world, &map, "trooper", 0, v2(121.6, 101.4), 0.0), spawn(world, &map, "trooper", 0, v2(131.0, 101.0), 0.0)];
+        let (m0, e0) = { let p = &world.resource::<Game>().players[0]; (p.mass, p.energy) };
+        world.resource_mut::<CommandQueue>().0.push((0, Command::Orders { ids: men.to_vec(), orders: vec![Order::DigIn], queue: false }));
+        let secs = defs.rules.dig_in_secs;
+        run(world, (secs * 10.0 * 0.5) as u32 + 15);
+        let done = |world: &mut World| -> Vec<V2> { world.query::<(&Unit, &Body, Has<UnderConstruction>)>().iter(world).filter(|(u, _, uc)| u.def == id_of("trench") && !uc).map(|(_, b, _)| b.pos).collect() };
+        let half = done(world);
+        run(world, (secs * 10.0 * 0.5) as u32 + 10);
+        let full = done(world);
+        let idle = world.query::<(&Unit, &Orders)>().iter(world).filter(|(u, o)| men.contains(&u.id) && o.0.is_empty()).count();
+        let (m1, e1) = { let p = &world.resource::<Game>().players[0]; (p.mass, p.energy) };
+        println!("== Dig in (option {on}): {} piece(s) done at half time, {} at full time, {idle} of 3 men idle, mass {:+.0} energy {:+.0}", half.len(), full.len(), m1 - m0, e1 - e0);
+        if on {
+            assert!(half.len() == 1 && half[0].dist(v2(121.0, 101.0)) < 1.5 && full.len() == 2 && idle == 3, "infantry dig in");
+            // (Storage clamps the start resources the same in both runs.)
+            assert!((m1 - m0 - spent_off.0).abs() < 0.5 && (e1 - e0 - spent_off.1).abs() < 0.5, "digging in is free");
+        } else {
+            assert!(full.is_empty(), "dig in refused while the option is off");
+            spent_off = (m1 - m0, e1 - e0);
+        }
+    }
+
     // 3. Cover: a trooper under fire from three enemy troopers for 30 s, in the open, in a trench
     // and behind sandbags. The work takes what the trooper does not, and wears down.
     let mut lost = [0.0f32; 3];
@@ -6068,7 +6109,7 @@ fn check_replay(defs: &Defs, map: &MapData, start: &Snapshot, turns: Vec<replay:
 fn icon_sheet(path: &str) {
     use longrange::view::{cursor, icons};
     let defs = load_defs();
-    let orders = ["move", "attack_move", "patrol", "ground", "reclaim", "revive", "capture", "terraform", "load", "unload", "ferry", "assist", "stop", "pause", "resume", "repeat", "upgrade", "mass", "energy", "time", "power", "flag"];
+    let orders = ["move", "attack_move", "patrol", "ground", "reclaim", "revive", "capture", "terraform", "load", "unload", "ferry", "assist", "stop", "pause", "resume", "repeat", "upgrade", "mass", "energy", "time", "power", "flag", "dig"];
     let (cell, cols) = (icons::ICON + 8, 12);
     let n0 = defs.units.len() + orders.len();
     let cur0 = (n0 + cols - 1) / cols * cols;

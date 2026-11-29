@@ -132,6 +132,7 @@ fn begin_tick(
     game.tick += 1;
     fx.tick.clear();
     effects.sites.clear();
+    effects.dig.clear();
     effects.revived.clear();
     effects.loaded.clear();
     nav.paths_left = 30;
@@ -361,6 +362,7 @@ fn apply_commands(
                             *pos = snap(&defs, &map, *bd, *pos);
                         }
                         Order::Capture(_) if !df.is_engineer() && !(game.infantry_capture && df.is_infantry()) => continue,
+                        Order::DigIn if !(game.dig_in && df.is_infantry() && !df.is_structure()) => continue,
                         Order::Revive(_) if !df.is_scavenger() => continue,
                         Order::Attack(_) if df.is_scavenger() => continue,
                         // Only scavengers build what is being revived.
@@ -1361,6 +1363,36 @@ fn think(
                     }
                 }
             }
+            // Digging in: a trench piece in the cell the man stands in, dug by hand (`build_progress`,
+            // free, `rules.dig_in_secs`); men in the same cell dig the same piece. Done when it is
+            // finished, or when the cell cannot take one.
+            Some(Order::DigIn) => match defs.dig_in_work(df.faction).filter(|_| game.dig_in && infantry) {
+                None => pop = true,
+                Some(bd) => {
+                    let bp = snap(&defs, &map, bd, pos);
+                    let mut site: Option<Cen> = None;
+                    census.near(bp, 1.0, |c| {
+                        if c.structure && c.pos == bp && c.hp > 0.0 {
+                            site = Some(*c);
+                        }
+                    });
+                    match site {
+                        Some(s) if s.def == bd && !s.done && s.team == team => {
+                            effects.dig.push(s.id);
+                            work = s.id;
+                        }
+                        Some(_) => pop = true,
+                        None if effects.sites.iter().any(|s| s.1 == bp) => {}
+                        None if can_place(&defs, &map, &nav.occ, bd, bp) => {
+                            let sid = spawn_unit(&mut commands, &defs, &mut game, &map, bd, owner, bp, PI * 0.5, false, 0);
+                            nav.stamp_def(&map, defs.get(bd), bp);
+                            features.clear_square(bp, defs.get(bd).footprint);
+                            effects.sites.push((bd, bp, sid));
+                        }
+                        None => pop = true,
+                    }
+                }
+            },
             // A transport assisting a factory: it takes the units coming out and carries them along the
             // rally route (`factory_lifts`).
             Some(Order::Assist(tid)) if ferries(df) && !is_struct && lifts.iter().any(|l| l.factory == tid) => {
@@ -2684,6 +2716,26 @@ fn build_progress(
                 }
                 commands.entity(te).remove::<Upgrading>();
                 up.0 = -1000.0;
+            }
+        }
+    }
+    // Infantry digging in (`Order::DigIn`): free, `rules.dig_in_secs` for one man.
+    let dig_step = DT / defs.rules.dig_in_secs.max(0.5);
+    for &sid in &effects.dig {
+        let Some(c) = census.get(sid) else { continue };
+        let Ok((_, mut u, mut h, _, Some(mut uc), _)) = q.get_mut(c.e) else { continue };
+        if uc.0 >= 0.9999 {
+            continue;
+        }
+        let prog = dig_step.min(1.0 - uc.0);
+        uc.0 += prog;
+        let max_hp = defs.get(u.def).hp;
+        h.0 = (h.0 + prog * max_hp).min(max_hp);
+        if uc.0 >= 0.9999 {
+            commands.entity(c.e).remove::<UnderConstruction>();
+            uc.0 = 2.0;
+            if defs.get(u.def).is_fieldwork() {
+                u.owner = NEUTRAL;
             }
         }
     }
