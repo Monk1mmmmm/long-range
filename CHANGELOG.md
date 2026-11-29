@@ -3,6 +3,12 @@
 Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 (`scripts/release.sh` / `scripts/release.ps1` pick it up automatically).
 
+## v0.17.7
+
+Multiplayer
+- A player whose connection breaks no longer loses at once: the game pauses and waits up to 3 minutes for them. Their game reconnects by itself; after a crash or restart they can join again from the game browser ("In progress - can rejoin") under the same name. Any player can resume meanwhile and play on without them.
+- A player or host who quits on purpose is still out at once; when the host quits, the others take over straight away.
+
 ## v0.17.6
 
 Gameplay
