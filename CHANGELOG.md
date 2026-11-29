@@ -3,6 +3,16 @@
 Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 (`scripts/release.sh` / `scripts/release.ps1` pick it up automatically).
 
+## v0.17.5
+
+Gameplay
+- New lobby option "Infantry dig in" (off by default): selected infantry get a shovel button and dig a trench piece under themselves, free of cost.
+- Drones are spotted with a delay like infantry: 5 s while still, 0.5 s while moving.
+
+Interface
+- A selected occupied building shows its riders' weapon ranges.
+- Order buttons and mouse cursors share the same few colours: movement green, attacks red, engineering amber, transport blue, the rest neutral. Button icons are sharper.
+
 ## v0.17.4
 
 New models
