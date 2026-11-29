@@ -5,6 +5,9 @@ Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 
 ## Unreleased
 
+Fixes
+- Field bunkers and watch towers can no longer be captured by infantry: like trenches, they belong to nobody once empty and whoever gets inside holds them (an occupied one is still stormed). The map's armed bunkers can still be captured.
+
 AI
 - AI players now raid more or less depending on type: the more aggressive ones (Rusher, Adaptive, an Overseer flying) send smaller raiding parties sooner and more often, lean towards faster tanks, keep a few bombers back for quick strikes, and land troops near the enemy more often; the more cautious ones (Turtle, a dug-in Overseer) hardly raid at all.
 - AI players send their long-range guns and, once in a while, every spare bomber after a known enemy commander on their own, instead of waiting for the whole army to reach it. A rich AI late in a long game builds a satellite uplink behind its base to always know where the enemy commander is.

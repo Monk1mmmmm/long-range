@@ -523,11 +523,11 @@ pub struct Game {
 }
 
 /// A building infantry may capture when `Game.infantry_capture` is on: not a factory or a field
-/// work, and of the garrisons only the military ones - armed (the map's bunkers) or built by a
-/// side (field bunker, watch tower) - once empty (`systems::can_seize`; a held one is stormed
-/// first). Every turret can be taken; houses are entered or stormed instead.
+/// work, and of the garrisons only armed ones (the map's bunkers), once empty (`systems::can_seize`;
+/// a held one is stormed first). Every turret can be taken; houses, field bunkers and watch towers
+/// are entered or stormed instead: like trenches they belong to nobody once empty (requested).
 pub fn seizable(d: &crate::data::UnitDef) -> bool {
-    d.is_structure() && !d.is_factory() && !d.is_fieldwork() && (!d.is_garrison() || d.armed() || d.built_by.is_some()) && has_function(d)
+    d.is_structure() && !d.is_factory() && !d.is_fieldwork() && (!d.is_garrison() || d.armed()) && has_function(d)
 }
 
 /// A building that does something for its owner (economy, guns, radar, building, sight): pylons,

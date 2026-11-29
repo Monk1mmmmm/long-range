@@ -4302,8 +4302,8 @@ fn apply_reclaim(
 }
 
 /// `t` is a building infantry of `team` may take over right now: finished, standing, known, not
-/// theirs and `seizable` (never factories or field works; of the garrisons only bunkers and other
-/// military ones, and only once nobody is inside: a held one is stormed). Guarded ones can be walked
+/// theirs and `seizable` (never factories or field works; of the garrisons only armed ones, the
+/// map's bunkers, and only once nobody is inside: a held one is stormed). Guarded ones can be walked
 /// up to and waited at, but not taken.
 fn can_seize(census: &Census, defs: &Defs, team: u8, t: &Cen) -> bool {
     t.hp > 0.0
@@ -4350,8 +4350,8 @@ fn guarded(census: &Census, defs: &Defs, t: &Cen) -> bool {
 
 // **Infantry capture** (lobby option "Infantry capture buildings", `Game.infantry_capture`, on by default (requested; headless tests: Game default off, `--selftest` on); Cossacks
 // style): infantry may take `Order::Capture` (right-click enemy or neutral building, or Capture button) on any
-// building `sim::seizable` (every turret; not factories or field works; of garrisons only bunkers and other
-// military ones - armed, or built by side - and only once empty, `systems::can_seize`: held ones are stormed). At building it queues
+// building `sim::seizable` (every turret; not factories or field works; of garrisons only armed ones (map's
+// bunkers; field bunkers and watch towers are neutral once empty, entered instead) and only once empty, `systems::can_seize`: held ones are stormed). At building it queues
 // `Effects.seize`; `apply_capture` adds `DT / rules.infantry_capture_secs` (20) per man, free of energy, but nothing
 // while armed finished mobile unit of building's side is within `rules.infantry_capture_guard` (15,
 // `systems::guarded`). With infantry and other units selected, infantry capture and rest attack. Zone AI
