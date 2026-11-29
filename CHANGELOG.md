@@ -3,6 +3,13 @@
 Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 (`scripts/release.sh` / `scripts/release.ps1` pick it up automatically).
 
+## Unreleased
+
+AI
+- AI players now raid more or less depending on type: the more aggressive ones (Rusher, Adaptive, an Overseer flying) send smaller raiding parties sooner and more often, lean towards faster tanks, keep a few bombers back for quick strikes, and land troops near the enemy more often; the more cautious ones (Turtle, a dug-in Overseer) hardly raid at all.
+- AI players send their long-range guns and, once in a while, every spare bomber after a known enemy commander on their own, instead of waiting for the whole army to reach it. A rich AI late in a long game builds a satellite uplink behind its base to always know where the enemy commander is.
+- AI players that expect their commander could be struck from the air (enemy aircraft seen, an enemy satellite uplink, or a long game) keep more anti-air up, build more fighters, and keep their own commander closer to home.
+
 ## v0.17.10
 
 AI
