@@ -10,6 +10,7 @@ AI
 - AI factories no longer turn out only engineers while there is no army.
 - AI artillery fights as a battery: it keeps back at its own long range instead of marching in the ranks, and the guns fire together on the turret or gun that matters most. An army that comes up against turrets stops just out of their reach and lets its artillery shell them before going in, marches round ground covered by turrets where there is a way round, and goes for the least defended part of an enemy base first.
 - AI players send small task forces to raid weakly held enemy zones and take buildings over there, instead of sending the whole army after every lone extractor.
+- AI players that are clearly ahead press their advantage: attacks go sooner and with smaller waves, need less superiority, keep going through worse odds, and reinforcements stream in; they also build more factories and spend harder. Overseer no longer switches to growing its economy when its army is twice the enemy's. All AIs build somewhat more factories, and more artillery against an enemy that has dug in, so armies besiege turrets more often.
 
 ## v0.17.8
 

@@ -229,8 +229,8 @@ pub struct Profile {
 
 const BASE: Profile = Profile {
     fac_first: false,
-    fac_income: 7.0,
-    max_facs: 4,
+    fac_income: 5.5,
+    max_facs: 5,
     air_at: 6,
     air: 0.2,
     eng: 2.0,
@@ -248,7 +248,7 @@ const BASE: Profile = Profile {
     attack: 1.3,
     retreat: 0.7,
     min_force: 500.0,
-    spend: 1.5,
+    spend: 1.8,
     scav: 1,
     garrison: 4,
     infantry: 0.12,
@@ -469,6 +469,11 @@ enum Phase {
 // - bypass: bounds go round the reach of turrets covering neither end (`path_round`), zone routes count
 // turrets double, and in the target zone the march heads for the softest building worth having
 // (`Brain::soft`: mass over turret cover and distance), not the middle;
+// - pressing an advantage (`Brain::edge`, `Brain::press`, report `edge` while gathering): with the land
+// army 1.4-2.5x the enemy's (its seen peak, at least 0.2 x ticks up to 15 min), waves go at up to 0.4x the
+// usual minimum and 0.2 of the army at the rally point, ask up to 35 % less superiority, fall back at up
+// to 30 % worse odds and only after twice the doubt, reinforcements leave sooner; more factories (up to
+// +2) and more overspending; Overseer no longer turns to Eco when ahead;
 // - task forces (`Task`, `Profile.tasks`: Rusher and Adaptive 3, Turtle 1, others 2; report `tasks N (out, took,
 // beaten)`): after 3 min, groups of tanks (fast first, 2.5 x zone defence + 400 (600 at least), at most 8, at most a third of
 // what waits at the rally point, plus up to 3 infantry to take buildings over) go for weakly held enemy zones
@@ -477,7 +482,7 @@ enum Phase {
 // main army leave them alone; the main army skips prizes under 1/20 of its force (not bases, commanders,
 // control points) while there is a bigger one (`pick_target_of`);
 // - `LR_AIOFF=landing,tries,...` (also infantry, works, carrier, crescent, focus, bounds, outgunned, outposts,
-// spread, lanes, walk, hop, engcap, hold, battery, siege, bypass, soft, tasks) switches parts off for tests;
+// spread, lanes, walk, hop, engcap, hold, battery, siege, bypass, soft, tasks, press) switches parts off for tests;
 // - Overseer strategy is held a minute at least (`strategy_since`), Turtle not before 8 min and left only below
 // 1.2x (entered at 1.6x), Eco only at 2x + 500 ahead; past 4 engineers factories make more only while the
 // land army is worth 80 mass per engineer (`army_ok`);
@@ -515,6 +520,9 @@ pub struct Brain {
     /// superiority the attack under way was launched with (waiting makes impatient).
     busy: u32,
     nerve: f32,
+    /// Our land army over the enemy's (its seen peak, or what it may have by now if little was
+    /// seen): well ahead, the army presses (`Brain::press`).
+    edge: f32,
     /// Units told to get into a transport, until that tick: nothing else orders them about.
     boarding: BTreeMap<u32, u32>,
     /// For the report: revive orders given, transport trips started, infantry in buildings, units abroad.
@@ -1010,6 +1018,16 @@ impl Brain {
         (zi, nearest_free(&map.blocked, map.dims(), x, y).map_or(q, |(x, y)| v2((x as f32 + 0.5) * CELL, (y as f32 + 0.5) * CELL)))
     }
 
+    /// How hard to press an advantage, 0 (even) to 1 (2.5 times the enemy or more): smaller and
+    /// earlier waves, less superiority asked of each attack, less ready to fall back, more factories.
+    /// An army well ahead used to wait for the same big wave as an even one, and let the enemy rebuild.
+    fn press(&self) -> f32 {
+        if off("press") {
+            return 0.0;
+        }
+        ((self.edge - 1.4) / 1.1).clamp(0.0, 1.0)
+    }
+
     fn defence(&self, z: &Zone) -> f32 {
         (z.danger() + 0.5 * z.adj.iter().map(|a| self.zones[*a].enemy).sum::<f32>()).max(z.guess)
     }
@@ -1168,7 +1186,9 @@ impl Brain {
             Strategy::Rush
         } else if secs > 360 && air_fac && enemy_aa < strike * 0.5 + 250.0 && self.enemy_air_peak < 300.0 && p.income_m > 12.0 {
             Strategy::Air
-        } else if secs > 240 && home_safe && army > 2.0 * self.enemy_peak + 500.0 {
+        } else if secs > 240 && home_safe && self.enemy_peak < 150.0 && army < 1500.0 {
+            // Nobody about: grow the economy. (It used to go Eco when its army was twice the
+            // enemy's, and so threw a won position away: an advantage is pressed, in Main.)
             Strategy::Eco
         } else {
             Strategy::Main
@@ -1324,12 +1344,16 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
     // Mass discipline: in a stall everything is built slower in proportion, extractors included,
     // so factories and upgrades only add to the spending while the income carries it.
     let mut may_spend = (p.mass > 60.0 || p.spend_m < p.income_m * 1.3) && (p.power >= 0.9 || p.energy > p.max_energy * 0.3);
-    // Factories may overspend a little further than buildings (a rusher a lot further).
-    let may_produce = (p.mass > 60.0 || p.spend_m < p.income_m * pf.spend) && (p.power >= 0.8 || p.energy > p.max_energy * 0.3);
+    // Factories may overspend a little further than buildings (a rusher a lot further, an AI well
+    // ahead further too).
+    let press = b.press();
+    let may_produce = (p.mass > 60.0 || p.spend_m < p.income_m * (pf.spend + 0.5 * press)) && (p.power >= 0.8 || p.energy > p.max_energy * 0.3);
     let home_safe = b.zones[b.home].enemy < b.zones[b.home].ally * 0.5 + 50.0;
     // No way to the enemy by land: aircraft have to do the work.
     let island = !b.zones.iter().any(|z| z.reachable && z.base.map_or(false, |o| hostile(p.team, game.players[o as usize].team)));
-    let want_land = if island { 1 } else { (1 + (p.income_m / pf.fac_income) as u32).min(pf.max_facs) + (float_m && p.income_m > 20.0) as u32 * 2 };
+    // Ahead, more factories: an advantage is pressed with numbers (and mass left in the bank is not
+    // an advantage at all).
+    let want_land = if island { 1 } else { (1 + (p.income_m / pf.fac_income) as u32).min(pf.max_facs) + (float_m && p.income_m > 20.0) as u32 * 2 + (press * 2.0 + 0.3) as u32 * (p.income_m > 12.0) as u32 };
     let want_air = if island {
         (1 + (p.income_m / 15.0) as u32).min(3)
     } else if mexes >= pf.air_at || b.enemy_air_peak > 0.0 {
@@ -1705,7 +1729,9 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
                 // the aircraft the enemy was seen with.
                 let all = land_mass + queued[Role::Tank as usize] + queued[Role::Arty as usize] + queued[Role::Aa as usize] + 1.0;
                 let aa = if b.enemy_air_peak > 0.0 { (b.enemy_air_peak / (all + b.enemy_air_peak)).clamp(0.08, 0.4) } else { pf.aa_base };
-                let arty = pf.arty + if pf.adapt && enemy_static > b.enemy_peak { 0.25 } else { 0.0 };
+                // Turrets are artillery's work (sieges, `army`): more guns the more the enemy has dug in.
+                let dug_in = enemy_static / (enemy_static + b.enemy_peak + 300.0);
+                let arty = (pf.arty + 0.25 * dug_in + if pf.adapt && enemy_static > b.enemy_peak { 0.15 } else { 0.0 }).min(0.65);
                 let mut wants = [(Role::Tank, 1.0 - aa - arty), (Role::Arty, arty), (Role::Aa, aa)];
                 wants.sort_by(|x, y| (y.1 - have(y.0) / all).total_cmp(&(x.1 - have(x.0) / all)));
                 // Infantry: its share of the army, whatever role each soldier plays in it.
@@ -1891,6 +1917,12 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
     // Units set down on another land mass fight there on their own (below).
     let (land, abroad): (Vec<&Mine>, Vec<&Mine>) = fighters_on_foot.iter().copied().partition(|m| b.zones[b.zone_at(m.pos)].comp == home_comp);
     let threat = |m: &Mine| b.info[m.def as usize].threat.max(b.info[m.def as usize].aa * 0.3);
+    {
+        let own: f32 = fighters_on_foot.iter().map(|m| b.info[m.def as usize].threat).sum();
+        // Little seen of the enemy: assume it has what a player fields by this time of the game.
+        let foe = b.enemy_peak.max(0.2 * tick.min(9000) as f32);
+        b.edge = own / (foe + 150.0);
+    }
     // Where the army falls back to and gathers: our safe zone closest to the enemy.
     let (_, rally) = b.rally(map, start);
     // Land factories send what they finish there (the order the march gives new units anyway), so a
@@ -2432,7 +2464,10 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
     b.body.retain(|id| main.iter().any(|m| m.id == *id));
     b.joiners.retain(|id| main.iter().any(|m| m.id == *id));
     let total: f32 = main.iter().map(|m| threat(m)).sum();
-    let min_force = pf.min_force * (1.0 + 0.4 * b.wave as f32).min(4.0);
+    let press = b.press();
+    let min_force = pf.min_force * (1.0 + 0.4 * b.wave as f32).min(4.0) * (1.0 - 0.6 * press);
+    // Ahead, the army is slower to fall back and asks less superiority of each attack.
+    let pf = &Profile { retreat: pf.retreat * (1.0 - 0.3 * press), attack: pf.attack * (1.0 - 0.35 * press), ..*pf };
     let sum = |v: &[&Mine]| v.iter().map(|m| threat(m)).sum::<f32>();
     let within = |v: &[&Mine], at: V2, r: f32| v.iter().filter(|m| m.pos.dist(at) < r).map(|m| threat(m)).sum::<f32>();
     let mid = |v: &[&Mine]| free_at(v.iter().fold(v2(0.0, 0.0), |a, m| a + m.pos * threat(m).max(1.0)) * (1.0 / v.iter().map(|m| threat(m).max(1.0)).sum::<f32>().max(1.0)));
@@ -2495,7 +2530,7 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
             if body.is_empty() {
                 b.phase = Phase::Gather;
                 b.wave += 1;
-            } else if rout || (tick >= b.commit && b.doubt >= 8) {
+            } else if rout || (tick >= b.commit && b.doubt >= 8 + (8.0 * press) as u32) {
                 b.phase = Phase::Retreat(tick + 400);
                 b.wave += 1;
                 // Thrown back from the same zone again and again: try somewhere else for a while.
@@ -2557,7 +2592,7 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
                 let ready = within(&main, rally, room);
                 // Units in a fight far away (artillery shelling a base) do not hold the next attack up.
                 let away: f32 = main.iter().filter(|m| m.pos.dist(rally) > room + 20.0 && still(m) && busy(m)).map(|m| threat(m)).sum();
-                b.note += &format!(" at rally {:.0} need {:.0} nerve {:.2}", ready, min_force, nerve);
+                b.note += &format!(" at rally {:.0} need {:.0} nerve {:.2} edge {:.2}", ready, min_force, nerve, b.edge);
                 if std::env::var("LR_AIDEBUG").ok().map(|v| v.parse::<u8>().unwrap_or(0)) == Some(me) && tick % 300 < 10 {
                     let mut h = String::new();
                     for m in &main {
@@ -2566,7 +2601,7 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
                     }
                     eprintln!("t={} gather rally {:.0},{:.0} room {:.0} main:{}", tick / 10, rally.x, rally.y, room, h);
                 }
-                if ready >= min_force && ready >= 0.4 * (total - away) && tick >= b.calm {
+                if ready >= min_force && ready >= (0.4 - 0.2 * press) * (total - away) && (tick >= b.calm || press > 0.5) {
                     if let Some(t) = b.pick_target(cx, team, rally, ready, &eager) {
                         b.nerve = nerve;
                         b.phase = Phase::Attack(t);
@@ -2667,7 +2702,7 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
                 if !off("siege") && battery.len() >= 2 && foes.is_empty() && left > 3.0 && !off("bounds") {
                     let probe = walk(b.step, BOUND);
                     let w = wall_at(probe).max(wall_at(b.step));
-                    if w >= 0.05 * force + 100.0 {
+                    if w >= 0.03 * force + 60.0 {
                         let sg = &mut b.siege;
                         let fresh = sg.zone != zi || tick > sg.last + 600;
                         if fresh {
@@ -2946,7 +2981,7 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
                 b.joiners.retain(|id| !b.body.contains(id));
                 let ready: Vec<&&Mine> = reserve.iter().filter(|m| m.pos.dist(rally) < 40.0).collect();
                 let ready_force: f32 = ready.iter().map(|m| threat(m)).sum();
-                if ready_force >= (force * 0.25).max(min_force * 0.5).min(3000.0) {
+                if ready_force >= ((force * 0.25).max(min_force * 0.5) * (1.0 - 0.5 * press)).min(3000.0) {
                     b.joiners.extend(ready.iter().map(|m| m.id));
                 }
                 for m in &reserve {
