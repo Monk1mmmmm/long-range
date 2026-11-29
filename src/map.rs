@@ -1509,6 +1509,47 @@ pub fn nearest_free_for(occ: &[u8], n: Dims, cx: i32, cy: i32, amph: u8) -> Opti
     None
 }
 
+/// Nearest cell to (cx, cy) a land unit can stand on and also walk away from: one that opens onto
+/// at least `need` free cells (side by side). A plain `nearest_free` can pick a one-cell hole
+/// walled in by buildings; a factory whose door was built over put every unit it made there, and
+/// they stood in it for the rest of the game (seen with the zone AI's packed bases).
+pub fn nearest_open(occ: &[u8], n: Dims, cx: i32, cy: i32, need: usize) -> Option<(i32, i32)> {
+    let ni = idims(n);
+    let open = |x: i32, y: i32| -> bool {
+        if !free(occ, ni, x, y, WAY_LAND) {
+            return false;
+        }
+        let mut seen: Vec<(i32, i32)> = vec![(x, y)];
+        let mut k = 0;
+        while k < seen.len() && seen.len() < need {
+            let (px, py) = seen[k];
+            k += 1;
+            for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                let q = (px + dx, py + dy);
+                if free(occ, ni, q.0, q.1, WAY_LAND) && !seen.contains(&q) {
+                    seen.push(q);
+                }
+            }
+        }
+        seen.len() >= need
+    };
+    for r in 0..60i32 {
+        let mut ring: Vec<(i32, i32, i32)> = vec![];
+        for dy in -r..=r {
+            for dx in -r..=r {
+                if (dx.abs() == r || dy.abs() == r) && free(occ, ni, cx + dx, cy + dy, WAY_LAND) {
+                    ring.push((dx * dx + dy * dy, cy + dy, cx + dx));
+                }
+            }
+        }
+        ring.sort_unstable();
+        if let Some(&(_, y, x)) = ring.iter().find(|&&(_, y, x)| open(x, y)) {
+            return Some((x, y));
+        }
+    }
+    nearest_free(occ, n, cx, cy)
+}
+
 /// A* over the occupancy grid. Returns waypoints in reverse order (pop from the back),
 /// ending at `to` or the nearest reachable point. `amph`: how the unit gets about (`WAY_LAND`,
 /// `WAY_AMPH`: also over `OCC_DEEP` cells, `WAY_SEA`: only there).

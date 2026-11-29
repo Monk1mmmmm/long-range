@@ -2152,13 +2152,16 @@ fn garrison_door(map: &MapData, nav: &Nav, pos: V2, r: f32, toward: V2, k: usize
     set_down(map, nav, pos + V2::from_angle(face + (k as f32 - n as f32 * 0.5) * 0.3) * (r + 1.2))
 }
 
+/// Free cells a spot to put a land unit down on must open onto (`map::nearest_open`).
+const OPEN_CELLS: usize = 24;
+
 fn set_down(map: &MapData, nav: &Nav, p: V2) -> V2 {
     let p = map.clamp(p);
-    if nav.at(map, p) == 0 {
-        return p;
-    }
     let (cx, cy) = map.cell_of(p);
-    nearest_free(&nav.occ, map.dims(), cx, cy).map_or(p, |(x, y)| v2((x as f32 + 0.5) * CELL, (y as f32 + 0.5) * CELL))
+    match crate::map::nearest_open(&nav.occ, map.dims(), cx, cy, OPEN_CELLS) {
+        Some((x, y)) if (x, y) != (cx, cy) => v2((x as f32 + 0.5) * CELL, (y as f32 + 0.5) * CELL),
+        _ => p,
+    }
 }
 
 /// Infantry cover: where to stand so that a tree, rock or wreck is between the unit and the
@@ -2485,9 +2488,10 @@ fn factories(
             let side = if pd.is_air() { v2(0.0, 1.0) } else { exit_side(body.pos, rally0) };
             let yaw = if side.x > 0.5 { 0.0 } else if side.x < -0.5 { PI } else if side.y > 0.0 { PI * 0.5 } else { PI * 1.5 };
             let mut exit = body.pos + side * (df.footprint as f32 * CELL * 0.5 + 1.5);
-            if !pd.is_air() && !pd.is_naval() && nav.at(&map, exit) != 0 {
+            // Onto open ground: buildings round the door can leave only a walled-in hole free.
+            if !pd.is_air() && !pd.is_naval() {
                 let (cx, cy) = map.cell_of(exit);
-                if let Some((x, y)) = nearest_free(&nav.occ, map.dims(), cx, cy) {
+                if let Some((x, y)) = crate::map::nearest_open(&nav.occ, map.dims(), cx, cy, OPEN_CELLS).filter(|&q| q != (cx, cy)) {
                     exit = v2((x as f32 + 0.5) * CELL, (y as f32 + 0.5) * CELL);
                 }
             }
@@ -2506,10 +2510,10 @@ fn factories(
             }
             // The default rally point can fall on a building next to the factory (an
             // extractor): units then pushed against it forever and the AI never gave
-            // them new orders. Move it to the nearest free cell like the exit.
-            if rally0.is_none() && !pd.is_air() && !pd.is_naval() && nav.at(&map, rally) != 0 {
+            // them new orders. Move it to the nearest open cell like the exit.
+            if rally0.is_none() && !pd.is_air() && !pd.is_naval() {
                 let (cx, cy) = map.cell_of(rally);
-                if let Some((x, y)) = nearest_free(&nav.occ, map.dims(), cx, cy) {
+                if let Some((x, y)) = crate::map::nearest_open(&nav.occ, map.dims(), cx, cy, OPEN_CELLS).filter(|&q| q != (cx, cy)) {
                     rally = v2((x as f32 + 0.5) * CELL, (y as f32 + 0.5) * CELL);
                 }
             }
