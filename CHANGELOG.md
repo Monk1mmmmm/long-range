@@ -3,7 +3,7 @@
 Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 (`scripts/release.sh` / `scripts/release.ps1` pick it up automatically).
 
-## Unreleased
+## v0.17.11
 
 Wrecks
 - Wrecks of units can now be shot to pieces (twice the unit's own hit points by default, a new rule in the preset editor), taking their mass with them; wrecks of buildings and debris still only go by reclaiming.
