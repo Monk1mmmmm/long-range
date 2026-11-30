@@ -5,6 +5,10 @@ Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 
 ## Unreleased
 
+Wrecks
+- Wrecks of units can now be shot to pieces (twice the unit's own hit points by default, a new rule in the preset editor), taking their mass with them; wrecks of buildings and debris still only go by reclaiming.
+- No limit on wrecks and debris by default: they stay until reclaimed or destroyed (the limits can still be set in the preset editor).
+
 Units
 - The T3 Bastion heavy tank is now the Maul («Колун» in Ukrainian), with a new model and portrait. Stats unchanged.
 

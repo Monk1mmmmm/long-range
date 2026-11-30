@@ -105,6 +105,9 @@ fn tree_fall() -> f32 {
 fn wreck_cover() -> f32 {
     0.5
 }
+fn wreck_hp() -> f32 {
+    2.0
+}
 fn cover_grace() -> f32 {
     2.5
 }
@@ -179,7 +182,7 @@ pub struct DebrisRules {
 
 impl Default for DebrisRules {
     fn default() -> Self {
-        DebrisRules { enabled: true, min_hit: 0.08, hit_share: 0.5, max_shed: 0.5, death_share: 0.3, death_pieces: 6, hit_pieces: 4, min_mass: 1.5, max: 300, land_damage: 2.0, land_damage_max: 40.0, sight_size: 0.9 }
+        DebrisRules { enabled: true, min_hit: 0.08, hit_share: 0.5, max_shed: 0.5, death_share: 0.3, death_pieces: 6, hit_pieces: 4, min_mass: 1.5, max: 0, land_damage: 2.0, land_damage_max: 40.0, sight_size: 0.9 }
     }
 }
 
@@ -384,6 +387,8 @@ pub struct Rules {
     pub start_mass: f32,
     pub start_energy: f32,
     pub wreck_mass_fraction: f32,
+    /// Most wrecks lying on the map at once (the oldest are removed beyond it); 0 = no limit,
+    /// wrecks only ever go by being reclaimed or destroyed.
     pub max_wrecks: usize,
     /// Blasts and shots shove wrecks and debris (never destroyed by weapons): speed gained per
     /// damage, divided by the square root of the mass still in it. 0: they never move.
@@ -526,6 +531,11 @@ pub struct Rules {
     /// Share of a shot's damage a wreck soaks up when the shot passes through it.
     #[serde(default = "wreck_cover")]
     pub wreck_cover: f32,
+    /// Hit points of a unit's wreck, as a multiple of the unit's own: shells and blasts can destroy
+    /// it (and its mass with it). Wrecks of buildings and pieces of debris cannot be destroyed.
+    /// 0 = unit wrecks cannot be destroyed either.
+    #[serde(default = "wreck_hp")]
+    pub wreck_hp: f32,
     /// Share of a tree's (not a bush's) or rock's hit points one blast must do to throw the tree down
     /// or shatter the rock (0 = never). A felled tree lies as a charred log, a rock as rubble: low (no
     /// sight blocking, little cover), still reclaimable, destroyed by further hits.

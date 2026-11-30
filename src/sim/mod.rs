@@ -361,9 +361,23 @@ pub struct Wreck {
     /// over and over where it keeps getting killed.
     #[serde(default)]
     pub revive_at: u32,
+    /// Damage a unit's wreck has taken; destroyed at `Wreck::max_hp`. Wrecks of buildings and
+    /// debris take none.
+    #[serde(default)]
+    pub hurt: f32,
 }
 
 impl Wreck {
+    /// Hit points of a unit's wreck (`rules.wreck_hp` x the unit's own); 0 = cannot be destroyed
+    /// (debris, wrecks of buildings, or the rule off).
+    pub fn max_hp(defs: &Defs, def: DefId, piece: f32) -> f32 {
+        let d = defs.get(def);
+        if piece > 0.0 || d.is_structure() {
+            return 0.0;
+        }
+        d.hp * defs.rules.wreck_hp.max(0.0)
+    }
+
     /// Footprint radius and height above the ground (what blocks sight, takes hits and gives cover).
     pub fn shape(defs: &Defs, def: DefId, piece: f32) -> (f32, f32) {
         if piece > 0.0 {
