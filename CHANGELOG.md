@@ -5,6 +5,9 @@ Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 
 ## Unreleased
 
+Units
+- The T3 Bastion heavy tank is now the Maul («Колун» in Ukrainian), with a new model and portrait. Stats unchanged.
+
 Fixes
 - Field bunkers and watch towers can no longer be captured by infantry: like trenches, they belong to nobody once empty and whoever gets inside holds them (an occupied one is still stormed). The map's armed bunkers can still be captured.
 

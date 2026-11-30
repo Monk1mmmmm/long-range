@@ -645,7 +645,7 @@ pub struct Move {
     // LightTank, fast 5.8, 4 slots, unarmed), T2 Slavuta (`apc_amph`: 300 hp LightTank, 5.2, 6 slots, amphibious, unarmed),
     // T2 Zaporozhets (`apc_heavy`, infantry fighting vehicle - БМП: 700 hp, `MediumTank`, slow 3.4, 8 slots, roof machine gun ~11 dps), T3 Hetman (`apc_heavy3`, heavy БМП, its "evolution" as separate T3 unit -
     // mobile units do not upgrade in place: close to Zaporozhets but little dearer (330 mass / 4000 energy), 750 hp MediumTank,
-    // reactive armor 4 x 0.75 like Bastion, twin machine gun ~15 dps). Zone AI uses them (`Role::Carrier`) to ferry infantry to its attacking army. `move.amphibious: true` (land units only): also floats over water of any
+    // reactive armor 4 x 0.75 like Maul, twin machine gun ~15 dps). Zone AI uses them (`Role::Carrier`) to ferry infantry to its attacking army. `move.amphibious: true` (land units only): also floats over water of any
     // depth, on surface (`map.surface`), at full speed. `map.blocked` marks such
     // cells `map::OCC_DEEP` (other land units treat them as blocked; `passable_for`, `find_path(.., amph, ..)`);
     // `--combattest` carrier and "River" lines

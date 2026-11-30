@@ -4803,7 +4803,7 @@ fn infantry_tests(defs: &Defs) {
     let body = |world: &mut World, id: u32| -> Option<(V2, bool)> { world.query::<(&Unit, &Body, Has<Hosted>)>().iter(world).find(|(u, ..)| u.id == id).map(|(_, b, h)| (b.pos, h)) };
     let owner_of = |world: &mut World, id: u32| -> Option<u8> { world.query::<&Unit>().iter(world).find(|u| u.id == id).map(|u| u.owner) };
 
-    // 0. Reactive armor: two AT troopers fire at a Bastion for 60 s, with its charges and with them
+    // 0. Reactive armor: two AT troopers fire at a Maul for 60 s, with its charges and with them
     // used up; then an engineer repairs it to full and the charges come back.
     if defs.id("bastion").is_some() {
         let charges = |world: &mut World, id: u32| world.query::<(&Unit, &Reactive)>().iter(world).find(|(u, _)| u.id == id).map(|(_, r)| r.0);
@@ -4831,7 +4831,7 @@ fn infantry_tests(defs: &Defs) {
             lost[k] = 1.0e5 - hp(world, tank);
             left[k] = charges(world, tank).unwrap_or(0);
         }
-        // Repair: a damaged Bastion with no charges left, an engineer next to it.
+        // Repair: a damaged Maul with no charges left, an engineer next to it.
         let (mut app, map) = world_with(&[]);
         let world = app.world_mut();
         let tank = spawn(world, &map, "bastion", 0, v2(130.0, 129.0), 0.0);
@@ -4849,7 +4849,7 @@ fn infantry_tests(defs: &Defs) {
             world.run_schedule(SimTick);
         }
         let (hp_after, back) = (hp(world, tank), charges(world, tank).unwrap_or(0));
-        println!("== Reactive armor: 2 AT troopers on a Bastion for 60 s take {:.0} hp with its {full} charges ({} left), {:.0} without; repaired from {start_hp:.0} to {hp_after:.0} hp, charges back to {back}", lost[0], left[0], lost[1]);
+        println!("== Reactive armor: 2 AT troopers on a Maul for 60 s take {:.0} hp with its {full} charges ({} left), {:.0} without; repaired from {start_hp:.0} to {hp_after:.0} hp, charges back to {back}", lost[0], left[0], lost[1]);
         assert!(left[0] == 0 && lost[0] < lost[1], "reactive armor stops part of the missile damage");
         assert!(hp_after >= defs.get(defs.id("bastion").unwrap()).hp && back == full, "a full repair replaces the reactive armor");
     }

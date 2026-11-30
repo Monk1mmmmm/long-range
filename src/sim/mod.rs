@@ -374,13 +374,13 @@ impl Wreck {
     }
 }
 
-// **Reactive armor** (`reactive: {charges, block}` in unit JSON; T3 Bastion: 4, 0.75): missile hitting the
+// **Reactive armor** (`reactive: {charges, block}` in unit JSON; T3 Maul, id `bastion`, was named Bastion: 4, 0.75): missile hitting the
 // unit directly (`projectiles`, `PROJ_MISSILE`) uses up charge and loses `block` of its damage, with small blast.
 // Charges left are `Reactive` component (in `unit_state!`); `build_progress` restores all when repair
-// brings unit to full health. `--combattest` infantry "Reactive armor" line. Bastion (requested T3 tank against
+// brings unit to full health. `--combattest` infantry "Reactive armor" line. Maul (requested T3 tank against
 // AT infantry) = Crony with reactive armor and marginally better stats (Crony mesh at 1.1x, 680 hp vs 530, 220 damage
 // at 85 vs 200 at 80, same speed and turret), about Crony's mass (620 vs 560) but 4x its energy (6000), MediumTank armor.
-// Robin's 900-damage missile kills Crony or Overtaker head on in one hit; Bastion's charges stop that.
+// Robin's 900-damage missile kills Crony or Overtaker head on in one hit; Maul's charges stop that.
 /// Reactive armor charges left (units whose type has `reactive`).
 #[derive(Component, Clone, Copy, Serialize, Deserialize, Debug)]
 pub struct Reactive(pub u8);

@@ -131,7 +131,7 @@ fn info(defs: &Defs, d: &UnitDef, commander: bool) -> Info {
     } else if land <= 0.0 {
         Role::Aa
     } else if indirect || reach(true) >= 110.0 {
-        // (Direct guns up to 100 or so are tanks: the Bastion, the Robin, the AT trooper.)
+        // (Direct guns up to 100 or so are tanks: the Maul, the Robin, the AT trooper.)
         Role::Arty
     } else {
         Role::Tank
@@ -437,7 +437,7 @@ enum Phase {
 // trench pieces across rally point (+ sandbags at ends, bunker behind); idle infantry there drops into
 // them by itself (`cover_spot` prefers trenches). Land carriers (`Role::Carrier`, armed or not, one per 6 infantry,
 // at most 3) ferry infantry waiting at rally point to attacking body. Infantry share is scaled by
-// how well infantry types answer enemy compared with vehicles (0.2-1.5x). Direct guns up to range 110 are tanks (Bastion, Robin, AT trooper), not artillery. No extractor
+// how well infantry types answer enemy compared with vehicles (0.2-1.5x). Direct guns up to range 110 are tanks (Maul, Robin, AT trooper), not artillery. No extractor
 // upgrades while enemy army is far bigger than ours;
 // - storming: infantry with `assault` attacks (= storms) enemy-held building or enemy infantry's trench
 // piece within 45 when its summed assault beats holders' x `garrison_defense` x 1.5; suicide drones get
