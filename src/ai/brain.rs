@@ -1725,6 +1725,14 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
         } else if land_facs == 0 && !started_fac && (pf.fac_first || (mexes >= 2 && power >= 1)) {
             choice = cheapest(&|d| is_fac(d, false)).and_then(|d| spot(rng, d, start + fwd * 9.0));
             started_fac = choice.is_some();
+        } else if let Some(sat) = opts.iter().find(|d| want_uplink && satellites == 0 && !is_com && d.satellite.is_some() && d.eco.upkeep <= p.income_e * 0.6 && d.cost.mass < p.mass + p.income_m * 300.0) {
+            // Satellite uplink: ahead of power, turrets, AA and radar (late on energy always runs short and
+            // the one T3 engineer that can lay it only ever built generators), started even while the factories
+            // eat every bit of mass (late on they always do: it never got a turn). Once it stands
+            // unfinished the factories go lean (`big_project`) and free engineers assist it.
+            choice = spot(rng, sat.idx, start - fwd * 12.0);
+            // (One only: two engineers free in the same second both started one.)
+            satellites += choice.is_some() as u32;
         } else if need_power || (more_power && (is_com || near_dep.is_none() || m.pos.dist(start) < 50.0)) {
             // The biggest generator we can sensibly afford.
             let best = opts.iter().filter(|d| is_power(d) && (d.cost.mass <= 100.0 || d.cost.mass < p.income_m * 45.0)).max_by(|x, y| x.eco.energy.total_cmp(&y.eco.energy)).map(|d| d.idx);
@@ -1746,13 +1754,6 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
         } else if let (Some(dep), Some(pump)) = (near_dep, cheapest(&is_pump)) {
             choice = Some((pump, dep));
             claimed_now.push(dep);
-        } else if let Some(sat) = opts.iter().find(|d| want_uplink && satellites == 0 && !is_com && d.satellite.is_some() && d.eco.upkeep <= p.income_e * 0.6 && d.cost.mass < p.mass + p.income_m * 300.0) {
-            // Satellite uplink: ahead of turrets, AA and radar, and started even while the factories
-            // eat every bit of mass (late on they always do: it never got a turn). Once it stands
-            // unfinished the factories go lean (`big_project`) and free engineers assist it.
-            choice = spot(rng, sat.idx, start - fwd * 12.0);
-            // (One only: two engineers free in the same second both started one.)
-            satellites += choice.is_some() as u32;
         } else if stall_m || !may_spend {
             // Out of mass: nothing new is started, the engineer helps or reclaims instead.
         } else if !started_fac && land_facs < want_land {
