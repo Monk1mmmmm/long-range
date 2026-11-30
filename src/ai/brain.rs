@@ -478,10 +478,18 @@ enum Phase {
 // failure (`find_spot_where`); engineer is called off;
 // - territory: extractors go wherever the army holds the ground (`z.ally > 1.5 x danger + 100`) and up to
 // `Profile::expand` + 0.2 (grown over 20 min) of the way to the enemy; engineers out in our zones put
-// generators there; 1-2 land factories (one per 3 held zones over 60 from home) stand in the zone of ours
-// nearest the front (`outpost`), each with a turret; report `forward factories N`;
-// - factory lanes: a strip `LANE` deep in front of every land factory's door (`exit_side`) takes no
-// buildings, and a new factory needs that strip walkable;
+// generators there; land factories past the first spread `FAC_SPACING` apart; 1-2 outposts (one per 2 held
+// zones over 45 from home, up to 4, more while floating mass) stand in the zone of ours nearest the front
+// (`outpost`, front 0.15-0.8), each with a turret and its own rally towards the front; the moment one is
+// wanted an idle engineer is sent to lay it, ahead of mex duty, so outposts are not starved of builders;
+// report `forward factories N`;
+// - factory rings and lanes: every own land/air factory (standing or ordered) keeps a clear ring
+// (footprint half + 2 cells) free of every other AI building (`in_ring`), so generators and the like never
+// box one in; two factories only need the ring between them, not each other's whole ring. Land factories
+// also keep an exit lane (`LANE`, beyond the ring, `exit_side`) clear of buildings and, for a new site, of
+// blocked ground (`lane_open`); a factory's rally point is kept at least 20 past its ring and lane, and any
+// idle non-engineer land unit still standing inside one is walked out (`LR_AIOFF=lanes` turns the ring and
+// lane off, `LR_AIOFF=rally` the rally point);
 // - march: bounds follow the walking path (`path_round`, not straight over rivers), next zone on the
 // route kept for up to a minute (`Brain::hop`);
 // - battery: the body's artillery (`Role::Arty`, not infantry) stays out of the ranks, the crescent and the
@@ -506,8 +514,18 @@ enum Phase {
 // (artillery at least 45 %, sieges with one gun), Storm at edge 1.5 (enemy bases worth 2.5x as
 // targets, artillery x0.6, no extractor upgrades while pressing hard), Starve with 3+ enemy outposts
 // (2 more task forces, fast tanks preferred); Hold otherwise;
-// - mass piling up (`piling`, a third of storage full or more while spending trails the income): up to 4
-// more factories, up to 8 more engineers, up to 6 engineering stations;
+// - mass overflow (`piling`, M27's stall/float extended): `spend_m / income_m` and storage fill eased over
+// about a minute (`Brain::use_ema`/`fill_ema`, report ` use N% fill N% facs N assist M`) so one big spend or
+// a short stall does not flip decisions; below 90% usage or a quarter of storage full, energy allowing,
+// capacity is raised cheapest and quickest first: idle/filler engineers assist factories (spread out, the
+// dearest line first, ahead of reclaiming rocks), then engineering stations near factories (outside their
+// rings), then more land factories (`pf.max_facs` + 6, not a fixed +4), then more engineers (up to 8); short
+// of 90% energy builds power first, not factories;
+// - flexible production (`LR_AIOFF=flex`): in deficit (mass stalling, spending well past income, or energy
+// short of 90%) or while saving for a big project (a factory tier upgrade, a satellite uplink or an
+// experimental under construction), factories switch to cheaper, lower-tier units of the same role and
+// fewer of them queue at once, so the recovery or the project gets the mass; floating mass does the
+// opposite, favouring the strongest and dearest;
 // - report `attacks N (won, lost, disasters)`: launched; took a zone; fell back or wiped out; ended
 // with under half of what was sent. `LR_ATK<k>=x` scales player k's attack ratio, minimum force and
 // share at the rally point (threshold sweeps);
@@ -529,14 +547,16 @@ enum Phase {
 // gun already in range (`Role::Arty`, reach >= 150, outside the battery and any task force), and
 // once in a while (`snipe_next`) every idle bomber goes for it together if their mass can beat
 // its escort and known anti-air there, then home to the rally point (`LR_AIOFF=snipe`);
-// - satellite uplink (`UnitDef.satellite`, T4, a T3 engineer's job): a safe, rich, late AI builds
-// one behind its base, so the enemy commander is always known for the above (`LR_AIOFF=uplink`);
+// - satellite uplink (`UnitDef.satellite`, T4, a T3 engineer's job, made sure of once it is wanted): a home
+// safe from attack past 15 min starts it ahead of turrets, AA and radar for the engineer, raises the power
+// target if energy falls short of it, and free engineers assist it under construction before any factory
+// (`LR_AIOFF=uplink`); so the enemy commander is always known for the above;
 // - snipe defence (`Brain.snipe_risk`: enemy aircraft seen, an enemy satellite uplink known, or
 // the game past 24000 ticks): more anti-air structures and fighters the more passive the profile,
 // and the commander is kept on a shorter leash near home and backs off sooner;
 // - `LR_AIOFF=landing,tries,...` (also infantry, works, carrier, crescent, focus, bounds, outgunned, outposts,
 // spread, lanes, walk, hop, engcap, hold, battery, siege, bypass, soft, tasks, press, plan, pile, harass, snipe,
-// uplink) switches parts off for tests;
+// uplink, flex) switches parts off for tests;
 // - Overseer strategy is held a minute at least (`strategy_since`), Turtle not before 8 min and left only below
 // 1.2x (entered at 1.6x), Eco only at 2x + 500 ahead; past 4 engineers factories make more only while the
 // land army is worth 80 mass per engineer (`army_ok`);
@@ -665,6 +685,16 @@ pub struct Brain {
     /// Infantry kept back at the rally point for the next landing, and since when.
     party: Vec<u32>,
     party_since: u32,
+    /// Mass overflow, eased over about a minute so a single big spend or a short stall does not
+    /// flip decisions tick to tick: `spend_m / income_m`, and storage fill (`eco`'s `piling`).
+    use_ema: f32,
+    fill_ema: f32,
+    /// For the report: land factories standing, and idle engineers assisting one right now.
+    facs_n: u32,
+    assist_n: u32,
+    /// What each of our factories was last set to build (`eco`'s production loop): a cost guess
+    /// for engineers choosing which one to assist (the dearest line first).
+    fac_building: BTreeMap<u32, DefId>,
 }
 
 /// A siege: the target zone, when it began, when the wall last got weaker (a turret fell) and
@@ -702,7 +732,10 @@ impl Brain {
     pub fn debug(&self) -> String {
         let held = self.zones.iter().filter(|z| z.mine > 0.0).count();
         let known: f32 = self.zones.iter().map(|z| z.danger()).sum();
-        format!("{:?} {:?} {:?} wave {} zones {}/{} raiders {} enemy known {:.0} peak {:.0} air {:.0} | {}", self.strategy, self.plan, self.phase, self.wave, held, self.zones.len(), self.raiders.len(), known, self.enemy_peak, self.enemy_air_peak, self.note) + &format!(" | revives {} trips {} housed {} abroad {} | focus {} storms {} works {} ({} stand) ferries {} | landings {} (air {} amphibious {} land {}) shelters {} hunts {} captures {} forward factories {} sieges {} salvos {} snipes {} tasks {} ({} out, took {}, beaten {}) attacks {} (won {} lost {} disasters {})", self.stats[0], self.stats[1], self.stats[2], self.stats[3], self.acts[0], self.acts[1], self.acts[2], self.dug, self.acts[3], self.ops[0], self.ops[3], self.ops[4], self.ops[5], self.ops[1], self.ops[2], self.ops[6], self.fwd_facs, self.sieges, self.salvos, self.snipes, self.tasks_sent, self.tasks.iter().filter(|t| !t.units.is_empty()).count(), self.tasks_won, self.tasks_lost, self.atk[0], self.atk[1], self.atk[2], self.atk[3])
+        format!(
+            "{:?} {:?} {:?} wave {} zones {}/{} raiders {} enemy known {:.0} peak {:.0} air {:.0} use {:.0}% fill {:.0}% facs {} assist {} | {}",
+            self.strategy, self.plan, self.phase, self.wave, held, self.zones.len(), self.raiders.len(), known, self.enemy_peak, self.enemy_air_peak, self.use_ema * 100.0, self.fill_ema * 100.0, self.facs_n, self.assist_n, self.note
+        ) + &format!(" | revives {} trips {} housed {} abroad {} | focus {} storms {} works {} ({} stand) ferries {} | landings {} (air {} amphibious {} land {}) shelters {} hunts {} captures {} forward factories {} sieges {} salvos {} snipes {} tasks {} ({} out, took {}, beaten {}) attacks {} (won {} lost {} disasters {})", self.stats[0], self.stats[1], self.stats[2], self.stats[3], self.acts[0], self.acts[1], self.acts[2], self.dug, self.acts[3], self.ops[0], self.ops[3], self.ops[4], self.ops[5], self.ops[1], self.ops[2], self.ops[6], self.fwd_facs, self.sieges, self.salvos, self.snipes, self.tasks_sent, self.tasks.iter().filter(|t| !t.units.is_empty()).count(), self.tasks_won, self.tasks_lost, self.atk[0], self.atk[1], self.atk[2], self.atk[3])
     }
     pub fn zone_at(&self, p: V2) -> usize {
         let mut best = (f32::MAX, 0);
@@ -1462,15 +1495,30 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
     // --- state of the economy (M27's stall and float flags)
     let stall_m = p.mass < 40.0 && p.spend_m > p.income_m * 1.2;
     let float_m = p.mass > p.max_mass * 0.6;
-    // Mass piling up: more is coming in than the factories and engineers put to work. More
-    // factories, engineers and engineering stations then (`piling` 0-1: a third of storage full to
-    // all of it); mass in the bank wins nothing.
-    let piling = if off("pile") || p.spend_m > p.income_m * 1.1 { 0.0 } else { ((p.mass / p.max_mass.max(1.0) - 0.3) / 0.6).clamp(0.0, 1.0) };
+    let home_safe = b.zones[b.home].enemy < b.zones[b.home].ally * 0.5 + 50.0;
+    // Mass overflow, eased over about a minute (`Brain::use_ema`/`fill_ema`) so a single big
+    // spend or a short stall does not flip decisions tick to tick: below 90% usage or a quarter
+    // of storage full, with energy not the bottleneck, more is coming in than the factories,
+    // engineers and engineering stations put to work (`piling` 0-1).
+    // (Starts at full use: an empty average would read as a minute of pure overflow at the start.)
+    if b.use_ema == 0.0 {
+        b.use_ema = 1.0;
+    }
+    if p.income_m > 1.0 {
+        b.use_ema += ((p.spend_m / p.income_m).min(3.0) - b.use_ema) / 60.0;
+    }
+    b.fill_ema += (p.mass / p.max_mass.max(1.0) - b.fill_ema) / 60.0;
+    let piling = if off("pile") || p.power < 0.9 { 0.0 } else { (((0.9 - b.use_ema) / 0.9).max((b.fill_ema - 0.25) / 0.5)).clamp(0.0, 1.0) };
     // Urgent: the bank is draining. Soft: income is thin for what we run; deposits come first then.
     // Generators already on the way count, or every engineer starts one in the same minute.
     let have_e = p.income_e + coming_e;
+    // A satellite uplink wanted but short of the energy it needs raises the power target, so
+    // generators come before it rather than the AI waiting on an income that never grows.
+    // (`satellites` is read fresh at the point an engineer would start one, below, so two free in
+    // the same second do not both lay one.)
+    let want_uplink = !off("uplink") && satellites == 0 && tick > 15000 && home_safe;
     let mut need_power = (p.energy < p.max_energy * 0.25 || p.power < 0.95 || (p.income_e < p.spend_e && p.energy < p.max_energy * 0.6)) && have_e < p.spend_e * 1.2 + 40.0;
-    let mut more_power = have_e < p.spend_e * 1.1 + 20.0 || have_e < 40.0 + mexes as f32 * 6.0 + (land_facs + air_facs) as f32 * 40.0;
+    let mut more_power = have_e < p.spend_e * 1.1 + 20.0 || have_e < 40.0 + mexes as f32 * 6.0 + (land_facs + air_facs) as f32 * 40.0 || (want_uplink && have_e < 2250.0);
     // Mass discipline: in a stall everything is built slower in proportion, extractors included,
     // so factories and upgrades only add to the spending while the income carries it.
     let mut may_spend = (p.mass > 60.0 || p.spend_m < p.income_m * 1.3) && (p.power >= 0.9 || p.energy > p.max_energy * 0.3);
@@ -1478,12 +1526,17 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
     // ahead further too).
     let press = b.press();
     let may_produce = (p.mass > 60.0 || p.spend_m < p.income_m * (pf.spend + 0.5 * press)) && (p.power >= 0.8 || p.energy > p.max_energy * 0.3);
-    let home_safe = b.zones[b.home].enemy < b.zones[b.home].ally * 0.5 + 50.0;
     // No way to the enemy by land: aircraft have to do the work.
     let island = !b.zones.iter().any(|z| z.reachable && z.base.map_or(false, |o| hostile(p.team, game.players[o as usize].team)));
     // Ahead, more factories: an advantage is pressed with numbers (and mass left in the bank is not
-    // an advantage at all).
-    let want_land = if island { 1 } else { (1 + (p.income_m / pf.fac_income) as u32).min(pf.max_facs) + (float_m && p.income_m > 20.0) as u32 * 2 + (press * 2.0 + 0.3) as u32 * (p.income_m > 12.0) as u32 + (piling * (1.0 + p.income_m / 12.0)).min(4.0) as u32 };
+    // an advantage at all). Mass overflow lets it grow past `pf.max_facs` too, up to 6 more.
+    let want_land = if island {
+        1
+    } else {
+        let base = (1 + (p.income_m / pf.fac_income) as u32).min(pf.max_facs);
+        let bonus = (float_m && p.income_m > 20.0) as u32 * 2 + (press * 2.0 + 0.3) as u32 * (p.income_m > 12.0) as u32 + (piling * (1.0 + p.income_m / 12.0)).min(6.0) as u32;
+        (base + bonus).min(pf.max_facs + 6)
+    };
     let want_air = if island {
         (1 + (p.income_m / 15.0) as u32).min(3)
     } else if mexes >= pf.air_at || b.enemy_air_peak > 0.0 {
@@ -1532,35 +1585,22 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
     // code puts them in the bunker. Finished works belong to nobody, so only count what stands.
     let mut digging: Vec<u32> = vec![];
     let (rally_zone, rally) = b.rally(map, start);
-    // Factory doors: land units leave a factory on the side facing its rally point. A strip in
-    // front of every land factory (standing or ordered) is kept free of buildings, so what comes
-    // out has a way out, and a new factory goes only where its own strip is open ground.
-    let lane_of = |pos: V2, d: &UnitDef, to: V2| -> (V2, V2, f32, f32) {
-        let side = crate::sim::systems::exit_side(pos, Some(to));
-        let half = d.footprint as f32 * CELL * 0.5;
-        (pos + side * (half + LANE * 0.5), side, LANE * 0.5, half + CELL)
-    };
-    let mut lanes: Vec<(V2, V2, f32, f32)> = vec![];
-    for m in mine {
-        let d = defs.get(m.def);
-        if is_fac(d, false) {
-            lanes.push(lane_of(m.pos, d, m.rally.unwrap_or(rally)));
-        }
-        for (bd, q) in &m.builds {
-            let d = defs.get(*bd);
-            if is_fac(d, false) && !mine.iter().any(|x| x.pos == *q && x.def == *bd) {
-                lanes.push(lane_of(*q, d, rally));
-            }
-        }
-    }
-    let in_lane = |q: V2, h: f32| lanes.iter().any(|(c, side, along, across)| ((q - *c).dot(*side)).abs() < along + h && ((q - *c).dot(side.perp())).abs() < across + h);
+    // Factory clutter: every own land/air factory (standing or ordered) keeps a clear ring round
+    // it (`in_ring`), and land units leave on the side facing the rally point, so a lane beyond
+    // that ring is kept clear too (`in_lane`); a new factory goes only where its own ring and
+    // lane are open ground (`lane_open`).
+    let (rings, lanes) = factory_rings(defs, mine, rally);
+    let in_ring = |q: V2, h: f32| in_ring(&rings, q, h);
+    let in_lane = |q: V2, h: f32| in_lane_box(&lanes, q, h);
     let lane_open = |q: V2, d: &UnitDef| {
-        let (c, side, along, across) = lane_of(q, d, rally);
-        let (mut a, mut ok) = (-along, true);
-        while a <= along && ok {
-            let mut w = -across;
-            while w <= across && ok {
-                ok = passable_for(cx.nav.at(map, c + side * a + side.perp() * w), WAY_LAND);
+        let side = crate::sim::systems::exit_side(q, Some(rally));
+        let half = d.footprint as f32 * CELL * 0.5 + RING;
+        let ahead = half + LANE;
+        let (mut a, mut ok) = (-half, true);
+        while a <= ahead && ok {
+            let mut w = -half;
+            while w <= half && ok {
+                ok = passable_for(cx.nav.at(map, q + side * a + side.perp() * w), WAY_LAND);
                 w += CELL;
             }
             a += CELL;
@@ -1570,15 +1610,15 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
     // Forward bases: zones of ours well out from home towards the front, safe and with buildings
     // of ours, get land factories of their own (the army is fed close to where it fights).
     let fac_at = |q: V2, r: f32| mine.iter().any(|m| is_fac(defs.get(m.def), false) && m.pos.dist(q) < r) || mine.iter().flat_map(|m| m.builds.iter()).any(|(d, x)| is_fac(defs.get(*d), false) && x.dist(q) < r);
-    let far_held = b.zones.iter().filter(|z| z.mine > 0.0 && z.reachable && z.d_home > 60.0 && z.safe()).count() as u32;
-    let fwd_facs = mine.iter().filter(|m| is_fac(defs.get(m.def), false) && m.pos.dist(start) > 60.0).count() as u32
-        + mine.iter().flat_map(|m| m.builds.iter()).filter(|(d, x)| is_fac(defs.get(*d), false) && x.dist(start) > 60.0 && !mine.iter().any(|m| m.pos == *x)).count() as u32;
+    let far_held = b.zones.iter().filter(|z| z.mine > 0.0 && z.reachable && z.d_home > 45.0 && z.safe()).count() as u32;
+    let fwd_facs = mine.iter().filter(|m| is_fac(defs.get(m.def), false) && m.pos.dist(start) > 45.0).count() as u32
+        + mine.iter().flat_map(|m| m.builds.iter()).filter(|(d, x)| is_fac(defs.get(*d), false) && x.dist(start) > 45.0 && !mine.iter().any(|m| m.pos == *x)).count() as u32;
     b.fwd_facs = fwd_facs;
-    let want_fwd = if island || p.income_m < 12.0 || off("outposts") { 0 } else { (far_held / 3).min(2) };
+    let want_fwd = if island || p.income_m < 8.0 || off("outposts") { 0 } else { ((far_held / 2).min(4) + float_m as u32).min(6) };
     let outpost = (0..b.zones.len())
         .filter(|&i| {
             let z = &b.zones[i];
-            i != b.home && z.mine > 0.0 && z.reachable && z.comp == b.zones[b.home].comp && z.safe() && z.d_home > 60.0 && z.front > 0.2 && z.front < 0.6 && !fac_at(z.pos, 45.0)
+            i != b.home && z.mine > 0.0 && z.reachable && z.comp == b.zones[b.home].comp && z.safe() && z.d_home > 45.0 && z.front > 0.15 && z.front < 0.8 && !fac_at(z.pos, 45.0)
         })
         .max_by(|&x, &y| b.zones[x].front.total_cmp(&b.zones[y].front));
     if pf.works > 0 && b.zones[rally_zone].safe() && tick > 1200 {
@@ -1629,13 +1669,33 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
         }
     }
 
+    // An engineer assisting a factory from inside its exit lane stands aside instead (Assist
+    // picks up again once it is there, from the queued order).
+    let mut resited: Vec<u32> = vec![];
+    for m in mine.iter().filter(|m| defs.get(m.def).is_engineer() && !m.uc && !m.hosted) {
+        let Some(Order::Assist(t)) = m.order else { continue };
+        let h = defs.get(m.def).footprint as f32 * CELL * 0.5;
+        if !in_lane(m.pos, h) {
+            continue;
+        }
+        let Some(f) = mine.iter().find(|x| x.id == t && is_fac(defs.get(x.def), false)) else { continue };
+        let fd = defs.get(f.def);
+        let beside_dir = crate::sim::systems::exit_side(f.pos, Some(f.rally.unwrap_or(rally))).perp();
+        let beside = f.pos + beside_dir * (fd.footprint as f32 * CELL * 0.5 + RING * 0.5);
+        out.push(Command::Orders { ids: vec![m.id], orders: vec![Order::Move(beside), Order::Assist(t)], queue: false });
+        resited.push(m.id);
+    }
+
     // --- engineers
     let mut claimed_now: Vec<V2> = vec![];
     let mut power_started = 0.0;
     let mut started_fac = false;
+    let mut sent_outpost = false;
+    // Nobody of ours anywhere near the outpost zone yet: deposit duty always used to win it.
+    let outpost_neglected = |zi: usize| !mine.iter().any(|x| defs.get(x.def).is_engineer() && !x.hosted && Some(x.def) != commander && x.pos.dist(b.zones[zi].pos) < 50.0);
     // Engineers that are only helping or reclaiming count as free for real work.
     let filler = |m: &Mine| m.orders == 1 && matches!(m.order, Some(Order::Assist(_)) | Some(Order::ReclaimArea { .. }));
-    for m in mine.iter().filter(|m| !m.uc && !m.hosted && (m.orders == 0 || filler(m)) && defs.get(m.def).is_engineer() && !digging.contains(&m.id)) {
+    for m in mine.iter().filter(|m| !m.uc && !m.hosted && (m.orders == 0 || filler(m)) && defs.get(m.def).is_engineer() && !digging.contains(&m.id) && !resited.contains(&m.id)) {
         let df = defs.get(m.def);
         let is_com = Some(m.def) == commander;
         let opts: Vec<&UnitDef> = df.builds.iter().map(|d| defs.get(*d)).collect();
@@ -1646,7 +1706,7 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
             let dd = defs.get(d);
             let h = dd.footprint as f32 * CELL * 0.5;
             let fac = is_fac(dd, false);
-            find_spot_where(rng, defs, map, &cx.nav.occ, d, at, |q| ok(q) && (off("lanes") || (!in_lane(q, h) && (!fac || lane_open(q, dd))))).map(|s| (d, s))
+            find_spot_where(rng, defs, map, &cx.nav.occ, d, at, |q| ok(q) && (off("lanes") || (!in_ring(q, h) && !in_lane(q, h) && (!fac || lane_open(q, dd))))).map(|s| (d, s))
         };
         let my_comp = b.zones[b.zone_at(m.pos)].comp;
         let abroad = my_comp != b.zones[b.home].comp;
@@ -1676,17 +1736,27 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
             power_started += 1.0;
             need_power &= power_started < 1.0 + (p.spend_e - p.income_e) / 100.0;
             more_power = false;
+        } else if !sent_outpost && !is_com && fwd_facs < want_fwd && outpost.is_some_and(outpost_neglected) {
+            // An outpost wanted with nobody near it yet jumps ahead of mex duty, or it is never
+            // built at all (a land mass with free deposits always wins otherwise).
+            let zi = outpost.unwrap();
+            let at = b.zones[zi].pos + (start - b.zones[zi].pos).norm() * 8.0;
+            choice = cheapest(&|d| is_fac(d, false)).and_then(|d| spot(rng, d, at));
+            sent_outpost = choice.is_some();
         } else if let (Some(dep), Some(pump)) = (near_dep, cheapest(&is_pump)) {
             choice = Some((pump, dep));
             claimed_now.push(dep);
+        } else if let Some(sat) = opts.iter().find(|d| want_uplink && satellites == 0 && !is_com && d.satellite.is_some() && d.eco.upkeep <= p.income_e * 0.6 && d.cost.mass < p.mass + p.income_m * 300.0) {
+            // Satellite uplink: ahead of turrets, AA and radar, and started even while the factories
+            // eat every bit of mass (late on they always do: it never got a turn). Once it stands
+            // unfinished the factories go lean (`big_project`) and free engineers assist it.
+            choice = spot(rng, sat.idx, start - fwd * 12.0);
+            // (One only: two engineers free in the same second both started one.)
+            satellites += choice.is_some() as u32;
         } else if stall_m || !may_spend {
             // Out of mass: nothing new is started, the engineer helps or reclaims instead.
-        } else if !started_fac && (land_facs < want_land || (fwd_facs < want_fwd && outpost.is_some() && !is_com)) {
-            let forward = fwd_facs < want_fwd && !is_com;
-            let at = match outpost.filter(|_| forward) {
-                Some(zi) => b.zones[zi].pos + (start - b.zones[zi].pos).norm() * 8.0,
-                None => start + fwd * 9.0 + side * (land_facs as f32 * 6.0 - 6.0),
-            };
+        } else if !started_fac && land_facs < want_land {
+            let at = start + fwd * 9.0 + side * (land_facs as f32 * FAC_SPACING - FAC_SPACING);
             choice = cheapest(&|d| is_fac(d, false)).and_then(|d| spot(rng, d, at));
             started_fac = choice.is_some();
         } else if !started_fac && air_facs < want_air {
@@ -1699,11 +1769,13 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
             let turret_zone = (0..b.zones.len())
                 .filter(|&i| {
                     let z = &b.zones[i];
-                    let wanted = (z.alert > 0 && tick - z.alert < 1800) || Some(i) == front_zone || (i == b.home && pf.defense >= 2) || (i != b.home && z.d_home > 60.0 && fac_at(z.pos, 30.0));
+                    let wanted = (z.alert > 0 && tick - z.alert < 1800) || Some(i) == front_zone || (i == b.home && pf.defense >= 2) || (i != b.home && z.d_home > 45.0 && fac_at(z.pos, 30.0));
                     z.mine > 0.0 && wanted && zone_turrets[i] < pf.defense + (i == b.home) as u32
                 })
                 .max_by_key(|&i| (b.zones[i].alert, i));
             let uncovered = front_zone.filter(|&i| pf.radar_forward && i != b.home && b.zones[i].radar != tick);
+            // Satellite uplink: ahead of turrets, AA and radar, so those do not crowd the one T3
+            // engineer that can lay it out of the job every time one is free.
             if radars == 0 && tick > 600 && p.income_e >= 60.0 && radar.is_some() {
                 choice = radar.and_then(|d| spot(rng, d, start + fwd * 7.0 - side * 8.0));
             } else if let (true, Some(zi), false) = (pf.defense > 0 && tick > 1200, turret_zone, is_com && turret_zone != Some(b.home)) {
@@ -1723,13 +1795,10 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
                 if radars < 3 {
                     choice = spot(rng, d, b.zones[zi].pos);
                 }
-            } else if !off("uplink") && satellites == 0 && !is_com && tick > 18000 && home_safe && may_spend {
-                let sat = opts.iter().find(|d| d.satellite.is_some() && d.eco.upkeep <= p.income_e * 0.4 && d.cost.mass < p.mass + p.income_m * 200.0);
-                choice = sat.and_then(|d| spot(rng, d.idx, start - fwd * 12.0));
-                // (One only: two engineers free in the same second both started one.)
-                satellites += choice.is_some() as u32;
             } else if (float_m && stations < 2) || (piling > 0.2 && stations < (1.0 + piling * p.income_m / 10.0).min(6.0) as u32) {
-                choice = opts.iter().find(|d| d.is_station() && afford(d)).and_then(|d| spot(rng, d.idx, start + fwd * 5.0));
+                // Near a factory, so it reaches the production lines; outside its ring (`spot`).
+                let near_fac = mine.iter().filter(|x| is_fac(defs.get(x.def), false)).min_by(|x, y| x.pos.dist(m.pos).total_cmp(&y.pos.dist(m.pos))).map_or(start, |f| f.pos);
+                choice = opts.iter().find(|d| d.is_station() && afford(d)).and_then(|d| spot(rng, d.idx, near_fac + side * (stations as f32 * 6.0 - 3.0)));
             }
         }
         if let Some((d, pos)) = choice {
@@ -1754,7 +1823,11 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
                 }
             }
         }
-        if !is_com && reclaim && pile.is_none() && (want_mass || want_energy) {
+        // Mass piling up with nothing to build: assisting a factory puts it to use faster than
+        // another rock, so rocks (not whole wrecks) are skipped once the bank is already fuller
+        // than that.
+        let skip_rocks = piling > 0.0 && p.mass > p.max_mass * 0.6;
+        if !is_com && reclaim && pile.is_none() && (want_mass || want_energy) && !skip_rocks {
             cx.features.near(m.pos, 45.0, |_, f| {
                 let Some(fd) = defs.rules.features.get(f.def as usize) else { return };
                 let useful = (want_mass && fd.mass >= 5.0) || (want_energy && fd.energy >= 5.0);
@@ -1767,7 +1840,19 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
         if let Some((_, at)) = pile {
             out.push(Command::Orders { ids: vec![m.id], orders: vec![Order::ReclaimArea { pos: at, radius: 10.0 }], queue: false });
         } else if !is_com || m.pos.dist(start) < 40.0 {
-            let helped = mine.iter().filter(|x| x.id != m.id && (x.upg || (x.fq.is_some() && !x.uc))).min_by(|x, y| (x.pos.dist(m.pos) - x.upg as u8 as f32 * 200.0).total_cmp(&(y.pos.dist(m.pos) - y.upg as u8 as f32 * 200.0)));
+            // The satellite uplink under construction comes first; then, while mass piles up, a
+            // factory (spread out, the dearest line it is building first) beats a lone upgrade.
+            let uplink_site = mine.iter().find(|x| x.id != m.id && x.uc && defs.get(x.def).satellite.is_some());
+            let assisting = |id: u32| mine.iter().filter(|x| matches!(x.order, Some(Order::Assist(t)) if t == id)).count() as u32;
+            let fac_score = |f: &Mine| f.pos.dist(m.pos) - b.fac_building.get(&f.id).map_or(0.0, |d| defs.get(*d).cost.mass) * 0.2 + assisting(f.id) as f32 * 40.0;
+            let upg_bias = if piling > 0.0 { 0.0 } else { 200.0 };
+            let helped = uplink_site.or_else(|| {
+                mine.iter().filter(|x| x.id != m.id && (x.upg || (x.fq.is_some() && !x.uc))).min_by(|x, y| {
+                    let sx = if x.upg { fac_score(x) - upg_bias } else { fac_score(x) };
+                    let sy = if y.upg { fac_score(y) - upg_bias } else { fac_score(y) };
+                    sx.total_cmp(&sy)
+                })
+            });
             if let Some(f) = helped {
                 out.push(Command::Orders { ids: vec![m.id], orders: vec![Order::Assist(f.id)], queue: false });
             }
@@ -1785,7 +1870,16 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
     let land_mass = role_mass[Role::Tank as usize] + role_mass[Role::Arty as usize] + role_mass[Role::Aa as usize];
     let enemy_static: f32 = b.zones.iter().map(|z| z.enemy_static).sum();
     let enemy_aa: f32 = b.zones.iter().map(|z| z.enemy_aa).sum();
-    let budget = (p.mass + p.income_m * 120.0).max(80.0);
+    // In deficit (mass stalling, spending well past income, or energy short), or while saving for
+    // a big project (a factory tier upgrade, a satellite uplink or an experimental under
+    // construction), factories switch to cheaper, lower-tier units of the same role and fewer
+    // lines queue at once, so the recovery or the project gets the mass; floating mass does the
+    // opposite (`LR_AIOFF=flex`).
+    let deficit = stall_m || p.spend_m > p.income_m * 1.4 || p.power < 0.9;
+    let big_project = fac_up > 0 || mine.iter().any(|m| m.uc && (defs.get(m.def).satellite.is_some() || defs.get(m.def).cost.mass > 1800.0));
+    let tight = !off("flex") && (deficit || big_project);
+    let budget = if tight { (p.mass + p.income_m * 40.0).max(60.0) } else { (p.mass + p.income_m * 120.0).max(80.0) };
+    let econ_bias = if tight { -1.0 } else if float_m { 1.0 } else { 0.0 };
     let mut queued = [0.0f32; ROLES];
     let mut committed = 0.0;
     let harass = if off("harass") { 0.0 } else { pf.harass };
@@ -1821,7 +1915,7 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
             let exp = 0.5 * harass + if b.plan == Plan::Starve { 0.5 } else { 0.0 };
             fm::powf((d.mv.speed / 4.0).clamp(0.6, 1.8), exp)
         };
-        let tiered = |d: &UnitDef| fm::powf(d.tier as f32, pf.tier_pow) * (b.info[d.idx as usize].range / 40.0).clamp(0.5, 2.0) * b.counter(defs, d) * fast(d);
+        let tiered = |d: &UnitDef| fm::powf(d.tier as f32, pf.tier_pow) * (b.info[d.idx as usize].range / 40.0).clamp(0.5, 2.0) * b.counter(defs, d) * fast(d) * fm::powf((d.cost.mass / 150.0).clamp(0.2, 5.0), econ_bias);
         let mut pick: Option<&UnitDef> = None;
         if is_fac(df, true) {
             let scouts = of(Role::Scout);
@@ -1848,7 +1942,10 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
             // Past a few builders the army has to keep pace (an Overseer once had a dozen
             // engineers and no army at all at six minutes).
             let army_ok = eng_count < 4 || land_mass + queued[Role::Tank as usize] + queued[Role::Arty as usize] >= 80.0 * eng_count as f32;
-            if eng.is_some() && eng_count < want_eng && (army_ok || off("engcap")) {
+            if want_uplink && eng.is_some_and(|e| e.tier >= 3) && !mine.iter().any(|x| defs.get(x.def).is_engineer() && defs.get(x.def).tier >= 3) {
+                // The uplink needs a T3 engineer: make sure of one even past the usual cap.
+                pick = eng;
+            } else if eng.is_some() && eng_count < want_eng && (army_ok || off("engcap")) {
                 eng_count += 1;
                 pick = eng;
             } else if !scouts.is_empty() && n_of(Role::Scout, false) + (queued[Role::Scout as usize] > 0.0) as u32 * 9 < pf.scouts {
@@ -1873,7 +1970,7 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
             } else if !radar.is_empty() && army_n >= 3 && n_of(Role::Radar, false) + (queued[Role::Radar as usize] > 0.0) as u32 * 9 < (1 + army_n / 12).min(3) {
                 // Mobile radar goes with the army: its guns reach further than its eyes.
                 pick = radar.iter().filter(|d| d.cost.mass < p.income_m * 40.0 + 150.0).max_by_key(|d| d.tier).copied().or(radar.first().copied());
-            } else if (may_produce && committed < p.mass + p.income_m * 30.0) || (land_mass < 200.0 && !stall_m) {
+            } else if (may_produce && committed < p.mass + p.income_m * (if tight { 12.0 } else { 30.0 })) || (land_mass < 200.0 && !stall_m) {
                 // (A first army even when spending runs ahead, but not in a stall: a rusher's
                 // factory used to eat the starting mass before any extractor stood.)
                 // The role the army is shortest of (RNG's production ratios); anti-air follows
@@ -1918,8 +2015,12 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
             committed += d.cost.mass;
             may_spend &= committed < p.mass + p.income_m * 20.0;
             out.push(Command::Produce { factory: m.id, def: d.idx, count: 1 });
+            b.fac_building.insert(m.id, d.idx);
         }
     }
+    b.fac_building.retain(|id, _| mine.binary_search_by_key(id, |m| m.id).is_ok());
+    b.facs_n = land_facs;
+    b.assist_n = mine.iter().filter(|x| defs.get(x.def).is_engineer() && matches!(x.order, Some(Order::Assist(t)) if mine.binary_search_by_key(&t, |y| y.id).map_or(false, |k| mine[k].fq.is_some()))).count() as u32;
 
     // --- extractor upgrades (M27's upgrade manager): the safest one first, more at once as income grows
     let max_up = 1 + (p.income_m / 25.0) as u32;
@@ -2007,8 +2108,46 @@ fn path_round(map: &MapData, occ: &[u8], from: V2, to: V2, walls: &[(V2, f32)]) 
     }
 }
 
-/// Depth of the strip kept free in front of a land factory's door.
-const LANE: f32 = 12.0;
+/// Depth and width of the exit lane kept free beyond a land factory's ring, on the door side.
+const LANE: f32 = 16.0;
+/// Clearance (cells) kept free of other buildings around every own land/air factory, on top of
+/// its own footprint half: generators and the like used to box factories in.
+const RING: f32 = 2.0 * CELL;
+/// How far apart new land factories are spread, so their rings never overlap.
+const FAC_SPACING: f32 = 14.0;
+
+/// Centre and half-footprint of every own land/air factory, standing or ordered (the no-build
+/// ring around it), and every land factory's exit lane: centre, exit direction, half depth,
+/// half width. Used by `eco`'s `spot` (new buildings) and `army` (idle units standing in one).
+fn factory_rings(defs: &Defs, mine: &[Mine], rally: V2) -> (Vec<(V2, f32)>, Vec<(V2, V2, f32, f32)>) {
+    let half = |d: &UnitDef| d.footprint as f32 * CELL * 0.5;
+    let is_fac = |d: &UnitDef, air: bool| d.is_factory() && !d.shore && d.builds.iter().any(|x| defs.get(*x).is_air() == air && !defs.get(*x).is_structure() && !defs.get(*x).is_naval());
+    let (mut rings, mut lanes) = (vec![], vec![]);
+    let mut add = |pos: V2, d: &UnitDef, to: V2| {
+        if is_fac(d, false) || is_fac(d, true) {
+            rings.push((pos, half(d)));
+        }
+        if is_fac(d, false) {
+            let side = crate::sim::systems::exit_side(pos, Some(to));
+            lanes.push((pos + side * (half(d) + RING + LANE * 0.5), side, LANE * 0.5, half(d) + RING));
+        }
+    };
+    for m in mine {
+        add(m.pos, defs.get(m.def), m.rally.unwrap_or(rally));
+        for (bd, q) in &m.builds {
+            if !mine.iter().any(|x| x.pos == *q && x.def == *bd) {
+                add(*q, defs.get(*bd), rally);
+            }
+        }
+    }
+    (rings, lanes)
+}
+fn in_ring(rings: &[(V2, f32)], q: V2, h: f32) -> bool {
+    rings.iter().any(|(c, half)| (q.x - c.x).abs() < half + RING + h && (q.y - c.y).abs() < half + RING + h)
+}
+fn in_lane_box(lanes: &[(V2, V2, f32, f32)], q: V2, h: f32) -> bool {
+    lanes.iter().any(|(c, side, along, across)| ((q - *c).dot(*side)).abs() < along + h && ((q - *c).dot(side.perp())).abs() < across + h)
+}
 
 fn same(cur: Option<Order>, o: Order) -> bool {
     match (cur, o) {
@@ -2101,8 +2240,27 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
     let land_facs: Vec<&Mine> = mine.iter().filter(|m| !m.uc && m.fq.is_some() && defs.get(m.def).builds.iter().any(|x| !defs.get(*x).is_air() && !defs.get(*x).is_structure())).collect();
     if !off("rally") {
         for f in &land_facs {
-            if f.rally.map_or(true, |r| r.dist(rally) > 5.0) {
-                out.push(Command::Orders { ids: vec![f.id], orders: vec![Order::AttackMove(rally)], queue: false });
+            let d = defs.get(f.def);
+            // A forward factory rallies towards the front from its own zone instead of pulling
+            // reinforcements all the way back to the main rally point.
+            let forward = f.pos.dist(start) > 45.0;
+            let base = if forward { b.zones[b.zone_at(f.pos)].pos + b.fwd * 10.0 } else { rally };
+            // At least 20 past the ring and lane, so finished units do not loiter at the door.
+            let side = crate::sim::systems::exit_side(f.pos, Some(base));
+            let clear = d.footprint as f32 * CELL * 0.5 + RING + LANE + 20.0;
+            let target = if f.pos.dist(base) >= clear { base } else { f.pos + side * clear };
+            if f.rally.map_or(true, |r| r.dist(target) > 5.0) {
+                out.push(Command::Orders { ids: vec![f.id], orders: vec![Order::AttackMove(target)], queue: false });
+            }
+        }
+    }
+    if !off("lanes") {
+        // An idle land unit (not an engineer, still inside a factory's ring or lane) is walked
+        // out, so the next one leaving the factory is not blocked by it.
+        let (rings, lanes) = factory_rings(defs, mine, rally);
+        for m in live.iter().filter(|m| !defs.get(m.def).is_engineer() && !defs.get(m.def).is_air() && m.orders == 0 && !b.boarding.contains_key(&m.id)) {
+            if in_ring(&rings, m.pos, 0.5) || in_lane_box(&lanes, m.pos, 0.5) {
+                go(&mut orders, m, Order::Move(rally));
             }
         }
     }

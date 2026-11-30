@@ -15,6 +15,10 @@ AI
 - AI players now raid more or less depending on type: the more aggressive ones (Rusher, Adaptive, an Overseer flying) send smaller raiding parties sooner and more often, lean towards faster tanks, keep a few bombers back for quick strikes, and land troops near the enemy more often; the more cautious ones (Turtle, a dug-in Overseer) hardly raid at all.
 - AI players send their long-range guns and, once in a while, every spare bomber after a known enemy commander on their own, instead of waiting for the whole army to reach it. A rich AI late in a long game builds a satellite uplink behind its base to always know where the enemy commander is.
 - AI players that expect their commander could be struck from the air (enemy aircraft seen, an enemy satellite uplink, or a long game) keep more anti-air up, build more fighters, and keep their own commander closer to home.
+- AI players no longer box their own factories in with generators and the like: every factory keeps a clear ring round it and a wider exit lane, its rally point is kept well clear of the door, and an idle unit or an assisting engineer still standing in the way is walked out.
+- AI players put mass to use instead of letting it float: engineers assist factories (spreading out, helping the dearest line first), build engineering stations and more factories (not capped as tightly as before) and more engineers, eased over about a minute so it does not flicker; in a deficit or while saving for a big project, factories build cheaper units instead and fewer lines queue at once.
+- AI players send engineers to forward outposts and factories more readily (the thresholds were too strict, and mex duty always won out over them before), and a forward factory rallies towards the front instead of the main base.
+- AI players build their satellite uplink earlier and more reliably: it is no longer crowded out by turrets and radar, makes sure of a tier 3 engineer to build it, and gets help from free engineers while it goes up.
 
 ## v0.17.10
 
