@@ -171,17 +171,15 @@ impl Settings {
     }
     /// The backend that will actually be requested, after environment overrides and "auto".
     pub fn effective_backend(&self) -> String {
-        let mut b = std::env::var("LR_BACKEND").unwrap_or_else(|_| self.backend.clone()).to_lowercase();
-        // DirectX 12 was dropped (no DXC shader compiler is built in any more): an old saved choice means "auto".
-        if b == "dx12" && std::env::var_os("LR_BACKEND").is_none() {
-            b = "auto".into();
-        }
+        let b = std::env::var("LR_BACKEND").unwrap_or_else(|_| self.backend.clone()).to_lowercase();
         if b != "auto" && !b.is_empty() {
             return b;
         }
         if cfg!(windows) {
-            // Windows: Vulkan (DirectX 12 was dropped). Old Intel drivers that crash with it can pick OpenGL.
-            "vulkan".into()
+            // Under Wine, DX12 goes through vkd3d, where wgpu's format queries panic; Vulkan works there.
+            let wine = ["WINELOADER", "WINEDLLDIR0", "WINEDATADIR", "WINEUSERNAME", "WINEPREFIX"].iter().any(|k| std::env::var_os(k).is_some());
+            // Native Windows: DX12, because old Intel Vulkan drivers (igvk64.dll) crash at start-up.
+            if wine { "vulkan" } else { "dx12" }.into()
         } else if wsl_gpu() {
             // WSL: Vulkan there is llvmpipe (software), OpenGL reaches the GPU (see `linux_gl`).
             "gl".into()
@@ -833,7 +831,10 @@ pub fn settings_ui(ui: &mut egui::Ui, s: &mut Settings, started_with: &Settings,
                     _ => tr!("settings.automatic"),
                 };
                 egui::ComboBox::from_id_salt("backend").selected_text(name(&s.backend)).show_ui(ui, |ui| {
-                    let options = vec!["auto", "vulkan", "gl"];
+                    let mut options = vec!["auto", "vulkan", "gl"];
+                    if cfg!(windows) {
+                        options.insert(1, "dx12");
+                    }
                     for b in options {
                         ui.selectable_value(&mut s.backend, b.to_string(), name(b));
                     }
