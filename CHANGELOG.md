@@ -3,6 +3,11 @@
 Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 (`scripts/release.sh` / `scripts/release.ps1` pick it up automatically).
 
+## v0.18.1
+
+Graphics
+- DirectX 12 is back, and is the default on Windows again (Vulkan is still pickable in Settings; Wine keeps using Vulkan). MSVC builds link the DXC shader compiler in; the MinGW cross build ships `dxcompiler.dll` next to the exe.
+
 ## v0.17.12
 
 AI
