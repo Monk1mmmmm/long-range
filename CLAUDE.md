@@ -322,7 +322,7 @@ drops terrain at screen sides (edit `fov/near/far` in place).
 - **Engineering station** (`build.station`): immobile builder that assists anything in range by itself.
 - **Ammunition** (weapon `ammo`, `rearm`, `rearm_mass`): rounds missing in `WeaponState.fired`, rearmed as a mass flow in `weapons`. Details at `WeaponState`.
 - **Hold** (weapon `hold`): weapon fires only while stopped; each shot sets `Mover.hold`. Details at `Mover`.
-- **Reactive armor** (unit JSON `reactive {charges, block}`): missile hits spend a charge (`Reactive` component, `projectiles`). Details (and the Bastion) at `Reactive`.
+- **Reactive armor** (unit JSON `reactive {charges, block}`): missile hits spend a charge (`Reactive` component, `projectiles`). Details (and the Maul, id `bastion`) at `Reactive`.
 - **Suicide drones** (weapon `suicide: true`, `ammo: 1`; T2 Dove): the unit itself becomes a homing missile (`fire`). Details at `fire`.
 - **Movement**: land units accelerate/brake and choose forward or reverse by turn + travel time (`systems::locomotion`); Ctrl-held orders add `Command::Pace`. Details at `locomotion`.
 - **Adaptive maps** (`frankivsk_mini`, `frankivsk`, `liberec`; `tools/merge_variants.py`): `map.json` holds the union of starts + `variants` + `attached`; the lobby lists one entry (`folder#k`), `MapData::adapt` (host, `start_game`) trims to the slots played. Details at `adapt`.

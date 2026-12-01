@@ -18,10 +18,26 @@ unwieldy tanks with long guns, slow turrets and long reloads, where scouting and
 - Units, weapons, factions and rules are JSON files; maps are a JSON file plus a heightmap PNG
 - Map editor (main menu "Map editor", or `longrange --editor`) with neutral and hostile pre-placed buildings
 
+## Download and update
+
+Take the archive for your system from [Releases](https://github.com/Monk1mmmmm/long-range/releases/latest):
+`longrange-<version>-windows-x86_64.zip` or `longrange-<version>-linux-x86_64.tar.gz`. Unpack it and start
+`longrange` (`longrange.exe`). The `*.zst` files in a release are for the updater, not for you.
+
+**Check for updates** in the main menu downloads what changed since your version and restarts the game
+(it needs `curl`, part of Windows 10+ and nearly every Linux). It is off in builds run through `cargo run`.
+
+To uninstall, run `uninstall.bat` / `uninstall.sh` (removes settings, replays, presets and downloaded maps
+after asking), then delete the game folder.
+
 ## Building
 
 Install Rust from <https://rustup.rs> (on Windows accept the default MSVC toolchain and the Visual Studio
-C++ Build Tools it offers), then in this folder:
+C++ Build Tools it offers). On Debian / Ubuntu also install the development libraries:
+
+    sudo apt install build-essential pkg-config libasound2-dev libudev-dev libx11-dev libxkbcommon-dev libwayland-dev
+
+Then in this folder:
 
     cargo build --release
 
@@ -138,20 +154,110 @@ Start positions are placed with the **Start** tool (2 to 10 per map; pick the ne
 
 ## Releases
 
-`scripts/release.sh` (Linux, also Git Bash) and `scripts/release.ps1` (Windows PowerShell) build the game (with
-the map editor in it) in release mode and publish it as a GitHub release with `gh`. Each platform gets one archive,
-`longrange-<version>-<platform>`, with the program and `assets/`:
+A release is a tag `vX.Y.Z` with a GitHub release holding, per platform, the archive
+`longrange-<version>-<platform>` (program and `assets/`) and the in-game updater's files
+`...-exe.zst` (whole program) and `...-from-<previous version>.zst` (patch).
 
-    scripts/release.sh                 # Linux + Windows bundles, upload both to release v<Cargo version>
-    scripts/release.sh --only linux    # just one platform (linux | windows)
-    scripts/release.sh --no-upload     # build only; archives stay in dist/
-    scripts/release.sh --tag v0.3.0 --draft
+**Use GitHub Actions.** It builds both platforms on GitHub's machines, so nothing heavy runs on your PC.
+Publishing from your own PC is the fallback.
 
+### 1. Prepare (both ways)
+
+1. Set `version` in `Cargo.toml`, then run `cargo check` so `Cargo.lock` follows.
+2. In `CHANGELOG.md` rename `## Unreleased` to `## vX.Y.Z`. That section becomes the release text; without
+   it GitHub generates the notes.
+3. Commit both files and `Cargo.lock`, and push to `main`. Check that `git status` is clean.
+
+### 2a. Publish with GitHub Actions (recommended)
+
+Workflow **Release** (`.github/workflows/release.yml`). Start it by pushing a tag:
+
+    git tag vX.Y.Z
+    git push origin vX.Y.Z
+
+or without a local tag: **Actions** tab -> **Release** -> **Run workflow** on `main`, or
+
+    gh workflow run Release --ref main                # tag = v<version in Cargo.toml>
+    gh workflow run Release --ref main -f tag=vX.Y.Z
+
+Use one of the two, not both. The tag must match the version in `Cargo.toml`.
+
+Follow it (recent runs took 15-26 minutes):
+
+    gh run list --workflow Release --limit 3
+    gh run watch <run id>
+    gh release view vX.Y.Z
+
+Jobs `linux` and `windows` (MSVC) build the archives; `publish` makes the updater files and creates the
+release. It publishes at once: there is no draft step.
+
+If a run fails, read the log with `gh run view <run id> --log-failed`.
+
+- A passing problem (network, runner): `gh run rerun <run id> --failed`.
+- A problem in the code or the workflow: a rerun builds the same commit again, so fix, commit and push.
+  If no release was created, move the tag to the fix:
+
+      git push origin --delete vX.Y.Z      # skip if the tag was never pushed
+      git tag -f vX.Y.Z
+      git push origin vX.Y.Z
+
+  If the release is already public, prefer a new version number.
+
+Running the workflow again for an existing release replaces its files but not its text
+(`gh release edit vX.Y.Z --notes-file <file>`).
+
+The other workflow, **Delete merged branches** (run by hand), removes `claude/*` branches whose commits are
+all in `main`. It is not part of releasing.
+
+### 2b. Publish from your PC: Linux or WSL
+
+`scripts/release.sh` builds both platforms (Windows is cross-compiled with MinGW) and uploads with `gh`.
+Besides the libraries under [Building](#building):
+
+    sudo apt install mingw-w64 zstd zip unzip curl     # and the GitHub CLI: gh, then gh auth login
+    rustup target add x86_64-pc-windows-gnu
+
+Run it:
+
+    scripts/release.sh --no-upload          # build only; files stay in dist/
+    scripts/release.sh                      # build and publish v<Cargo version>
+    scripts/release.sh --only linux         # one platform (linux | windows)
+    scripts/release.sh --tag vX.Y.Z --draft
+
+**The end is slow.** After the builds the script makes the updater files: it downloads the previous release's
+archives and runs `zstd -19`, `--no-upload` included. On a 12-thread PC the Windows pair alone took about
+4 minutes (about 700 MB of memory), and Linux comes on top. Each step is announced with the seconds passed;
+nothing moves between two lines. The upload that follows is about 300 MB. Let it run; to see that it is alive,
+run `pgrep -af "zstd|gh release"` in another terminal. The first build is slow too.
+
+Things to know:
+
+- Commit and push **before** you start: the clean-tree check runs only after the builds and the compression.
+- Each run empties `dist/` of other versions' files.
+- Without `zstd` or `gh` the updater files are skipped with a warning, and players must download the whole game.
+- Publishing creates the tag on GitHub, which can start the Release workflow too; its builds then replace
+  the files you uploaded. Check `gh run list` and `gh run cancel <run id>` if you do not want that.
+
+If you stopped a run, just start it again (the compiled code is reused). If the archives in `dist/` are
+complete and only the updater files or the upload are missing, finish by hand from the release commit.
+For a release that does not exist yet:
+
+    scripts/exe_updates.sh vX.Y.Z                      # takes minutes; reports each step
+    gh release create vX.Y.Z dist/*.zip dist/*.tar.gz dist/*.zst \
+        --target "$(git rev-parse HEAD)" --title "Long Range vX.Y.Z" --generate-notes
+
+If it already exists: `gh release upload vX.Y.Z dist/*.zip dist/*.tar.gz dist/*.zst --clobber`.
+
+### 2c. Publish from your PC: Windows PowerShell
+
+    scripts\release.ps1                          # Windows + Linux (through WSL), upload
     scripts\release.ps1 -Only windows -NoUpload
+    scripts\release.ps1 -Tag vX.Y.Z -Draft
 
-On Linux the Windows bundle is cross-compiled (`rustup target add x86_64-pc-windows-gnu` plus MinGW-w64).
-On Windows the Linux bundle is built through WSL if it is installed. Uploading needs a clean, pushed commit;
-running again for the same tag replaces the files.
+Needs Rust and `gh`; the Linux archive also needs WSL set up as in 2b, and is skipped without WSL.
+`release.ps1` **does not upload updater files**, so the in-game updater has no program to fetch from such a
+release. Publish with Actions instead, or add them afterwards as above (`exe_updates.sh` in Git Bash, which
+needs `zstd` and `unzip`).
 
 ## Command line
 

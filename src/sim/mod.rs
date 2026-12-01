@@ -361,9 +361,23 @@ pub struct Wreck {
     /// over and over where it keeps getting killed.
     #[serde(default)]
     pub revive_at: u32,
+    /// Damage a unit's wreck has taken; destroyed at `Wreck::max_hp`. Wrecks of buildings and
+    /// debris take none.
+    #[serde(default)]
+    pub hurt: f32,
 }
 
 impl Wreck {
+    /// Hit points of a unit's wreck (`rules.wreck_hp` x the unit's own); 0 = cannot be destroyed
+    /// (debris, wrecks of buildings, or the rule off).
+    pub fn max_hp(defs: &Defs, def: DefId, piece: f32) -> f32 {
+        let d = defs.get(def);
+        if piece > 0.0 || d.is_structure() {
+            return 0.0;
+        }
+        d.hp * defs.rules.wreck_hp.max(0.0)
+    }
+
     /// Footprint radius and height above the ground (what blocks sight, takes hits and gives cover).
     pub fn shape(defs: &Defs, def: DefId, piece: f32) -> (f32, f32) {
         if piece > 0.0 {
@@ -374,13 +388,13 @@ impl Wreck {
     }
 }
 
-// **Reactive armor** (`reactive: {charges, block}` in unit JSON; T3 Bastion: 4, 0.75): missile hitting the
+// **Reactive armor** (`reactive: {charges, block}` in unit JSON; T3 Maul, id `bastion`, was named Bastion: 4, 0.75): missile hitting the
 // unit directly (`projectiles`, `PROJ_MISSILE`) uses up charge and loses `block` of its damage, with small blast.
 // Charges left are `Reactive` component (in `unit_state!`); `build_progress` restores all when repair
-// brings unit to full health. `--combattest` infantry "Reactive armor" line. Bastion (requested T3 tank against
+// brings unit to full health. `--combattest` infantry "Reactive armor" line. Maul (requested T3 tank against
 // AT infantry) = Crony with reactive armor and marginally better stats (Crony mesh at 1.1x, 680 hp vs 530, 220 damage
 // at 85 vs 200 at 80, same speed and turret), about Crony's mass (620 vs 560) but 4x its energy (6000), MediumTank armor.
-// Robin's 900-damage missile kills Crony or Overtaker head on in one hit; Bastion's charges stop that.
+// Robin's 900-damage missile kills Crony or Overtaker head on in one hit; Maul's charges stop that.
 /// Reactive armor charges left (units whose type has `reactive`).
 #[derive(Component, Clone, Copy, Serialize, Deserialize, Debug)]
 pub struct Reactive(pub u8);
@@ -523,11 +537,11 @@ pub struct Game {
 }
 
 /// A building infantry may capture when `Game.infantry_capture` is on: not a factory or a field
-/// work, and of the garrisons only the military ones - armed (the map's bunkers) or built by a
-/// side (field bunker, watch tower) - once empty (`systems::can_seize`; a held one is stormed
-/// first). Every turret can be taken; houses are entered or stormed instead.
+/// work, and of the garrisons only armed ones (the map's bunkers), once empty (`systems::can_seize`;
+/// a held one is stormed first). Every turret can be taken; houses, field bunkers and watch towers
+/// are entered or stormed instead: like trenches they belong to nobody once empty (requested).
 pub fn seizable(d: &crate::data::UnitDef) -> bool {
-    d.is_structure() && !d.is_factory() && !d.is_fieldwork() && (!d.is_garrison() || d.armed() || d.built_by.is_some()) && has_function(d)
+    d.is_structure() && !d.is_factory() && !d.is_fieldwork() && (!d.is_garrison() || d.armed()) && has_function(d)
 }
 
 /// A building that does something for its owner (economy, guns, radar, building, sight): pylons,

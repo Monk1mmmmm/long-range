@@ -3985,7 +3985,7 @@ fn projectiles(
             hurt_reclaimables(at, p.radius, p.damage, &map, &defs, &mut features, &wreck_list, &mut pushes);
         }
     }
-    push_wrecks(&pushes, &mut wq, &defs);
+    push_wrecks(&pushes, &mut wq, &defs, &mut commands);
 }
 
 // **Cover** (`systems::soak_cover`, called in `projectiles` for every flight segment): each tree, rock or wreck
@@ -4210,21 +4210,37 @@ const RUBBLE_LAND_KEEP: f32 = 0.3;
 /// root so that a tank hulk still budges under a direct hit while small pieces fly). Pieces shoved
 /// hard enough fly off and fall again; the rest slide (`rubble_motion`). Wrecks of buildings,
 /// pieces still in the air and tiny shoves do nothing.
-fn push_wrecks(pushes: &[(u32, Vec3)], q: &mut Query<(Entity, &mut Wreck)>, defs: &Defs) {
-    if pushes.is_empty() || defs.rules.rubble_push <= 0.0 {
+fn push_wrecks(pushes: &[(u32, Vec3)], q: &mut Query<(Entity, &mut Wreck)>, defs: &Defs, commands: &mut Commands) {
+    if pushes.is_empty() {
         return;
     }
-    let mut sum: Vec<(u32, Vec3)> = vec![];
+    // (wreck id, summed impulse, summed damage = impulse lengths)
+    let mut sum: Vec<(u32, Vec3, f32)> = vec![];
     for &(id, j) in pushes {
         match sum.iter_mut().find(|s| s.0 == id) {
-            Some(s) => s.1 += j,
-            None => sum.push((id, j)),
+            Some(s) => {
+                s.1 += j;
+                s.2 += j.length();
+            }
+            None => sum.push((id, j, j.length())),
         }
     }
-    for (_, mut w) in q.iter_mut().sort_by_key::<&Wreck, _>(|w| w.id) {
-        let Some(&(_, j)) = sum.iter().find(|s| s.0 == w.id) else { continue };
+    for (e, mut w) in q.iter_mut().sort_by_key::<&Wreck, _>(|w| w.id) {
+        let Some(&(_, j, dmg)) = sum.iter().find(|s| s.0 == w.id) else { continue };
         let piece = w.piece > 0.0;
         if w.mass <= 0.0 || w.falling || (!piece && defs.get(w.def).is_structure()) {
+            continue;
+        }
+        // A unit's wreck can be shot to pieces (not buildings' wrecks or debris).
+        let max = Wreck::max_hp(defs, w.def, w.piece);
+        if max > 0.0 {
+            w.hurt += dmg;
+            if w.hurt >= max {
+                commands.entity(e).despawn();
+                continue;
+            }
+        }
+        if defs.rules.rubble_push <= 0.0 {
             continue;
         }
         let dv = j * (defs.rules.rubble_push / w.mass.max(defs.rules.debris.min_mass.max(0.5)).sqrt());
@@ -4319,8 +4335,8 @@ fn apply_reclaim(
 }
 
 /// `t` is a building infantry of `team` may take over right now: finished, standing, known, not
-/// theirs and `seizable` (never factories or field works; of the garrisons only bunkers and other
-/// military ones, and only once nobody is inside: a held one is stormed). Guarded ones can be walked
+/// theirs and `seizable` (never factories or field works; of the garrisons only armed ones, the
+/// map's bunkers, and only once nobody is inside: a held one is stormed). Guarded ones can be walked
 /// up to and waited at, but not taken.
 fn can_seize(census: &Census, defs: &Defs, team: u8, t: &Cen) -> bool {
     t.hp > 0.0
@@ -4367,8 +4383,8 @@ fn guarded(census: &Census, defs: &Defs, t: &Cen) -> bool {
 
 // **Infantry capture** (lobby option "Infantry capture buildings", `Game.infantry_capture`, on by default (requested; headless tests: Game default off, `--selftest` on); Cossacks
 // style): infantry may take `Order::Capture` (right-click enemy or neutral building, or Capture button) on any
-// building `sim::seizable` (every turret; not factories or field works; of garrisons only bunkers and other
-// military ones - armed, or built by side - and only once empty, `systems::can_seize`: held ones are stormed). At building it queues
+// building `sim::seizable` (every turret; not factories or field works; of garrisons only armed ones (map's
+// bunkers; field bunkers and watch towers are neutral once empty, entered instead) and only once empty, `systems::can_seize`: held ones are stormed). At building it queues
 // `Effects.seize`; `apply_capture` adds `DT / rules.infantry_capture_secs` (20) per man, free of energy, but nothing
 // while armed finished mobile unit of building's side is within `rules.infantry_capture_guard` (15,
 // `systems::guarded`). With infantry and other units selected, infantry capture and rest attack. Zone AI
@@ -4614,8 +4630,9 @@ fn deaths(
             }
         });
     }
-    push_wrecks(&pushes, &mut wrecks, &defs);
-    // Keep the number of wrecks and of pieces of debris bounded (each on its own): drop the oldest.
+    push_wrecks(&pushes, &mut wrecks, &defs, &mut commands);
+    // Optional limits on the number of wrecks and of pieces of debris (each on its own, 0 = none):
+    // drop the oldest.
     let (mut whole, mut pieces) = (new_wrecks, new_pieces);
     for (_, w) in &wrecks {
         if w.piece > 0.0 {
@@ -4624,10 +4641,11 @@ fn deaths(
             whole += 1;
         }
     }
-    if whole > defs.rules.max_wrecks || pieces > dr.max {
+    let (cap_whole, cap_pieces) = (if defs.rules.max_wrecks == 0 { usize::MAX } else { defs.rules.max_wrecks }, if dr.max == 0 { usize::MAX } else { dr.max });
+    if whole > cap_whole || pieces > cap_pieces {
         let mut all: Vec<(u32, Entity, bool)> = wrecks.iter().map(|(e, w)| (w.id, e, w.piece > 0.0)).collect();
         all.sort_by_key(|x| x.0);
-        let (mut cut_whole, mut cut_pieces) = (whole.saturating_sub(defs.rules.max_wrecks), pieces.saturating_sub(dr.max));
+        let (mut cut_whole, mut cut_pieces) = (whole.saturating_sub(cap_whole), pieces.saturating_sub(cap_pieces));
         for (_, e, piece) in all {
             let cut = if piece { &mut cut_pieces } else { &mut cut_whole };
             if *cut > 0 {
@@ -4659,7 +4677,7 @@ fn drop_debris(commands: &mut Commands, game: &mut Game, rng: &mut Rng, d: &crat
         let yaw = rng.range(-PI, PI);
         // Bigger for heavier pieces and bigger buildings.
         let piece = (0.2 + 0.1 * m.sqrt() + 0.07 * r).min(2.5);
-        spawn_wreck(commands, Wreck { id, def, mass: m, pos: start, y, yaw, piece, falling: true, vel: Vec3::new(dir.x * out, up, dir.y * out).into(), revive_at: 0 });
+        spawn_wreck(commands, Wreck { id, def, mass: m, pos: start, y, yaw, piece, falling: true, vel: Vec3::new(dir.x * out, up, dir.y * out).into(), revive_at: 0, hurt: 0.0 });
     }
     n as usize
 }

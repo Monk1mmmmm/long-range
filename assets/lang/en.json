@@ -572,7 +572,7 @@
       "desc": "Self-propelled howitzer. Range 60-300. Slow to aim, useless without spotters. Fires only standing and stays put 5 s after each shot."
     },
     "bastion": {
-      "name": "Bastion",
+      "name": "Maul",
       "desc": "Heavy tank with explosive reactive armor: its first four missile hits (AT troopers, Robins) lose three quarters of their damage, and a full repair replaces the tiles. 220 damage at range 85, slow turret."
     },
     "engineer3": {
@@ -1276,7 +1276,9 @@
     "wrecks_wreck_mass_fraction": "Wreck mass",
     "wrecks_wreck_mass_fraction_tip": "A wreck holds this share of the unit's mass cost (a building taken apart gives the same).",
     "wrecks_max_wrecks": "Most wrecks on the map",
-    "wrecks_max_wrecks_tip": "At most this many wrecks lie on the map at once; the oldest disappear first.",
+    "wrecks_max_wrecks_tip": "At most this many wrecks lie on the map at once; the oldest disappear first. 0 = no limit: wrecks only go when reclaimed or destroyed.",
+    "wrecks_wreck_hp": "Unit wreck hit points",
+    "wrecks_wreck_hp_tip": "Hit points of a unit's wreck, as a multiple of the unit's own; shells and blasts can destroy it. Wrecks of buildings and debris cannot be destroyed. 0 = unit wrecks cannot be destroyed either.",
     "wrecks_rubble_push": "Blasts shove rubble",
     "wrecks_rubble_push_tip": "Weapons never destroy wrecks, debris, trees or rocks (only reclaiming removes them). Blasts and shots passing through shove wrecks and debris instead: speed gained per point of damage, divided by the square root of the mass still in it. Small pieces are thrown, the rest slide; wrecks of buildings stay put. 0: nothing moves.",
     "wrecks_revive_cooldown": "Revive cooldown",

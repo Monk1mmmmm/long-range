@@ -6,10 +6,42 @@ Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 ## v0.17.12
 
 AI
-- Roads choked by wrecks: bridges and causeways piled with wrecks and debris no longer jam the army. The AI notices when the way to its target is cut, much longer or cluttered, builds scavengers (idle engineers if it has none) and sends them to reclaim the rubble, and has tanks and artillery in range shell the wrecks of units to shove them aside. `LR_AIOFF=choke` switches it off.
+- Roads choked by wrecks: bridges and causeways piled with wrecks and debris no longer jam the army. The AI notices when the way to its target is cut, much longer or cluttered, builds scavengers (idle engineers if it has none) and sends them to reclaim the rubble, and has any armed units in range shell the wrecks of units to shove them aside. `LR_AIOFF=choke` switches it off.
 - Crossing rivers: with a river between the armies, and from 20 minutes in wherever the way to the enemy goes over water (bridges are chokepoints), the AI makes landings much likelier and ferries infantry across with amphibious carriers (Slavuta) to the far bank past the chokepoint, or lands them in buildings there. Land carriers no longer count on a bridge that is cut. `LR_AIOFF=ferry` switches the ferry off.
+- Wrecks being destructible, the AI also bombs them out of the way: bombers go for unit wrecks that choke the road to the target, and any armed unit of the army in range shoots at them, alongside the scavengers.
+
+## v0.17.11
+
+Wrecks
+- Wrecks of units can now be shot to pieces (twice the unit's own hit points by default, a new rule in the preset editor), taking their mass with them; wrecks of buildings and debris still only go by reclaiming.
+- No limit on wrecks and debris by default: they stay until reclaimed or destroyed (the limits can still be set in the preset editor).
+
+Units
+- The T3 Bastion heavy tank is now the Maul («Колун» in Ukrainian), with a new model and portrait. Stats unchanged.
+
+Fixes
+- Field bunkers and watch towers can no longer be captured by infantry: like trenches, they belong to nobody once empty and whoever gets inside holds them (an occupied one is still stormed). The map's armed bunkers can still be captured.
+
+AI
+- AI players now raid more or less depending on type: the more aggressive ones (Rusher, Adaptive, an Overseer flying) send smaller raiding parties sooner and more often, lean towards faster tanks, keep a few bombers back for quick strikes, and land troops near the enemy more often; the more cautious ones (Turtle, a dug-in Overseer) hardly raid at all.
+- AI players send their long-range guns and, once in a while, every spare bomber after a known enemy commander on their own, instead of waiting for the whole army to reach it. A rich AI late in a long game builds a satellite uplink behind its base to always know where the enemy commander is.
+- AI players that expect their commander could be struck from the air (enemy aircraft seen, an enemy satellite uplink, or a long game) keep more anti-air up, build more fighters, and keep their own commander closer to home.
+- AI players no longer box their own factories in with generators and the like: every factory keeps a clear ring round it and a wider exit lane, its rally point is kept well clear of the door, and an idle unit or an assisting engineer still standing in the way is walked out.
+- AI players put mass to use instead of letting it float: engineers assist factories (spreading out, helping the dearest line first), build engineering stations and more factories (not capped as tightly as before) and more engineers, eased over about a minute so it does not flicker; in a deficit or while saving for a big project, factories build cheaper units instead and fewer lines queue at once.
+- AI players send engineers to forward outposts and factories more readily (the thresholds were too strict, and mex duty always won out over them before), and a forward factory rallies towards the front instead of the main base.
+- AI players build their satellite uplink earlier and more reliably: it is no longer crowded out by turrets and radar, makes sure of a tier 3 engineer to build it, and gets help from free engineers while it goes up.
+
+## v0.17.10
+
+AI
 - Overseer no longer flips its strategy every few seconds: it keeps one for a minute at least, digs in only when clearly outgunned later in the game (and keeps growing its economy while dug in), and turns to teching only when well ahead. It used to fall behind every other AI type; now it holds its own.
 - AI factories no longer turn out only engineers while there is no army.
+- AI artillery fights as a battery: it keeps back at its own long range instead of marching in the ranks, and the guns fire together on the turret or gun that matters most. An army that comes up against turrets stops just out of their reach and lets its artillery shell them before going in, marches round ground covered by turrets where there is a way round, and goes for the least defended part of an enemy base first.
+- AI players send small task forces to raid weakly held enemy zones and take buildings over there, instead of sending the whole army after every lone extractor.
+- AI players that are clearly ahead press their advantage: attacks go sooner and with smaller waves, need less superiority, keep going through worse odds, and reinforcements stream in; they also build more factories and spend harder. Overseer no longer switches to growing its economy when its army is twice the enemy's. All AIs build somewhat more factories, and more artillery against an enemy that has dug in, so armies besiege turrets more often.
+- AI players no longer let mass pile up in storage: while it does, they put up more factories, engineers and engineering stations.
+- AI players pick a plan to win by once they are ahead: against a thin enemy army they build tanks and go straight for its bases, putting mass into units rather than extractor upgrades; against an enemy that has dug in they build artillery and besiege its turrets; against an enemy spread over many outposts they send more and faster raiding groups after its extractors.
+- Rusher and Adaptive attack more readily: they set out with less of their army gathered and with smaller waves (tests showed their attacks came to no harm that way, while Zones' already end badly about half the time at its current numbers, so it and the others stay as they are).
 
 ## v0.17.8
 

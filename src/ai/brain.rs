@@ -131,7 +131,7 @@ fn info(defs: &Defs, d: &UnitDef, commander: bool) -> Info {
     } else if land <= 0.0 {
         Role::Aa
     } else if indirect || reach(true) >= 110.0 {
-        // (Direct guns up to 100 or so are tanks: the Bastion, the Robin, the AT trooper.)
+        // (Direct guns up to 100 or so are tanks: the Maul, the Robin, the AT trooper.)
         Role::Arty
     } else {
         Role::Tank
@@ -204,6 +204,10 @@ pub struct Profile {
     /// Below this ratio in a fight the army falls back.
     retreat: f32,
     min_force: f32,
+    /// Share of the main force that has to be at the rally point before an attack sets out.
+    /// (Threshold sweeps, `LR_ATK`: Zones' attacks already end in disaster about half the time at
+    /// the base numbers; Rusher and Adaptive came to no harm with half of them and less.)
+    muster: f32,
     /// Factories keep producing while spending is below this many times the mass income.
     spend: f32,
     /// Scavengers kept while there are wrecks to work on; infantry put into buildings near the front.
@@ -213,10 +217,18 @@ pub struct Profile {
     /// storming parties, anti-tank and anti-air teams), and trench pieces dug at the rally point.
     infantry: f32,
     works: u32,
+    /// How aggressively it raids (0 = passive, 1 = most aggressive): earlier and more task
+    /// forces, smaller ones, a lean towards fast tanks, a few bombers kept for one-off strikes,
+    /// landings that come round sooner.
+    harass: f32,
     /// Landings (0 = never, 1 = as often and as close to the enemy as it can): infantry flown or
     /// driven (amphibious carriers across rivers) to buildings near the enemy or ahead of the
     /// attack, to hold them until the army comes.
     landing: f32,
+    /// Task forces at most out at once: small groups that harass weakly held enemy zones
+    /// (extractors, outposts) and capture buildings there, so the main army is not sent after
+    /// every lone extractor.
+    tasks: u32,
     /// Defends allied zones too.
     team: bool,
     /// Production follows what the enemy fields.
@@ -225,8 +237,8 @@ pub struct Profile {
 
 const BASE: Profile = Profile {
     fac_first: false,
-    fac_income: 7.0,
-    max_facs: 4,
+    fac_income: 5.5,
+    max_facs: 5,
     air_at: 6,
     air: 0.2,
     eng: 2.0,
@@ -244,35 +256,38 @@ const BASE: Profile = Profile {
     attack: 1.3,
     retreat: 0.7,
     min_force: 500.0,
-    spend: 1.5,
+    muster: 0.4,
+    spend: 1.8,
     scav: 1,
     garrison: 4,
     infantry: 0.12,
     works: 6,
+    harass: 0.5,
     landing: 0.4,
+    tasks: 2,
     team: false,
     adapt: false,
 };
 
-const RUSH: Profile = Profile { fac_first: true, fac_income: 4.0, max_facs: 6, air_at: 99, air: 0.0, eng: 1.0, eng_max: 5.0, tech: 2.5, mex_up_at: 8, scouts: 1, raiders: 3, defense: 0, arty: 0.15, tier_pow: 1.0, attack: 0.85, retreat: 0.45, min_force: 200.0, spend: 2.5, scav: 0, garrison: 3, infantry: 0.15, works: 0, landing: 1.0, ..BASE };
-const TURTLE: Profile = Profile { expand: 0.45, tech: 0.65, scouts: 1, defense: 3, radar_forward: true, arty: 0.6, air: 0.25, attack: 2.0, retreat: 1.0, min_force: 1500.0, scav: 2, garrison: 8, infantry: 0.2, works: 12, landing: 0.15, ..BASE };
+const RUSH: Profile = Profile { fac_first: true, fac_income: 4.0, max_facs: 6, air_at: 99, air: 0.0, eng: 1.0, eng_max: 5.0, tech: 2.5, mex_up_at: 8, scouts: 1, raiders: 3, defense: 0, arty: 0.15, tier_pow: 1.0, attack: 0.6, retreat: 0.45, min_force: 150.0, muster: 0.25, spend: 2.5, scav: 0, garrison: 3, infantry: 0.15, works: 0, harass: 1.0, landing: 1.0, tasks: 3, ..BASE };
+const TURTLE: Profile = Profile { expand: 0.45, tech: 0.65, scouts: 1, defense: 3, radar_forward: true, arty: 0.6, air: 0.25, attack: 2.0, retreat: 1.0, min_force: 1500.0, scav: 2, garrison: 8, infantry: 0.2, works: 12, harass: 0.2, landing: 0.15, tasks: 1, ..BASE };
 
 pub fn profile(kind: AiKind, s: Strategy) -> Profile {
     match kind {
         AiKind::Simple => BASE,
-        AiKind::Zones => Profile { garrison: 6, infantry: 0.16, works: 8, scouts: 3, raiders: 2, radar_forward: true, attack: 1.4, retreat: 0.8, landing: 0.6, team: true, ..BASE },
-        AiKind::Adaptive => Profile { scav: 3, expand: 0.72, eng: 3.0, eng_max: 12.0, raiders: 4, air: 0.3, attack: 1.15, min_force: 400.0, landing: 0.7, adapt: true, ..BASE },
+        AiKind::Zones => Profile { garrison: 6, infantry: 0.16, works: 8, scouts: 3, raiders: 2, radar_forward: true, attack: 1.4, retreat: 0.8, harass: 0.6, landing: 0.6, team: true, ..BASE },
+        AiKind::Adaptive => Profile { scav: 3, expand: 0.72, eng: 3.0, eng_max: 12.0, raiders: 4, air: 0.3, attack: 0.95, min_force: 320.0, muster: 0.32, harass: 0.8, landing: 0.7, tasks: 3, adapt: true, ..BASE },
         AiKind::Rusher => RUSH,
         AiKind::Turtle => TURTLE,
         AiKind::Overseer => match s {
             Strategy::Rush => RUSH,
-            Strategy::Main => Profile { raiders: 2, expand: 0.65, ..BASE },
-            Strategy::Eco => Profile { tech: 0.6, eng: 3.0, raiders: 2, attack: 1.6, min_force: 900.0, ..BASE },
-            Strategy::Air => Profile { air: 0.9, air_at: 3, attack: 1.5, landing: 0.8, ..BASE },
+            Strategy::Main => Profile { raiders: 2, expand: 0.65, harass: 0.6, ..BASE },
+            Strategy::Eco => Profile { tech: 0.6, eng: 3.0, raiders: 2, attack: 1.6, min_force: 900.0, harass: 0.4, ..BASE },
+            Strategy::Air => Profile { air: 0.9, air_at: 3, attack: 1.5, harass: 0.7, landing: 0.8, ..BASE },
             // Behind: dig in, but keep growing the economy and teching (holding still only let a
             // faster-expanding enemy pull further ahead until it rolled over the base).
-            Strategy::Turtle => Profile { defense: 2, arty: 0.45, attack: 1.6, retreat: 0.8, min_force: 900.0, tech: 0.7, eng: 2.5, eng_max: 10.0, ..BASE },
-            Strategy::Kill => Profile { attack: 0.0, retreat: 0.25, min_force: 0.0, landing: 0.0, ..BASE },
+            Strategy::Turtle => Profile { defense: 2, arty: 0.45, attack: 1.6, retreat: 0.8, min_force: 900.0, tech: 0.7, eng: 2.5, eng_max: 10.0, harass: 0.25, ..BASE },
+            Strategy::Kill => Profile { attack: 0.0, retreat: 0.25, min_force: 0.0, harass: 0.0, landing: 0.0, tasks: 0, ..BASE },
         },
     }
 }
@@ -349,6 +364,23 @@ pub struct Seen {
     pub known: bool,
 }
 
+/// How the AI means to win from where it stands (`Brain::pick_plan`); production, the economy and
+/// the army work towards it.
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+enum Plan {
+    /// Even or behind: the profile's usual game.
+    #[default]
+    Hold,
+    /// Ahead of an enemy whose army is thin: tanks, straight at its bases, mass into units rather
+    /// than extractor upgrades.
+    Storm,
+    /// Ahead of an enemy that has dug in (turrets outweigh its army): artillery, sieges with any guns.
+    Siege,
+    /// Not far ahead, the enemy spread over outposts: more and faster task forces after its
+    /// extractors, so its income falls behind ours.
+    Starve,
+}
+
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 enum Phase {
     #[default]
@@ -405,7 +437,7 @@ enum Phase {
 // trench pieces across rally point (+ sandbags at ends, bunker behind); idle infantry there drops into
 // them by itself (`cover_spot` prefers trenches). Land carriers (`Role::Carrier`, armed or not, one per 6 infantry,
 // at most 3) ferry infantry waiting at rally point to attacking body. Infantry share is scaled by
-// how well infantry types answer enemy compared with vehicles (0.2-1.5x). Direct guns up to range 110 are tanks (Bastion, Robin, AT trooper), not artillery. No extractor
+// how well infantry types answer enemy compared with vehicles (0.2-1.5x). Direct guns up to range 110 are tanks (Maul, Robin, AT trooper), not artillery. No extractor
 // upgrades while enemy army is far bigger than ours;
 // - storming: infantry with `assault` attacks (= storms) enemy-held building or enemy infantry's trench
 // piece within 45 when its summed assault beats holders' x `garrison_defense` x 1.5; suicide drones get
@@ -446,18 +478,89 @@ enum Phase {
 // failure (`find_spot_where`); engineer is called off;
 // - territory: extractors go wherever the army holds the ground (`z.ally > 1.5 x danger + 100`) and up to
 // `Profile::expand` + 0.2 (grown over 20 min) of the way to the enemy; engineers out in our zones put
-// generators there; 1-2 land factories (one per 3 held zones over 60 from home) stand in the zone of ours
-// nearest the front (`outpost`), each with a turret; report `forward factories N`;
-// - factory lanes: a strip `LANE` deep in front of every land factory's door (`exit_side`) takes no
-// buildings, and a new factory needs that strip walkable;
-// - march: bounds follow the walking path (`walk_along`, not straight over rivers), next zone on the
+// generators there; land factories past the first spread `FAC_SPACING` apart; 1-2 outposts (one per 2 held
+// zones over 45 from home, up to 4, more while floating mass) stand in the zone of ours nearest the front
+// (`outpost`, front 0.15-0.8), each with a turret and its own rally towards the front; the moment one is
+// wanted an idle engineer is sent to lay it, ahead of mex duty, so outposts are not starved of builders;
+// report `forward factories N`;
+// - factory rings and lanes: every own land/air factory (standing or ordered) keeps a clear ring
+// (footprint half + 2 cells) free of every other AI building (`in_ring`), so generators and the like never
+// box one in; two factories only need the ring between them, not each other's whole ring. Land factories
+// also keep an exit lane (`LANE`, beyond the ring, `exit_side`) clear of buildings and, for a new site, of
+// blocked ground (`lane_open`); a factory's rally point is kept at least 20 past its ring and lane, and any
+// idle non-engineer land unit still standing inside one is walked out (`LR_AIOFF=lanes` turns the ring and
+// lane off, `LR_AIOFF=rally` the rally point);
+// - march: bounds follow the walking path (`path_round`, not straight over rivers), next zone on the
 // route kept for up to a minute (`Brain::hop`);
+// - battery: the body's artillery (`Role::Arty`, not infantry) stays out of the ranks, the crescent and the
+// bounds' count; it keeps `range * 0.35` (10-60) behind the march centre and fires as one (report `salvos`):
+// targets scored by worth over hp (turrets in the way x4, other turrets x2, enemy artillery and anything
+// reaching the body x1.5), as many guns on each as kill it in 10 s, spare guns on the first; a gun out of
+// reach first goes to a spot at 0.88 of its range on the least exposed of five bearings (`Attack`, or
+// `AttackGround` on a remembered building);
+// - siege (`Siege`, report `sieges`): with 2+ guns, when the next bound would come within reach (+8) of
+// turrets (reach up to `WALL_MAX`) worth 0.05 x body + 100, the body stops short of it, out of their reach,
+// while the battery shells them; it goes in when none fell for 2 min, or after 4 min;
+// - bypass: bounds go round the reach of turrets covering neither end (`path_round`), zone routes count
+// turrets double, and in the target zone the march heads for the softest building worth having
+// (`Brain::soft`: mass over turret cover and distance), not the middle;
+// - pressing an advantage (`Brain::edge`, `Brain::press`, report `edge` while gathering): with the land
+// army 1.4-2.5x the enemy's (its seen peak, at least 0.2 x ticks up to 15 min), waves go at up to 0.4x the
+// usual minimum and 0.2 of the army at the rally point, ask up to 35 % less superiority, fall back at up
+// to 30 % worse odds and only after twice the doubt, reinforcements leave sooner; more factories (up to
+// +2) and more overspending; Overseer no longer turns to Eco when ahead;
+// - plans (`Plan`, `Brain::pick_plan`, kept 90 s unless the edge drops under 0.9; shown after the strategy):
+// from 4 min with the edge at 1.1 or more: Siege when enemy turrets outweigh 0.8 x its army + 300
+// (artillery at least 45 %, sieges with one gun), Storm at edge 1.5 (enemy bases worth 2.5x as
+// targets, artillery x0.6, no extractor upgrades while pressing hard), Starve with 3+ enemy outposts
+// (2 more task forces, fast tanks preferred); Hold otherwise;
+// - mass overflow (`piling`, M27's stall/float extended): `spend_m / income_m` and storage fill eased over
+// about a minute (`Brain::use_ema`/`fill_ema`, report ` use N% fill N% facs N assist M`) so one big spend or
+// a short stall does not flip decisions; below 90% usage or a quarter of storage full, energy allowing,
+// capacity is raised cheapest and quickest first: idle/filler engineers assist factories (spread out, the
+// dearest line first, ahead of reclaiming rocks), then engineering stations near factories (outside their
+// rings), then more land factories (`pf.max_facs` + 6, not a fixed +4), then more engineers (up to 8); short
+// of 90% energy builds power first, not factories;
+// - flexible production (`LR_AIOFF=flex`): in deficit (mass stalling, spending well past income, or energy
+// short of 90%) or while saving for a big project (a factory tier upgrade, a satellite uplink or an
+// experimental under construction), factories switch to cheaper, lower-tier units of the same role and
+// fewer of them queue at once, so the recovery or the project gets the mass; floating mass does the
+// opposite, favouring the strongest and dearest;
+// - report `attacks N (won, lost, disasters)`: launched; took a zone; fell back or wiped out; ended
+// with under half of what was sent. `LR_ATK<k>=x` scales player k's attack ratio, minimum force and
+// share at the rally point (threshold sweeps);
+// - task forces (`Task`, `Profile.tasks`: Rusher and Adaptive 3, Turtle 1, others 2; report `tasks N (out, took,
+// beaten)`): after 3 min, groups of tanks (fast first, 2.5 x zone defence + 400 (600 at least), at most 8, at most a third of
+// what waits at the rally point, plus up to 3 infantry to take buildings over) go for weakly held enemy zones
+// with a prize, away from the main target; once one is taken they go on to the next within 150, and they
+// come home when met by more than 1.2x their strength (that zone is then left 2 min). Zone defence and the
+// main army leave them alone; the main army skips prizes under 1/20 of its force (not bases, commanders,
+// control points) while there is a bigger one (`pick_target_of`);
+// - harass (`Profile.harass`, 0 passive to 1 most aggressive: Rusher 1.0, Adaptive 0.8, Overseer
+// Air 0.7, Zones/Main 0.6, Eco 0.4, Turtle 0.2-0.25, Kill 0): scales the raiding above at all
+// times, not only under the Starve plan - task forces may start sooner and more often, in
+// smaller groups, production leans towards fast tanks, an air factory keeps a few bombers for
+// one-off strikes even outside Air strategy, and landings come round sooner (`LR_AIOFF=harass`
+// holds it at 0 for all of this);
+// - commander snipes (`Brain::snipes`, report `snipes`): the known enemy commander nearest the
+// rally point (`cx.defs.factions`' commander, as `spot_kill`) gets `Attack` from every long
+// gun already in range (`Role::Arty`, reach >= 150, outside the battery and any task force), and
+// once in a while (`snipe_next`) every idle bomber goes for it together if their mass can beat
+// its escort and known anti-air there, then home to the rally point (`LR_AIOFF=snipe`);
+// - satellite uplink (`UnitDef.satellite`, T4, a T3 engineer's job, made sure of once it is wanted): a home
+// safe from attack past 15 min starts it ahead of turrets, AA and radar for the engineer, raises the power
+// target if energy falls short of it, and free engineers assist it under construction before any factory
+// (`LR_AIOFF=uplink`); so the enemy commander is always known for the above;
+// - snipe defence (`Brain.snipe_risk`: enemy aircraft seen, an enemy satellite uplink known, or
+// the game past 24000 ticks): more anti-air structures and fighters the more passive the profile,
+// and the commander is kept on a shorter leash near home and backs off sooner;
 // - `LR_AIOFF=landing,tries,...` (also infantry, works, carrier, crescent, focus, bounds, outgunned, outposts,
-// spread, lanes, walk, hop, engcap, hold) switches parts off for tests;
+// spread, lanes, walk, hop, engcap, hold, battery, siege, bypass, soft, tasks, press, plan, pile, harass, snipe,
+// uplink, flex) switches parts off for tests;
 // - Overseer strategy is held a minute at least (`strategy_since`), Turtle not before 8 min and left only below
 // 1.2x (entered at 1.6x), Eco only at 2x + 500 ahead; past 4 engineers factories make more only while the
 // land army is worth 80 mass per engineer (`army_ok`);
-// - `LR_AIDEBUG=n` traces player n's attacking body.
+// - `LR_AIDEBUG=n` traces player n's attacking body, its gathering main force and zone defence needs.
 // Report line ends with `landings N (air/amphibious/land) shelters N hunts N`. Premade maps have towns
 // (`LR_MAP=frankivsk_mini#1`); generated `--selftest` maps have no buildings.
 // Test change with duels against `simple` on few seeds (`LR_PLAYERS=2 LR_AI=zones,simple LR_SEED=n`); new
@@ -491,6 +594,11 @@ pub struct Brain {
     /// superiority the attack under way was launched with (waiting makes impatient).
     busy: u32,
     nerve: f32,
+    /// Our land army over the enemy's (its seen peak, or what it may have by now if little was
+    /// seen): well ahead, the army presses (`Brain::press`).
+    edge: f32,
+    plan: Plan,
+    plan_since: u32,
     /// Units told to get into a transport, until that tick: nothing else orders them about.
     boarding: BTreeMap<u32, u32>,
     /// For the report: revive orders given, transport trips started, infantry in buildings, units abroad.
@@ -511,6 +619,31 @@ pub struct Brain {
     hop: (usize, usize, u32),
     /// Land factories standing or ordered away from the main base (report line).
     fwd_facs: u32,
+    /// The siege under way (the body held outside turret reach while its guns shell them), the
+    /// building inside the target zone the march heads for (the softest one worth having), and
+    /// for the report sieges begun and battery fire orders given.
+    siege: Siege,
+    soft: (usize, u32),
+    sieges: u32,
+    /// Commander snipes: new `Attack` orders laid on the known enemy commander (long guns in
+    /// range, or a bomber strike), and when the next bomber strike on it may go out.
+    snipes: u32,
+    snipe_next: u32,
+    /// Whether the commander could be sniped right now (enemy aircraft seen, an enemy satellite
+    /// uplink known, or the game old enough): it is kept closer to home and backs off sooner.
+    snipe_risk: bool,
+    /// Task forces out (harassing, capturing) and, for the report, how many were sent.
+    tasks: Vec<Task>,
+    tasks_sent: u32,
+    tasks_won: u32,
+    tasks_lost: u32,
+    /// Attacks of the main army: launched, won (took a zone, or ran out of targets), lost (fell
+    /// back or was wiped out), disasters (lost with less than half of all it sent left); force sent
+    /// (at launch and merged since) and zones taken in the attack under way.
+    atk: [u32; 4],
+    atk_force: f32,
+    atk_took: u32,
+    salvos: u32,
     /// An attack is seen through until this tick unless the body is being routed, and after it
     /// falls back only once the odds were bad for `doubt` updates in a row (one look at the
     /// base's turrets used to turn every attack back the moment it got there).
@@ -554,6 +687,37 @@ pub struct Brain {
     party_since: u32,
     /// Rubble that cuts the way to the enemy (bridges full of wrecks), see `update_choke`.
     choke: Choke,
+    /// Mass overflow, eased over about a minute so a single big spend or a short stall does not
+    /// flip decisions tick to tick: `spend_m / income_m`, and storage fill (`eco`'s `piling`).
+    use_ema: f32,
+    fill_ema: f32,
+    /// For the report: land factories standing, and idle engineers assisting one right now.
+    facs_n: u32,
+    assist_n: u32,
+    /// What each of our factories was last set to build (`eco`'s production loop): a cost guess
+    /// for engineers choosing which one to assist (the dearest line first).
+    fac_building: BTreeMap<u32, DefId>,
+}
+
+/// A siege: the target zone, when it began, when the wall last got weaker (a turret fell) and
+/// how strong it was then, when it was last held, and whether the waiting is over (storm).
+#[derive(Clone, Copy, Debug, Default)]
+struct Siege {
+    zone: usize,
+    since: u32,
+    eased: u32,
+    wall: f32,
+    last: u32,
+    stormed: bool,
+}
+
+/// A task force: a few units sent to take a weakly held enemy zone (harass its extractors,
+/// capture its buildings) while the main army does something else. Until `until`.
+#[derive(Clone, Debug)]
+struct Task {
+    zone: usize,
+    units: Vec<u32>,
+    until: u32,
 }
 
 /// What blocks the road the army wants to take: wrecks on cells our own units cannot cross
@@ -593,7 +757,10 @@ impl Brain {
     pub fn debug(&self) -> String {
         let held = self.zones.iter().filter(|z| z.mine > 0.0).count();
         let known: f32 = self.zones.iter().map(|z| z.danger()).sum();
-        format!("{:?} {:?} wave {} zones {}/{} raiders {} enemy known {:.0} peak {:.0} air {:.0} | {}", self.strategy, self.phase, self.wave, held, self.zones.len(), self.raiders.len(), known, self.enemy_peak, self.enemy_air_peak, self.note) + &format!(" | revives {} trips {} housed {} abroad {} | focus {} storms {} works {} ({} stand) ferries {} | landings {} (air {} amphibious {} land {}) shelters {} hunts {} captures {} forward factories {} choke {}", self.stats[0], self.stats[1], self.stats[2], self.stats[3], self.acts[0], self.acts[1], self.acts[2], self.dug, self.acts[3], self.ops[0], self.ops[3], self.ops[4], self.ops[5], self.ops[1], self.ops[2], self.ops[6], self.fwd_facs, if self.choke.severe { self.choke.spots.len() } else { 0 })
+        format!(
+            "{:?} {:?} {:?} wave {} zones {}/{} raiders {} enemy known {:.0} peak {:.0} air {:.0} use {:.0}% fill {:.0}% facs {} assist {} | {}",
+            self.strategy, self.plan, self.phase, self.wave, held, self.zones.len(), self.raiders.len(), known, self.enemy_peak, self.enemy_air_peak, self.use_ema * 100.0, self.fill_ema * 100.0, self.facs_n, self.assist_n, self.note
+        ) + &format!(" | revives {} trips {} housed {} abroad {} | focus {} storms {} works {} ({} stand) ferries {} | landings {} (air {} amphibious {} land {}) shelters {} hunts {} captures {} forward factories {} sieges {} salvos {} snipes {} tasks {} ({} out, took {}, beaten {}) attacks {} (won {} lost {} disasters {}) choke {}", self.stats[0], self.stats[1], self.stats[2], self.stats[3], self.acts[0], self.acts[1], self.acts[2], self.dug, self.acts[3], self.ops[0], self.ops[3], self.ops[4], self.ops[5], self.ops[1], self.ops[2], self.ops[6], self.fwd_facs, self.sieges, self.salvos, self.snipes, self.tasks_sent, self.tasks.iter().filter(|t| !t.units.is_empty()).count(), self.tasks_won, self.tasks_lost, self.atk[0], self.atk[1], self.atk[2], self.atk[3], if self.choke.clogged { self.choke.spots.len() } else { 0 })
     }
     pub fn zone_at(&self, p: V2) -> usize {
         let mut best = (f32::MAX, 0);
@@ -978,6 +1145,50 @@ impl Brain {
         (zi, nearest_free(&map.blocked, map.dims(), x, y).map_or(q, |(x, y)| v2((x as f32 + 0.5) * CELL, (y as f32 + 0.5) * CELL)))
     }
 
+    /// How hard to press an advantage, 0 (even) to 1 (2.5 times the enemy or more): smaller and
+    /// earlier waves, less superiority asked of each attack, less ready to fall back, more factories.
+    /// An army well ahead used to wait for the same big wave as an even one, and let the enemy rebuild.
+    fn press(&self) -> f32 {
+        if off("press") {
+            return 0.0;
+        }
+        ((self.edge - 1.4) / 1.1).clamp(0.0, 1.0)
+    }
+
+    /// The plan to win by (`Plan`), kept 90 s at least unless the edge is lost.
+    fn pick_plan(&mut self, cx: &Ctx, team: u8) {
+        let tick = cx.game.tick;
+        if off("plan") {
+            self.plan = Plan::Hold;
+            return;
+        }
+        let lost = self.plan != Plan::Hold && self.edge < 0.9;
+        if tick < self.plan_since + 900 && !lost {
+            return;
+        }
+        let dug: f32 = self.zones.iter().map(|z| z.enemy_static).sum();
+        let outposts = self
+            .zones
+            .iter()
+            .filter(|z| z.prize > 0.0 && z.enemy_static <= 0.0 && !z.base.is_some_and(|o| cx.game.players[o as usize].alive && hostile(team, cx.game.players[o as usize].team)))
+            .count();
+        let next = if self.edge < 1.1 || tick < 2400 {
+            Plan::Hold
+        } else if dug > 0.8 * self.enemy_peak + 300.0 {
+            Plan::Siege
+        } else if self.edge >= 1.5 {
+            Plan::Storm
+        } else if outposts >= 3 {
+            Plan::Starve
+        } else {
+            Plan::Hold
+        };
+        if next != self.plan {
+            self.plan = next;
+            self.plan_since = tick;
+        }
+    }
+
     fn defence(&self, z: &Zone) -> f32 {
         (z.danger() + 0.5 * z.adj.iter().map(|a| self.zones[*a].enemy).sum::<f32>()).max(z.guess)
     }
@@ -985,6 +1196,13 @@ impl Brain {
     /// The zone the main army should take next (RNG's zone score: value over distance, scaled
     /// down by how strong the enemy is there), or nothing if every prize is too well defended.
     fn pick_target(&self, cx: &Ctx, team: u8, from: V2, force: f32, pf: &Profile) -> Option<usize> {
+        self.pick_target_of(cx, team, from, force, pf, true).or_else(|| self.pick_target_of(cx, team, from, force, pf, false))
+    }
+
+    /// `big`: only prizes worth the main army (an enemy base, its commander, a control point, or
+    /// worth a twentieth of the force): lone extractors are the task forces' job (whole armies
+    /// used to walk the map from one extractor to the next).
+    fn pick_target_of(&self, cx: &Ctx, team: u8, from: V2, force: f32, pf: &Profile, big: bool) -> Option<usize> {
         let mut best: Option<(f32, usize)> = None;
         let mut any = false;
         for (i, z) in self.zones.iter().enumerate() {
@@ -993,10 +1211,18 @@ impl Brain {
                 continue;
             }
             any = true;
+            let base = z.base.is_some_and(|o| cx.game.players[o as usize].alive && hostile(team, cx.game.players[o as usize].team));
+            if big && pf.tasks > 0 && !off("tasks") && !base && !z.boss && z.cp.is_none() && v < 0.05 * force {
+                continue;
+            }
+            if big && self.tasks.iter().any(|t| t.zone == i) {
+                continue;
+            }
             let def = self.defence(z);
             if force < pf.attack * def {
                 continue;
             }
+            let v = if base && self.plan == Plan::Storm { v * 2.5 } else { v };
             let score = v / (60.0 + from.dist(z.pos)) / (1.0 + def / force.max(1.0));
             if best.map_or(true, |b| score > b.0) {
                 best = Some((score, i));
@@ -1063,7 +1289,8 @@ impl Brain {
                 if done[v] || (!z.reachable && v != b) {
                     continue;
                 }
-                let risk = if v == b { 0.0 } else { z.danger() / (force + 50.0) };
+                // Turrets weigh double: they do not move off the road, so the way round them is better.
+                let risk = if v == b { 0.0 } else { (z.enemy + z.enemy_static * if off("bypass") { 1.0 } else { 2.0 }) / (force + 50.0) };
                 let d = dist[u] + self.zones[u].pos.dist(z.pos) * (1.0 + risk * 2.0);
                 if d < dist[v] {
                     dist[v] = d;
@@ -1121,7 +1348,9 @@ impl Brain {
             Strategy::Rush
         } else if secs > 360 && air_fac && enemy_aa < strike * 0.5 + 250.0 && self.enemy_air_peak < 300.0 && p.income_m > 12.0 {
             Strategy::Air
-        } else if secs > 240 && home_safe && army > 2.0 * self.enemy_peak + 500.0 {
+        } else if secs > 240 && home_safe && self.enemy_peak < 150.0 && army < 1500.0 {
+            // Nobody about: grow the economy. (It used to go Eco when its army was twice the
+            // enemy's, and so threw a won position away: an advantage is pressed, in Main.)
             Strategy::Eco
         } else {
             Strategy::Main
@@ -1137,6 +1366,27 @@ impl Brain {
 
 /// `LR_AIOFF=bounds,crescent,...`: switches parts of the AI off, to measure what each is worth
 /// (`--selftest` duels against `simple`). Read once.
+/// Test knob: `LR_ATK<k>=x` scales player k's attack ratio and minimum force (threshold sweeps).
+fn atk_scale(me: u8) -> f32 {
+    std::env::var(format!("LR_ATK{}", me)).ok().and_then(|v| v.parse().ok()).unwrap_or(1.0)
+}
+
+/// An attack of the main army is over: tally it.
+fn atk_end(atk: &mut [u32; 4], at_launch: &mut f32, took: u32, force: f32) {
+    if *at_launch <= 0.0 {
+        return;
+    }
+    if took > 0 {
+        atk[1] += 1;
+    } else {
+        atk[2] += 1;
+    }
+    if force < 0.5 * *at_launch {
+        atk[3] += 1;
+    }
+    *at_launch = 0.0;
+}
+
 fn off(what: &str) -> bool {
     static OFF: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
     OFF.get_or_init(|| std::env::var("LR_AIOFF").map(|v| v.split(',').map(|x| x.trim().to_string()).collect()).unwrap_or_default()).iter().any(|x| x == what)
@@ -1384,24 +1634,53 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
     let radars = total(&is_radar);
     let aa_structs = total(&|d| d.is_structure() && b.info[d.idx as usize].aa > 0.0 && b.info[d.idx as usize].threat == 0.0);
     let stations = total(&|d| d.is_station());
+    let mut satellites = total(&|d| d.satellite.is_some());
 
     // --- state of the economy (M27's stall and float flags)
     let stall_m = p.mass < 40.0 && p.spend_m > p.income_m * 1.2;
     let float_m = p.mass > p.max_mass * 0.6;
+    let home_safe = b.zones[b.home].enemy < b.zones[b.home].ally * 0.5 + 50.0;
+    // Mass overflow, eased over about a minute (`Brain::use_ema`/`fill_ema`) so a single big
+    // spend or a short stall does not flip decisions tick to tick: below 90% usage or a quarter
+    // of storage full, with energy not the bottleneck, more is coming in than the factories,
+    // engineers and engineering stations put to work (`piling` 0-1).
+    // (Starts at full use: an empty average would read as a minute of pure overflow at the start.)
+    if b.use_ema == 0.0 {
+        b.use_ema = 1.0;
+    }
+    if p.income_m > 1.0 {
+        b.use_ema += ((p.spend_m / p.income_m).min(3.0) - b.use_ema) / 60.0;
+    }
+    b.fill_ema += (p.mass / p.max_mass.max(1.0) - b.fill_ema) / 60.0;
+    let piling = if off("pile") || p.power < 0.9 { 0.0 } else { (((0.9 - b.use_ema) / 0.9).max((b.fill_ema - 0.25) / 0.5)).clamp(0.0, 1.0) };
     // Urgent: the bank is draining. Soft: income is thin for what we run; deposits come first then.
     // Generators already on the way count, or every engineer starts one in the same minute.
     let have_e = p.income_e + coming_e;
+    // A satellite uplink wanted but short of the energy it needs raises the power target, so
+    // generators come before it rather than the AI waiting on an income that never grows.
+    // (`satellites` is read fresh at the point an engineer would start one, below, so two free in
+    // the same second do not both lay one.)
+    let want_uplink = !off("uplink") && satellites == 0 && tick > 15000 && home_safe;
     let mut need_power = (p.energy < p.max_energy * 0.25 || p.power < 0.95 || (p.income_e < p.spend_e && p.energy < p.max_energy * 0.6)) && have_e < p.spend_e * 1.2 + 40.0;
-    let mut more_power = have_e < p.spend_e * 1.1 + 20.0 || have_e < 40.0 + mexes as f32 * 6.0 + (land_facs + air_facs) as f32 * 40.0;
+    let mut more_power = have_e < p.spend_e * 1.1 + 20.0 || have_e < 40.0 + mexes as f32 * 6.0 + (land_facs + air_facs) as f32 * 40.0 || (want_uplink && have_e < 2250.0);
     // Mass discipline: in a stall everything is built slower in proportion, extractors included,
     // so factories and upgrades only add to the spending while the income carries it.
     let mut may_spend = (p.mass > 60.0 || p.spend_m < p.income_m * 1.3) && (p.power >= 0.9 || p.energy > p.max_energy * 0.3);
-    // Factories may overspend a little further than buildings (a rusher a lot further).
-    let may_produce = (p.mass > 60.0 || p.spend_m < p.income_m * pf.spend) && (p.power >= 0.8 || p.energy > p.max_energy * 0.3);
-    let home_safe = b.zones[b.home].enemy < b.zones[b.home].ally * 0.5 + 50.0;
+    // Factories may overspend a little further than buildings (a rusher a lot further, an AI well
+    // ahead further too).
+    let press = b.press();
+    let may_produce = (p.mass > 60.0 || p.spend_m < p.income_m * (pf.spend + 0.5 * press)) && (p.power >= 0.8 || p.energy > p.max_energy * 0.3);
     // No way to the enemy by land: aircraft have to do the work.
     let island = !b.zones.iter().any(|z| z.reachable && z.base.map_or(false, |o| hostile(p.team, game.players[o as usize].team)));
-    let want_land = if island { 1 } else { (1 + (p.income_m / pf.fac_income) as u32).min(pf.max_facs) + (float_m && p.income_m > 20.0) as u32 * 2 };
+    // Ahead, more factories: an advantage is pressed with numbers (and mass left in the bank is not
+    // an advantage at all). Mass overflow lets it grow past `pf.max_facs` too, up to 6 more.
+    let want_land = if island {
+        1
+    } else {
+        let base = (1 + (p.income_m / pf.fac_income) as u32).min(pf.max_facs);
+        let bonus = (float_m && p.income_m > 20.0) as u32 * 2 + (press * 2.0 + 0.3) as u32 * (p.income_m > 12.0) as u32 + (piling * (1.0 + p.income_m / 12.0)).min(6.0) as u32;
+        (base + bonus).min(pf.max_facs + 6)
+    };
     let want_air = if island {
         (1 + (p.income_m / 15.0) as u32).min(3)
     } else if mexes >= pf.air_at || b.enemy_air_peak > 0.0 {
@@ -1427,13 +1706,20 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
     // The zone of ours closest to the enemy: where forward radars and turrets go.
     let front_zone = b.zones.iter().enumerate().filter(|(_, z)| z.mine > 0.0 && z.reachable).max_by(|x, y| x.1.front.total_cmp(&y.1.front)).map(|(i, _)| i);
 
-    // --- the commander backs off when hurt or outgunned (M27's ACU manager)
+    // --- a satellite uplink (or aircraft, or a long game) means the commander can be sniped
+    // (`spot_kill`'s counterpart, M27's commander kill): it is then kept closer to home.
+    b.snipe_risk = !off("snipe") && (b.enemy_air_peak > 0.0 || tick > 24000 || b.memory.values().any(|s| defs.get(s.def).satellite.is_some()));
+
+    // --- the commander backs off when hurt or outgunned (M27's ACU manager), and under snipe
+    // risk stays closer to home even when idle.
     if let Some(com) = mine.iter().find(|m| Some(m.def) == commander && !m.hosted) {
         let mut near = 0.0;
         for s in b.memory.values().filter(|s| s.known && !s.air && s.pos.dist(com.pos) < 45.0) {
             near += b.info[s.def as usize].threat;
         }
-        if (com.hp < 0.5 && near > 0.0 || near > 500.0) && com.pos.dist(start) > 25.0 && !matches!(com.order, Some(Order::Move(q)) if q.dist(start) < 6.0) {
+        let back_at = if b.snipe_risk { 500.0 * (0.4 + 0.6 * pf.harass) } else { 500.0 };
+        let leash = b.snipe_risk && (com.orders == 0 || matches!(com.order, Some(Order::ReclaimArea { .. }))) && com.pos.dist(start) > 25.0 + 60.0 * pf.harass;
+        if ((com.hp < 0.5 && near > 0.0) || near > back_at || leash) && com.pos.dist(start) > 25.0 && !matches!(com.order, Some(Order::Move(q)) if q.dist(start) < 6.0) {
             out.push(Command::Orders { ids: vec![com.id], orders: vec![Order::Move(start)], queue: false });
         }
     }
@@ -1443,35 +1729,22 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
     // code puts them in the bunker. Finished works belong to nobody, so only count what stands.
     let mut digging: Vec<u32> = vec![];
     let (rally_zone, rally) = b.rally(map, start);
-    // Factory doors: land units leave a factory on the side facing its rally point. A strip in
-    // front of every land factory (standing or ordered) is kept free of buildings, so what comes
-    // out has a way out, and a new factory goes only where its own strip is open ground.
-    let lane_of = |pos: V2, d: &UnitDef, to: V2| -> (V2, V2, f32, f32) {
-        let side = crate::sim::systems::exit_side(pos, Some(to));
-        let half = d.footprint as f32 * CELL * 0.5;
-        (pos + side * (half + LANE * 0.5), side, LANE * 0.5, half + CELL)
-    };
-    let mut lanes: Vec<(V2, V2, f32, f32)> = vec![];
-    for m in mine {
-        let d = defs.get(m.def);
-        if is_fac(d, false) {
-            lanes.push(lane_of(m.pos, d, m.rally.unwrap_or(rally)));
-        }
-        for (bd, q) in &m.builds {
-            let d = defs.get(*bd);
-            if is_fac(d, false) && !mine.iter().any(|x| x.pos == *q && x.def == *bd) {
-                lanes.push(lane_of(*q, d, rally));
-            }
-        }
-    }
-    let in_lane = |q: V2, h: f32| lanes.iter().any(|(c, side, along, across)| ((q - *c).dot(*side)).abs() < along + h && ((q - *c).dot(side.perp())).abs() < across + h);
+    // Factory clutter: every own land/air factory (standing or ordered) keeps a clear ring round
+    // it (`in_ring`), and land units leave on the side facing the rally point, so a lane beyond
+    // that ring is kept clear too (`in_lane`); a new factory goes only where its own ring and
+    // lane are open ground (`lane_open`).
+    let (rings, lanes) = factory_rings(defs, mine, rally);
+    let in_ring = |q: V2, h: f32| in_ring(&rings, q, h);
+    let in_lane = |q: V2, h: f32| in_lane_box(&lanes, q, h);
     let lane_open = |q: V2, d: &UnitDef| {
-        let (c, side, along, across) = lane_of(q, d, rally);
-        let (mut a, mut ok) = (-along, true);
-        while a <= along && ok {
-            let mut w = -across;
-            while w <= across && ok {
-                ok = passable_for(cx.nav.at(map, c + side * a + side.perp() * w), WAY_LAND);
+        let side = crate::sim::systems::exit_side(q, Some(rally));
+        let half = d.footprint as f32 * CELL * 0.5 + RING;
+        let ahead = half + LANE;
+        let (mut a, mut ok) = (-half, true);
+        while a <= ahead && ok {
+            let mut w = -half;
+            while w <= half && ok {
+                ok = passable_for(cx.nav.at(map, q + side * a + side.perp() * w), WAY_LAND);
                 w += CELL;
             }
             a += CELL;
@@ -1481,15 +1754,15 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
     // Forward bases: zones of ours well out from home towards the front, safe and with buildings
     // of ours, get land factories of their own (the army is fed close to where it fights).
     let fac_at = |q: V2, r: f32| mine.iter().any(|m| is_fac(defs.get(m.def), false) && m.pos.dist(q) < r) || mine.iter().flat_map(|m| m.builds.iter()).any(|(d, x)| is_fac(defs.get(*d), false) && x.dist(q) < r);
-    let far_held = b.zones.iter().filter(|z| z.mine > 0.0 && z.reachable && z.d_home > 60.0 && z.safe()).count() as u32;
-    let fwd_facs = mine.iter().filter(|m| is_fac(defs.get(m.def), false) && m.pos.dist(start) > 60.0).count() as u32
-        + mine.iter().flat_map(|m| m.builds.iter()).filter(|(d, x)| is_fac(defs.get(*d), false) && x.dist(start) > 60.0 && !mine.iter().any(|m| m.pos == *x)).count() as u32;
+    let far_held = b.zones.iter().filter(|z| z.mine > 0.0 && z.reachable && z.d_home > 45.0 && z.safe()).count() as u32;
+    let fwd_facs = mine.iter().filter(|m| is_fac(defs.get(m.def), false) && m.pos.dist(start) > 45.0).count() as u32
+        + mine.iter().flat_map(|m| m.builds.iter()).filter(|(d, x)| is_fac(defs.get(*d), false) && x.dist(start) > 45.0 && !mine.iter().any(|m| m.pos == *x)).count() as u32;
     b.fwd_facs = fwd_facs;
-    let want_fwd = if island || p.income_m < 12.0 || off("outposts") { 0 } else { (far_held / 3).min(2) };
+    let want_fwd = if island || p.income_m < 8.0 || off("outposts") { 0 } else { ((far_held / 2).min(4) + float_m as u32).min(6) };
     let outpost = (0..b.zones.len())
         .filter(|&i| {
             let z = &b.zones[i];
-            i != b.home && z.mine > 0.0 && z.reachable && z.comp == b.zones[b.home].comp && z.safe() && z.d_home > 60.0 && z.front > 0.2 && z.front < 0.6 && !fac_at(z.pos, 45.0)
+            i != b.home && z.mine > 0.0 && z.reachable && z.comp == b.zones[b.home].comp && z.safe() && z.d_home > 45.0 && z.front > 0.15 && z.front < 0.8 && !fac_at(z.pos, 45.0)
         })
         .max_by(|&x, &y| b.zones[x].front.total_cmp(&b.zones[y].front));
     if pf.works > 0 && b.zones[rally_zone].safe() && tick > 1200 {
@@ -1540,13 +1813,33 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
         }
     }
 
+    // An engineer assisting a factory from inside its exit lane stands aside instead (Assist
+    // picks up again once it is there, from the queued order).
+    let mut resited: Vec<u32> = vec![];
+    for m in mine.iter().filter(|m| defs.get(m.def).is_engineer() && !m.uc && !m.hosted) {
+        let Some(Order::Assist(t)) = m.order else { continue };
+        let h = defs.get(m.def).footprint as f32 * CELL * 0.5;
+        if !in_lane(m.pos, h) {
+            continue;
+        }
+        let Some(f) = mine.iter().find(|x| x.id == t && is_fac(defs.get(x.def), false)) else { continue };
+        let fd = defs.get(f.def);
+        let beside_dir = crate::sim::systems::exit_side(f.pos, Some(f.rally.unwrap_or(rally))).perp();
+        let beside = f.pos + beside_dir * (fd.footprint as f32 * CELL * 0.5 + RING * 0.5);
+        out.push(Command::Orders { ids: vec![m.id], orders: vec![Order::Move(beside), Order::Assist(t)], queue: false });
+        resited.push(m.id);
+    }
+
     // --- engineers
     let mut claimed_now: Vec<V2> = vec![];
     let mut power_started = 0.0;
     let mut started_fac = false;
+    let mut sent_outpost = false;
+    // Nobody of ours anywhere near the outpost zone yet: deposit duty always used to win it.
+    let outpost_neglected = |zi: usize| !mine.iter().any(|x| defs.get(x.def).is_engineer() && !x.hosted && Some(x.def) != commander && x.pos.dist(b.zones[zi].pos) < 50.0);
     // Engineers that are only helping or reclaiming count as free for real work.
     let filler = |m: &Mine| m.orders == 1 && matches!(m.order, Some(Order::Assist(_)) | Some(Order::ReclaimArea { .. }));
-    for m in mine.iter().filter(|m| !m.uc && !m.hosted && (m.orders == 0 || filler(m)) && defs.get(m.def).is_engineer() && !digging.contains(&m.id)) {
+    for m in mine.iter().filter(|m| !m.uc && !m.hosted && (m.orders == 0 || filler(m)) && defs.get(m.def).is_engineer() && !digging.contains(&m.id) && !resited.contains(&m.id)) {
         let df = defs.get(m.def);
         let is_com = Some(m.def) == commander;
         let opts: Vec<&UnitDef> = df.builds.iter().map(|d| defs.get(*d)).collect();
@@ -1557,7 +1850,7 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
             let dd = defs.get(d);
             let h = dd.footprint as f32 * CELL * 0.5;
             let fac = is_fac(dd, false);
-            find_spot_where(rng, defs, map, &cx.nav.occ, d, at, |q| ok(q) && (off("lanes") || (!in_lane(q, h) && (!fac || lane_open(q, dd))))).map(|s| (d, s))
+            find_spot_where(rng, defs, map, &cx.nav.occ, d, at, |q| ok(q) && (off("lanes") || (!in_ring(q, h) && !in_lane(q, h) && (!fac || lane_open(q, dd))))).map(|s| (d, s))
         };
         let my_comp = b.zones[b.zone_at(m.pos)].comp;
         let abroad = my_comp != b.zones[b.home].comp;
@@ -1576,6 +1869,14 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
         } else if land_facs == 0 && !started_fac && (pf.fac_first || (mexes >= 2 && power >= 1)) {
             choice = cheapest(&|d| is_fac(d, false)).and_then(|d| spot(rng, d, start + fwd * 9.0));
             started_fac = choice.is_some();
+        } else if let Some(sat) = opts.iter().find(|d| want_uplink && satellites == 0 && !is_com && d.satellite.is_some() && d.eco.upkeep <= p.income_e * 0.6 && d.cost.mass < p.mass + p.income_m * 300.0) {
+            // Satellite uplink: ahead of power, turrets, AA and radar (late on energy always runs short and
+            // the one T3 engineer that can lay it only ever built generators), started even while the factories
+            // eat every bit of mass (late on they always do: it never got a turn). Once it stands
+            // unfinished the factories go lean (`big_project`) and free engineers assist it.
+            choice = spot(rng, sat.idx, start - fwd * 12.0);
+            // (One only: two engineers free in the same second both started one.)
+            satellites += choice.is_some() as u32;
         } else if need_power || (more_power && (is_com || near_dep.is_none() || m.pos.dist(start) < 50.0)) {
             // The biggest generator we can sensibly afford.
             let best = opts.iter().filter(|d| is_power(d) && (d.cost.mass <= 100.0 || d.cost.mass < p.income_m * 45.0)).max_by(|x, y| x.eco.energy.total_cmp(&y.eco.energy)).map(|d| d.idx);
@@ -1587,17 +1888,20 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
             power_started += 1.0;
             need_power &= power_started < 1.0 + (p.spend_e - p.income_e) / 100.0;
             more_power = false;
+        } else if !sent_outpost && !is_com && fwd_facs < want_fwd && outpost.is_some_and(outpost_neglected) {
+            // An outpost wanted with nobody near it yet jumps ahead of mex duty, or it is never
+            // built at all (a land mass with free deposits always wins otherwise).
+            let zi = outpost.unwrap();
+            let at = b.zones[zi].pos + (start - b.zones[zi].pos).norm() * 8.0;
+            choice = cheapest(&|d| is_fac(d, false)).and_then(|d| spot(rng, d, at));
+            sent_outpost = choice.is_some();
         } else if let (Some(dep), Some(pump)) = (near_dep, cheapest(&is_pump)) {
             choice = Some((pump, dep));
             claimed_now.push(dep);
         } else if stall_m || !may_spend {
             // Out of mass: nothing new is started, the engineer helps or reclaims instead.
-        } else if !started_fac && (land_facs < want_land || (fwd_facs < want_fwd && outpost.is_some() && !is_com)) {
-            let forward = fwd_facs < want_fwd && !is_com;
-            let at = match outpost.filter(|_| forward) {
-                Some(zi) => b.zones[zi].pos + (start - b.zones[zi].pos).norm() * 8.0,
-                None => start + fwd * 9.0 + side * (land_facs as f32 * 6.0 - 6.0),
-            };
+        } else if !started_fac && land_facs < want_land {
+            let at = start + fwd * 9.0 + side * (land_facs as f32 * FAC_SPACING - FAC_SPACING);
             choice = cheapest(&|d| is_fac(d, false)).and_then(|d| spot(rng, d, at));
             started_fac = choice.is_some();
         } else if !started_fac && air_facs < want_air {
@@ -1610,11 +1914,13 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
             let turret_zone = (0..b.zones.len())
                 .filter(|&i| {
                     let z = &b.zones[i];
-                    let wanted = (z.alert > 0 && tick - z.alert < 1800) || Some(i) == front_zone || (i == b.home && pf.defense >= 2) || (i != b.home && z.d_home > 60.0 && fac_at(z.pos, 30.0));
+                    let wanted = (z.alert > 0 && tick - z.alert < 1800) || Some(i) == front_zone || (i == b.home && pf.defense >= 2) || (i != b.home && z.d_home > 45.0 && fac_at(z.pos, 30.0));
                     z.mine > 0.0 && wanted && zone_turrets[i] < pf.defense + (i == b.home) as u32
                 })
                 .max_by_key(|&i| (b.zones[i].alert, i));
             let uncovered = front_zone.filter(|&i| pf.radar_forward && i != b.home && b.zones[i].radar != tick);
+            // Satellite uplink: ahead of turrets, AA and radar, so those do not crowd the one T3
+            // engineer that can lay it out of the job every time one is free.
             if radars == 0 && tick > 600 && p.income_e >= 60.0 && radar.is_some() {
                 choice = radar.and_then(|d| spot(rng, d, start + fwd * 7.0 - side * 8.0));
             } else if let (true, Some(zi), false) = (pf.defense > 0 && tick > 1200, turret_zone, is_com && turret_zone != Some(b.home)) {
@@ -1627,15 +1933,17 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
                         zone_turrets[zi] += 1;
                     }
                 }
-            } else if b.enemy_air_peak > 0.0 && aa_structs < 1 + pf.defense {
+            } else if b.enemy_air_peak > 0.0 && aa_structs < 1 + pf.defense + if b.snipe_risk { (3.0 * (1.0 - pf.harass)).round() as u32 } else { 0 } {
                 let aa = opts.iter().filter(|d| d.is_structure() && b.info[d.idx as usize].aa > 0.0 && b.info[d.idx as usize].threat == 0.0 && afford(d) && runs(d)).max_by(|x, y| x.cost.mass.total_cmp(&y.cost.mass));
                 choice = aa.and_then(|d| spot(rng, d.idx, start + side * (aa_structs as f32 * 10.0 - 5.0)));
             } else if let (Some(zi), Some(d), false) = (uncovered, radar, is_com) {
                 if radars < 3 {
                     choice = spot(rng, d, b.zones[zi].pos);
                 }
-            } else if float_m && stations < 2 {
-                choice = opts.iter().find(|d| d.is_station() && afford(d)).and_then(|d| spot(rng, d.idx, start + fwd * 5.0));
+            } else if (float_m && stations < 2) || (piling > 0.2 && stations < (1.0 + piling * p.income_m / 10.0).min(6.0) as u32) {
+                // Near a factory, so it reaches the production lines; outside its ring (`spot`).
+                let near_fac = mine.iter().filter(|x| is_fac(defs.get(x.def), false)).min_by(|x, y| x.pos.dist(m.pos).total_cmp(&y.pos.dist(m.pos))).map_or(start, |f| f.pos);
+                choice = opts.iter().find(|d| d.is_station() && afford(d)).and_then(|d| spot(rng, d.idx, near_fac + side * (stations as f32 * 6.0 - 3.0)));
             }
         }
         if let Some((d, pos)) = choice {
@@ -1667,7 +1975,11 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
                 pile = Some((s.0.dist(m.pos), s.0));
             }
         }
-        if !is_com && reclaim && pile.is_none() && (want_mass || want_energy) {
+        // Mass piling up with nothing to build: assisting a factory puts it to use faster than
+        // another rock, so rocks (not whole wrecks) are skipped once the bank is already fuller
+        // than that.
+        let skip_rocks = piling > 0.0 && p.mass > p.max_mass * 0.6;
+        if !is_com && reclaim && pile.is_none() && (want_mass || want_energy) && !skip_rocks {
             cx.features.near(m.pos, 45.0, |_, f| {
                 let Some(fd) = defs.rules.features.get(f.def as usize) else { return };
                 let useful = (want_mass && fd.mass >= 5.0) || (want_energy && fd.energy >= 5.0);
@@ -1680,7 +1992,19 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
         if let Some((_, at)) = pile {
             out.push(Command::Orders { ids: vec![m.id], orders: vec![Order::ReclaimArea { pos: at, radius: 10.0 }], queue: false });
         } else if !is_com || m.pos.dist(start) < 40.0 {
-            let helped = mine.iter().filter(|x| x.id != m.id && (x.upg || (x.fq.is_some() && !x.uc))).min_by(|x, y| (x.pos.dist(m.pos) - x.upg as u8 as f32 * 200.0).total_cmp(&(y.pos.dist(m.pos) - y.upg as u8 as f32 * 200.0)));
+            // The satellite uplink under construction comes first; then, while mass piles up, a
+            // factory (spread out, the dearest line it is building first) beats a lone upgrade.
+            let uplink_site = mine.iter().find(|x| x.id != m.id && x.uc && defs.get(x.def).satellite.is_some());
+            let assisting = |id: u32| mine.iter().filter(|x| matches!(x.order, Some(Order::Assist(t)) if t == id)).count() as u32;
+            let fac_score = |f: &Mine| f.pos.dist(m.pos) - b.fac_building.get(&f.id).map_or(0.0, |d| defs.get(*d).cost.mass) * 0.2 + assisting(f.id) as f32 * 40.0;
+            let upg_bias = if piling > 0.0 { 0.0 } else { 200.0 };
+            let helped = uplink_site.or_else(|| {
+                mine.iter().filter(|x| x.id != m.id && (x.upg || (x.fq.is_some() && !x.uc))).min_by(|x, y| {
+                    let sx = if x.upg { fac_score(x) - upg_bias } else { fac_score(x) };
+                    let sy = if y.upg { fac_score(y) - upg_bias } else { fac_score(y) };
+                    sx.total_cmp(&sy)
+                })
+            });
             if let Some(f) = helped {
                 out.push(Command::Orders { ids: vec![m.id], orders: vec![Order::Assist(f.id)], queue: false });
             }
@@ -1693,14 +2017,24 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
     let far_deps = free_deps.iter().any(|d| d.1 != home_comp);
     // Whole wrecks lying in zones we hold: work for scavengers.
     let wreck_mass: f32 = cx.wrecks.0.iter().filter(|w| crate::sim::revivable(w, cx.game.tick) && w.2 >= 40.0 && b.zones[b.zone_at(w.1)].safe() && b.zones[b.zone_at(w.1)].reachable).map(|w| w.2).sum();
-    let want_eng = (pf.eng + mexes as f32 / 3.0 + free_deps.iter().filter(|d| d.1 == home_comp).count().min(6) as f32 * 0.5).min(pf.eng_max) as u32 + if float_m || p.power < 0.9 { 4 } else { 0 };
+    let want_eng = (pf.eng + mexes as f32 / 3.0 + free_deps.iter().filter(|d| d.1 == home_comp).count().min(6) as f32 * 0.5).min(pf.eng_max) as u32 + if float_m || p.power < 0.9 { 4 } else { 0 } + (piling * p.income_m / 8.0).min(8.0) as u32;
     let mut eng_count = engineers;
     let land_mass = role_mass[Role::Tank as usize] + role_mass[Role::Arty as usize] + role_mass[Role::Aa as usize];
     let enemy_static: f32 = b.zones.iter().map(|z| z.enemy_static).sum();
     let enemy_aa: f32 = b.zones.iter().map(|z| z.enemy_aa).sum();
-    let budget = (p.mass + p.income_m * 120.0).max(80.0);
+    // In deficit (mass stalling, spending well past income, or energy short), or while saving for
+    // a big project (a factory tier upgrade, a satellite uplink or an experimental under
+    // construction), factories switch to cheaper, lower-tier units of the same role and fewer
+    // lines queue at once, so the recovery or the project gets the mass; floating mass does the
+    // opposite (`LR_AIOFF=flex`).
+    let deficit = stall_m || p.spend_m > p.income_m * 1.4 || p.power < 0.9;
+    let big_project = fac_up > 0 || mine.iter().any(|m| m.uc && (defs.get(m.def).satellite.is_some() || defs.get(m.def).cost.mass > 1800.0));
+    let tight = !off("flex") && (deficit || big_project);
+    let budget = if tight { (p.mass + p.income_m * 40.0).max(60.0) } else { (p.mass + p.income_m * 120.0).max(80.0) };
+    let econ_bias = if tight { -1.0 } else if float_m { 1.0 } else { 0.0 };
     let mut queued = [0.0f32; ROLES];
     let mut committed = 0.0;
+    let harass = if off("harass") { 0.0 } else { pf.harass };
     for m in mine.iter().filter(|m| m.fq == Some(0) && !m.uc && !m.upg) {
         let df = defs.get(m.def);
         if let Some(up) = df.upgrade_id {
@@ -1725,7 +2059,15 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
         let have = |r: Role| role_mass[r as usize] + queued[r as usize];
         let n_of = |r: Role, air: bool| mine.iter().filter(|x| b.info[x.def as usize].role == r && defs.get(x.def).is_air() == air).count() as u32;
         // Higher tiers and longer guns, scaled by how well the type answers what the enemy fields.
-        let tiered = |d: &UnitDef| fm::powf(d.tier as f32, pf.tier_pow) * (b.info[d.idx as usize].range / 40.0).clamp(0.5, 2.0) * b.counter(defs, d);
+        // (Starving the enemy: fast tanks for the task forces.)
+        let fast = |d: &UnitDef| {
+            if b.info[d.idx as usize].role != Role::Tank {
+                return 1.0;
+            }
+            let exp = 0.5 * harass + if b.plan == Plan::Starve { 0.5 } else { 0.0 };
+            fm::powf((d.mv.speed / 4.0).clamp(0.6, 1.8), exp)
+        };
+        let tiered = |d: &UnitDef| fm::powf(d.tier as f32, pf.tier_pow) * (b.info[d.idx as usize].range / 40.0).clamp(0.5, 2.0) * b.counter(defs, d) * fast(d) * fm::powf((d.cost.mass / 150.0).clamp(0.2, 5.0), econ_bias);
         let mut pick: Option<&UnitDef> = None;
         if is_fac(df, true) {
             let scouts = of(Role::Scout);
@@ -1740,9 +2082,9 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
                 pick = scouts.first().copied();
             } else if !carriers.is_empty() && (may_spend || (far_deps && n_of(Role::Transport, true) == 0)) && n_of(Role::Transport, true) + (queued[Role::Transport as usize] > 0.0) as u32 * 9 < want_carriers {
                 pick = carriers.iter().max_by_key(|d| d.transport.as_ref().map_or(0, |t| t.capacity)).copied();
-            } else if !fighters.is_empty() && have(Role::Fighter) < b.enemy_air_peak {
+            } else if !fighters.is_empty() && have(Role::Fighter) < b.enemy_air_peak * (1.0 + 0.5 * (1.0 - pf.harass)) + if b.snipe_risk { 300.0 * (1.0 - pf.harass) } else { 0.0 } {
                 pick = weighted(rng, &fighters, tiered);
-            } else if !bombers.is_empty() && may_spend && strike_ok && have(Role::Bomber) < air_share * (land_mass + 300.0) {
+            } else if !bombers.is_empty() && may_spend && strike_ok && have(Role::Bomber) < (air_share * (land_mass + 300.0)).max(harass * 750.0 * (tick > 3000) as u8 as f32) {
                 pick = weighted(rng, &bombers, tiered);
             }
         } else {
@@ -1752,7 +2094,10 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
             // Past a few builders the army has to keep pace (an Overseer once had a dozen
             // engineers and no army at all at six minutes).
             let army_ok = eng_count < 4 || land_mass + queued[Role::Tank as usize] + queued[Role::Arty as usize] >= 80.0 * eng_count as f32;
-            if eng.is_some() && eng_count < want_eng && (army_ok || off("engcap")) {
+            if want_uplink && eng.is_some_and(|e| e.tier >= 3) && !mine.iter().any(|x| defs.get(x.def).is_engineer() && defs.get(x.def).tier >= 3) {
+                // The uplink needs a T3 engineer: make sure of one even past the usual cap.
+                pick = eng;
+            } else if eng.is_some() && eng_count < want_eng && (army_ok || off("engcap")) {
                 eng_count += 1;
                 pick = eng;
             } else if !scouts.is_empty() && n_of(Role::Scout, false) + (queued[Role::Scout as usize] > 0.0) as u32 * 9 < pf.scouts {
@@ -1777,14 +2122,21 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
             } else if !radar.is_empty() && army_n >= 3 && n_of(Role::Radar, false) + (queued[Role::Radar as usize] > 0.0) as u32 * 9 < (1 + army_n / 12).min(3) {
                 // Mobile radar goes with the army: its guns reach further than its eyes.
                 pick = radar.iter().filter(|d| d.cost.mass < p.income_m * 40.0 + 150.0).max_by_key(|d| d.tier).copied().or(radar.first().copied());
-            } else if (may_produce && committed < p.mass + p.income_m * 30.0) || (land_mass < 200.0 && !stall_m) {
+            } else if (may_produce && committed < p.mass + p.income_m * (if tight { 12.0 } else { 30.0 })) || (land_mass < 200.0 && !stall_m) {
                 // (A first army even when spending runs ahead, but not in a stall: a rusher's
                 // factory used to eat the starting mass before any extractor stood.)
                 // The role the army is shortest of (RNG's production ratios); anti-air follows
                 // the aircraft the enemy was seen with.
                 let all = land_mass + queued[Role::Tank as usize] + queued[Role::Arty as usize] + queued[Role::Aa as usize] + 1.0;
                 let aa = if b.enemy_air_peak > 0.0 { (b.enemy_air_peak / (all + b.enemy_air_peak)).clamp(0.08, 0.4) } else { pf.aa_base };
-                let arty = pf.arty + if pf.adapt && enemy_static > b.enemy_peak { 0.25 } else { 0.0 };
+                // Turrets are artillery's work (sieges, `army`): more guns the more the enemy has dug in.
+                let dug_in = enemy_static / (enemy_static + b.enemy_peak + 300.0);
+                let arty = (pf.arty + 0.25 * dug_in + if pf.adapt && enemy_static > b.enemy_peak { 0.15 } else { 0.0 }).min(0.65);
+                let arty = match b.plan {
+                    Plan::Siege => arty.max(0.45),
+                    Plan::Storm => arty * 0.6,
+                    _ => arty,
+                };
                 let mut wants = [(Role::Tank, 1.0 - aa - arty), (Role::Arty, arty), (Role::Aa, aa)];
                 wants.sort_by(|x, y| (y.1 - have(y.0) / all).total_cmp(&(x.1 - have(x.0) / all)));
                 // Infantry: its share of the army, whatever role each soldier plays in it.
@@ -1815,15 +2167,21 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
             committed += d.cost.mass;
             may_spend &= committed < p.mass + p.income_m * 20.0;
             out.push(Command::Produce { factory: m.id, def: d.idx, count: 1 });
+            b.fac_building.insert(m.id, d.idx);
         }
     }
+    b.fac_building.retain(|id, _| mine.binary_search_by_key(id, |m| m.id).is_ok());
+    b.facs_n = land_facs;
+    b.assist_n = mine.iter().filter(|x| defs.get(x.def).is_engineer() && matches!(x.order, Some(Order::Assist(t)) if mine.binary_search_by_key(&t, |y| y.id).map_or(false, |k| mine[k].fq.is_some()))).count() as u32;
 
     // --- extractor upgrades (M27's upgrade manager): the safest one first, more at once as income grows
     let max_up = 1 + (p.income_m / 25.0) as u32;
     // Not while the enemy army is much bigger than ours: an upgrade costs the mass of a few tanks
     // and pays back in minutes, which a base under attack does not have.
     let outgunned = !off("outgunned") && b.enemy_peak > land_mass * 1.6 + 500.0;
-    if pump_up < max_up && mexes >= pf.mex_up_at && p.income_e > 120.0 && (p.mass > 200.0 || p.spend_m < p.income_m * 1.1) && home_safe && !outgunned {
+    // Storming a beaten enemy: the mass goes into the army, not into upgrades paying back in minutes.
+    let closing = b.plan == Plan::Storm && press > 0.5;
+    if pump_up < max_up && !closing && mexes >= pf.mex_up_at && p.income_e > 120.0 && (p.mass > 200.0 || p.spend_m < p.income_m * 1.1) && home_safe && !outgunned {
         let cand = mine
             .iter()
             .filter(|m| {
@@ -1852,21 +2210,15 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
     b.tries = tries;
 }
 
-/// The point `len` along the walking path from `from` to `to` (straight if nothing is in the way).
-fn walk_along(map: &MapData, occ: &[u8], from: V2, to: V2, len: f32) -> V2 {
-    let straight = |a: V2, b: V2, l: f32| a + (b - a).norm() * a.dist(b).min(l);
-    let target = straight(from, to, len);
-    if line_clear(occ, map.dims(), from, target, WAY_LAND) {
-        let (x, y) = map.cell_of(map.clamp(target));
-        return nearest_free(occ, map.dims(), x, y).map_or(target, |(x, y)| v2((x as f32 + 0.5) * CELL, (y as f32 + 0.5) * CELL));
-    }
-    thread_local!(static SCRATCH: std::cell::RefCell<PathScratch> = Default::default());
-    let path = SCRATCH.with(|sc| find_path(occ, map.dims(), from, to, WAY_LAND, &mut sc.borrow_mut()));
+thread_local!(static SCRATCH: std::cell::RefCell<PathScratch> = Default::default());
+
+/// The point `len` along a path from `from` (`find_path` order: goal first).
+fn at_len(from: V2, path: &[V2], len: f32) -> V2 {
     let (mut at, mut left) = (from, len);
     for &q in path.iter().rev() {
         let d = at.dist(q);
         if d >= left {
-            return straight(at, q, left);
+            return at + (q - at).norm() * left;
         }
         left -= d;
         at = q;
@@ -1874,8 +2226,80 @@ fn walk_along(map: &MapData, occ: &[u8], from: V2, to: V2, len: f32) -> V2 {
     at
 }
 
-/// Depth of the strip kept free in front of a land factory's door.
-const LANE: f32 = 12.0;
+/// Turrets reaching further than this make no wall to keep out of: a heavy battery covers half
+/// the map (the guns have to deal with it).
+const WALL_MAX: f32 = 130.0;
+
+/// The walking path from `from` to `to` round the reach of the turrets `walls` (centre, reach),
+/// if there is a way round; those covering either end are no obstacle (they are what is being
+/// attacked, or the army is in their reach already). Goal first, like `find_path`.
+fn path_round(map: &MapData, occ: &[u8], from: V2, to: V2, walls: &[(V2, f32)]) -> Vec<V2> {
+    let walls: Vec<&(V2, f32)> = walls.iter().filter(|(q, r)| q.dist(from) > r + 4.0 && q.dist(to) > r + 4.0).collect();
+    let dims = map.dims();
+    let path = |grid: &[u8]| SCRATCH.with(|sc| find_path(grid, dims, from, to, WAY_LAND, &mut sc.borrow_mut()));
+    if walls.is_empty() {
+        return path(occ);
+    }
+    let mut grid = occ.to_vec();
+    for (q, r) in walls {
+        let (cx, cy) = map.cell_of(*q);
+        let k = (r / CELL).ceil() as i32 + 1;
+        for y in (cy - k).max(0)..(cy + k + 1).min(dims.1 as i32) {
+            for x in (cx - k).max(0)..(cx + k + 1).min(dims.0 as i32) {
+                if v2((x as f32 + 0.5) * CELL, (y as f32 + 0.5) * CELL).dist(*q) < *r {
+                    grid[y as usize * dims.0 + x as usize] = 1;
+                }
+            }
+        }
+    }
+    let round = path(&grid);
+    if round.first().is_some_and(|q| q.dist(to) < 12.0) {
+        round
+    } else {
+        path(occ)
+    }
+}
+
+/// Depth and width of the exit lane kept free beyond a land factory's ring, on the door side.
+const LANE: f32 = 16.0;
+/// Clearance (cells) kept free of other buildings around every own land/air factory, on top of
+/// its own footprint half: generators and the like used to box factories in.
+const RING: f32 = 2.0 * CELL;
+/// How far apart new land factories are spread, so their rings never overlap.
+const FAC_SPACING: f32 = 14.0;
+
+/// Centre and half-footprint of every own land/air factory, standing or ordered (the no-build
+/// ring around it), and every land factory's exit lane: centre, exit direction, half depth,
+/// half width. Used by `eco`'s `spot` (new buildings) and `army` (idle units standing in one).
+fn factory_rings(defs: &Defs, mine: &[Mine], rally: V2) -> (Vec<(V2, f32)>, Vec<(V2, V2, f32, f32)>) {
+    let half = |d: &UnitDef| d.footprint as f32 * CELL * 0.5;
+    let is_fac = |d: &UnitDef, air: bool| d.is_factory() && !d.shore && d.builds.iter().any(|x| defs.get(*x).is_air() == air && !defs.get(*x).is_structure() && !defs.get(*x).is_naval());
+    let (mut rings, mut lanes) = (vec![], vec![]);
+    let mut add = |pos: V2, d: &UnitDef, to: V2| {
+        if is_fac(d, false) || is_fac(d, true) {
+            rings.push((pos, half(d)));
+        }
+        if is_fac(d, false) {
+            let side = crate::sim::systems::exit_side(pos, Some(to));
+            lanes.push((pos + side * (half(d) + RING + LANE * 0.5), side, LANE * 0.5, half(d) + RING));
+        }
+    };
+    for m in mine {
+        add(m.pos, defs.get(m.def), m.rally.unwrap_or(rally));
+        for (bd, q) in &m.builds {
+            if !mine.iter().any(|x| x.pos == *q && x.def == *bd) {
+                add(*q, defs.get(*bd), rally);
+            }
+        }
+    }
+    (rings, lanes)
+}
+fn in_ring(rings: &[(V2, f32)], q: V2, h: f32) -> bool {
+    rings.iter().any(|(c, half)| (q.x - c.x).abs() < half + RING + h && (q.y - c.y).abs() < half + RING + h)
+}
+fn in_lane_box(lanes: &[(V2, V2, f32, f32)], q: V2, h: f32) -> bool {
+    lanes.iter().any(|(c, side, along, across)| ((q - *c).dot(*side)).abs() < along + h && ((q - *c).dot(side.perp())).abs() < across + h)
+}
 
 fn same(cur: Option<Order>, o: Order) -> bool {
     match (cur, o) {
@@ -1895,6 +2319,14 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
         let (x, y) = map.cell_of(map.clamp(q));
         nearest_free(&map.blocked, map.dims(), x, y).map_or(q, |(x, y)| v2((x as f32 + 0.5) * CELL, (y as f32 + 0.5) * CELL))
     };
+    {
+        // Our land army against the enemy's; little seen of the enemy: assume it has what a player
+        // fields by this time of the game.
+        let own: f32 = mine.iter().filter(|m| !m.uc && !m.hosted && !defs.get(m.def).is_structure() && matches!(b.info[m.def as usize].role, Role::Tank | Role::Arty | Role::Aa)).map(|m| b.info[m.def as usize].threat).sum();
+        let foe = b.enemy_peak.max(0.2 * tick.min(9000) as f32);
+        b.edge = own / (foe + 150.0);
+        b.pick_plan(cx, team);
+    }
     let mut orders: BTreeMap<u32, Order> = BTreeMap::new();
     let mut then: Vec<(u32, Order)> = vec![];
     // An order is only sent when it changes something.
@@ -1944,13 +2376,43 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
     let threat = |m: &Mine| b.info[m.def as usize].threat.max(b.info[m.def as usize].aa * 0.3);
     // Where the army falls back to and gathers: our safe zone closest to the enemy.
     let (_, rally) = b.rally(map, start);
+    // The known enemy commander nearest the rally point (`spot_kill`'s counterpart): long guns in
+    // reach and, once in a while, a bomber strike go all out for it (`LR_AIOFF=snipe`).
+    let commander_seen: Option<(u32, Seen)> = if off("snipe") {
+        None
+    } else {
+        b.memory
+            .iter()
+            .filter(|(_, s)| s.known && s.team != TEAM_HOSTILE && cx.defs.factions.iter().any(|f| f.commander == Some(s.def)))
+            .min_by(|(ida, sa), (idb, sb)| (sa.pos.dist(rally), **ida).partial_cmp(&(sb.pos.dist(rally), **idb)).unwrap())
+            .map(|(id, s)| (*id, *s))
+    };
     // Land factories send what they finish there (the order the march gives new units anyway), so a
     // transport assisting one carries it (`ai.rs` stops engineers and the like coming out).
     let land_facs: Vec<&Mine> = mine.iter().filter(|m| !m.uc && m.fq.is_some() && defs.get(m.def).builds.iter().any(|x| !defs.get(*x).is_air() && !defs.get(*x).is_structure())).collect();
     if !off("rally") {
         for f in &land_facs {
-            if f.rally.map_or(true, |r| r.dist(rally) > 5.0) {
-                out.push(Command::Orders { ids: vec![f.id], orders: vec![Order::AttackMove(rally)], queue: false });
+            let d = defs.get(f.def);
+            // A forward factory rallies towards the front from its own zone instead of pulling
+            // reinforcements all the way back to the main rally point.
+            let forward = f.pos.dist(start) > 45.0;
+            let base = if forward { b.zones[b.zone_at(f.pos)].pos + b.fwd * 10.0 } else { rally };
+            // At least 20 past the ring and lane, so finished units do not loiter at the door.
+            let side = crate::sim::systems::exit_side(f.pos, Some(base));
+            let clear = d.footprint as f32 * CELL * 0.5 + RING + LANE + 20.0;
+            let target = if f.pos.dist(base) >= clear { base } else { f.pos + side * clear };
+            if f.rally.map_or(true, |r| r.dist(target) > 5.0) {
+                out.push(Command::Orders { ids: vec![f.id], orders: vec![Order::AttackMove(target)], queue: false });
+            }
+        }
+    }
+    if !off("lanes") {
+        // An idle land unit (not an engineer, still inside a factory's ring or lane) is walked
+        // out, so the next one leaving the factory is not blocked by it.
+        let (rings, lanes) = factory_rings(defs, mine, rally);
+        for m in live.iter().filter(|m| !defs.get(m.def).is_engineer() && !defs.get(m.def).is_air() && m.orders == 0 && !b.boarding.contains_key(&m.id)) {
+            if in_ring(&rings, m.pos, 0.5) || in_lane_box(&lanes, m.pos, 0.5) {
+                go(&mut orders, m, Order::Move(rally));
             }
         }
     }
@@ -2038,18 +2500,139 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
     }
     b.hunted = hunted;
     needs.sort_by(|x, y| y.0.total_cmp(&x.0));
+
+    // --- task forces: a few units each (the fast ones first, a handful of infantry along to take
+    // buildings over) go for weakly held enemy zones away from the main attack: extractors,
+    // outposts. They take what they find there, go on to the next such zone near it, and fall
+    // back when they meet more than they can take on (that zone is then left alone a while).
+    // Zone defence does not pick them apart, and the main army leaves such zones to them.
+    let main_target = if let Phase::Attack(zi) = b.phase { Some(zi) } else { None };
+    let committed_now = |id: u32| attacking && (b.body.contains(&id) || b.joiners.contains(&id));
+    for t in b.tasks.iter_mut() {
+        t.units.retain(|id| free.iter().any(|m| m.id == *id) && !committed_now(*id));
+    }
+    // (A task force that is gone leaves its zone alone for two minutes at most.)
+    for t in b.tasks.iter_mut().filter(|t| t.units.is_empty()) {
+        t.until = t.until.min(tick + 1200);
+    }
+    b.tasks.retain(|t| tick < t.until);
+    let in_task = |b: &Brain, id: u32| b.tasks.iter().any(|t| t.units.contains(&id));
+    // How hard the profile raids right now (0 = never under this, `LR_AIOFF=harass` holds it there).
+    let harass = if off("harass") { 0.0 } else { pf.harass };
+    // Zones a task force could take (zone, need): known prizes, weakly held, away from the main
+    // attack. Needs less the more aggressive the profile: smaller, faster hit-and-run groups.
+    let task_zone = |b: &Brain, from: V2, pool: f32, near: Option<V2>| -> Option<(usize, f32)> {
+        let mt = main_target.map(|zi| b.zones[zi].pos);
+        (0..b.zones.len())
+            .filter_map(|i| {
+                let z = &b.zones[i];
+                let base = z.base.is_some_and(|o| game.players[o as usize].alive && hostile(team, game.players[o as usize].team));
+                if !z.reachable || base || z.boss || z.prize <= 0.0 || Some(i) == main_target || mt.is_some_and(|q| q.dist(z.pos) < 80.0) || b.tasks.iter().any(|t| t.zone == i) || near.is_some_and(|q| q.dist(z.pos) > 150.0) {
+                    return None;
+                }
+                let def = b.defence(z);
+                let need = (def * (2.5 - 0.7 * harass) + 400.0 - 200.0 * harass).max(600.0 - 250.0 * harass);
+                (need <= pool).then(|| (b.worth(cx, team, z) / (60.0 + from.dist(z.pos)) / (1.0 + def / 200.0), i, need))
+            })
+            .max_by(|x, y| x.0.total_cmp(&y.0).then(y.1.cmp(&x.1)))
+            .map(|x| (x.1, x.2))
+    };
+    if pf.tasks > 0 && !off("tasks") && b.kill == 0 && tick > (1800.0 - 900.0 * harass) as u32 {
+        let active = b.tasks.iter().filter(|t| !t.units.is_empty()).count() as u32;
+        // Only what waits at the rally point, and never more than a third of it (more, the more
+        // aggressive the profile).
+        let pool: Vec<&Mine> = free.iter().filter(|m| m.pos.dist(rally) < 60.0 && !committed_now(m.id) && !in_task(b, m.id) && !b.party.contains(&m.id) && !b.raiders.contains(&m.id) && b.info[m.def as usize].role == Role::Tank).copied().collect();
+        let pool_force: f32 = pool.iter().map(|m| threat(m)).sum();
+        if active < pf.tasks + (2.0 * harass).round() as u32 + if b.plan == Plan::Starve { 2 } else { 0 } && pool_force >= 900.0 - 500.0 * harass {
+            if let Some((zi, need)) = task_zone(b, rally, pool_force * (0.33 + 0.17 * harass), None) {
+                let mut cands = pool.clone();
+                cands.sort_by(|x, y| (b.info[x.def as usize].infantry, -b.info[x.def as usize].speed, x.id).partial_cmp(&(b.info[y.def as usize].infantry, -b.info[y.def as usize].speed, y.id)).unwrap());
+                let (mut got, mut units, mut foot) = (0.0, vec![], 0);
+                for m in cands {
+                    let inf = b.info[m.def as usize];
+                    if inf.infantry {
+                        // A few riflemen along to take the buildings over.
+                        if game.infantry_capture && foot < 3 && got >= need {
+                            foot += 1;
+                            units.push(m.id);
+                        }
+                    } else if got < need && units.len() < 8 {
+                        got += threat(m);
+                        units.push(m.id);
+                    }
+                }
+                if got >= need {
+                    b.tasks.push(Task { zone: zi, units, until: tick + 3000 });
+                    b.tasks_sent += 1;
+                }
+            }
+        }
+    }
+    for k in 0..b.tasks.len() {
+        if b.tasks[k].units.is_empty() {
+            continue;
+        }
+        let group: Vec<&Mine> = free.iter().filter(|m| b.tasks[k].units.contains(&m.id)).copied().collect();
+        let force: f32 = group.iter().map(|m| threat(m)).sum();
+        let gc = group.iter().fold(v2(0.0, 0.0), |a, m| a + m.pos) * (1.0 / group.len() as f32);
+        let zi = b.tasks[k].zone;
+        let z = &b.zones[zi];
+        let done = b.worth(cx, team, z) <= 0.0 && tick - z.seen < 50;
+        if enemy_near(gc, 50.0) > force * 1.2 + 30.0 {
+            // Too much for us: back home, and that zone is left alone for two minutes.
+            for m in &group {
+                go(&mut orders, m, Order::Move(rally));
+            }
+            b.tasks[k].units.clear();
+            b.tasks[k].until = tick + 1200;
+            b.tasks_lost += 1;
+            continue;
+        }
+        if done {
+            b.tasks_won += 1;
+            match task_zone(b, gc, force, Some(gc)) {
+                Some((next, _)) => {
+                    b.tasks[k].zone = next;
+                    b.tasks[k].until = b.tasks[k].until.max(tick + 1200);
+                }
+                None => {
+                    b.tasks[k].units.clear();
+                    b.tasks[k].until = tick;
+                    continue;
+                }
+            }
+        }
+        let goal = b.zones[b.tasks[k].zone].enemy_pos;
+        // Together: those running ahead wait for the rest.
+        let lead = gc.dist(goal);
+        for m in &group {
+            if m.pos.dist(gc) > 25.0 && m.pos.dist(goal) < lead - 15.0 && lead > 60.0 {
+                go(&mut orders, m, Order::Move(free_at(gc)));
+            } else {
+                go(&mut orders, m, Order::AttackMove(goal));
+            }
+        }
+    }
+    free.retain(|m| !b.tasks.iter().any(|t| t.units.contains(&m.id)));
+
     // The attacking body and its reinforcements are not picked apart for these (only home's own
     // defence may call them): every scout in one of our zones used to take a few, the body melted
     // away and the attack fell back.
     let committed = |m: &Mine| attacking && (b.body.contains(&m.id) || b.joiners.contains(&m.id));
+    let dbg = std::env::var("LR_AIDEBUG").ok().map(|v| v.parse::<u8>().unwrap_or(0)) == Some(me) && tick % 300 < 10;
     for (prio, need, at) in needs {
         let home_need = prio >= 1.0e6;
         let mut got = 0.0;
+        let mut n = 0;
         while got < need && !free.is_empty() {
             let Some(k) = (0..free.len()).filter(|&k| home_need || !committed(free[k])).min_by(|&x, &y| free[x].pos.dist(at).total_cmp(&free[y].pos.dist(at))) else { break };
             let m = free.swap_remove(k);
             got += threat(m);
+            n += 1;
             go(&mut orders, m, Order::AttackMove(at));
+        }
+        if dbg {
+            eprintln!("t={} need prio {:.0} need {:.0} at {:.0},{:.0} d_rally {:.0} got {:.0} ({} units)", tick / 10, prio, need, at.x, at.y, at.dist(rally), got, n);
         }
     }
 
@@ -2317,7 +2900,7 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
                 b.ops[3 + ways[wi].0 as usize] += 1;
                 b.note += &format!(" {} {} by {} to {:.0},{:.0}", if group.is_empty() { "ferry" } else { "landing" }, sent.len(), ["air", "amphibious", "land"][ways[wi].0 as usize], at.x, at.y);
                 b.landing = Some(Landing { troops: sent, carriers, until: tick + 1500 });
-                b.landing_next = tick + (2400.0 / (0.5 + pf.landing)) as u32;
+                b.landing_next = tick + (2400.0 / (0.5 + pf.landing) * (1.3 - 0.6 * harass)) as u32;
             }
         } else {
             // Nothing worth a landing now: look again in a while.
@@ -2382,7 +2965,12 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
     b.body.retain(|id| main.iter().any(|m| m.id == *id));
     b.joiners.retain(|id| main.iter().any(|m| m.id == *id));
     let total: f32 = main.iter().map(|m| threat(m)).sum();
-    let min_force = pf.min_force * (1.0 + 0.4 * b.wave as f32).min(4.0);
+    let press = b.press();
+    let min_force = pf.min_force * (1.0 + 0.4 * b.wave as f32).min(4.0) * (1.0 - 0.6 * press);
+    // Ahead, the army is slower to fall back and asks less superiority of each attack.
+    let k_atk = atk_scale(me);
+    let min_force = min_force * k_atk;
+    let pf = &Profile { retreat: pf.retreat * (1.0 - 0.3 * press), attack: pf.attack * (1.0 - 0.35 * press) * k_atk, ..*pf };
     let sum = |v: &[&Mine]| v.iter().map(|m| threat(m)).sum::<f32>();
     let within = |v: &[&Mine], at: V2, r: f32| v.iter().filter(|m| m.pos.dist(at) < r).map(|m| threat(m)).sum::<f32>();
     let mid = |v: &[&Mine]| free_at(v.iter().fold(v2(0.0, 0.0), |a, m| a + m.pos * threat(m).max(1.0)) * (1.0 / v.iter().map(|m| threat(m).max(1.0)).sum::<f32>().max(1.0)));
@@ -2396,6 +2984,8 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
         if back || (m.pos.dist(rally) > 60.0 && still(m) && !busy(m)) { Order::Move(rally) } else { Order::AttackMove(rally) }
     };
     let mut centre = rally;
+    // Guns the battery (below) gave their orders.
+    let mut bat_ids: Vec<u32> = vec![];
     if let (true, Some(s)) = (b.kill != 0 && !main.is_empty(), b.memory.get(&b.kill).copied()) {
         // M27's commander kill: everything on the enemy commander. The army counts as attacking
         // the commander's zone, so when the commander is lost from view (or dead) it carries on
@@ -2443,9 +3033,11 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
             if body.is_empty() {
                 b.phase = Phase::Gather;
                 b.wave += 1;
-            } else if rout || (tick >= b.commit && b.doubt >= 8) {
+                atk_end(&mut b.atk, &mut b.atk_force, b.atk_took, 0.0);
+            } else if rout || (tick >= b.commit && b.doubt >= 8 + (8.0 * press) as u32) {
                 b.phase = Phase::Retreat(tick + 400);
                 b.wave += 1;
+                atk_end(&mut b.atk, &mut b.atk_force, b.atk_took, force);
                 // Thrown back from the same zone again and again: try somewhere else for a while.
                 b.lost = (zi, if b.lost.0 == zi { b.lost.1 + 1 } else { 1 });
                 if b.lost.1 >= 3 {
@@ -2455,10 +3047,14 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
             } else if cleared || !z.reachable {
                 if cleared {
                     b.lost = (zi, 0);
+                    b.atk_took += 1;
                 }
                 b.phase = match b.next_target(cx, team, centre, coming, &Profile { attack: pf.attack * b.nerve, ..*pf }) {
                     Some(t) => Phase::Attack(t),
-                    None => Phase::Gather,
+                    None => {
+                        atk_end(&mut b.atk, &mut b.atk_force, b.atk_took, force);
+                        Phase::Gather
+                    }
                 };
                 b.best = (f32::MAX, tick);
                 b.pushes = 0;
@@ -2485,6 +3081,7 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
                             None => {
                                 b.phase = Phase::Retreat(tick + 300);
                                 b.wave += 1;
+                                atk_end(&mut b.atk, &mut b.atk_force, b.atk_took, force);
                             }
                         }
                     }
@@ -2505,11 +3102,22 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
                 let ready = within(&main, rally, room);
                 // Units in a fight far away (artillery shelling a base) do not hold the next attack up.
                 let away: f32 = main.iter().filter(|m| m.pos.dist(rally) > room + 20.0 && still(m) && busy(m)).map(|m| threat(m)).sum();
-                b.note += &format!(" at rally {:.0} need {:.0} nerve {:.2}", ready, min_force, nerve);
-                if ready >= min_force && ready >= 0.4 * (total - away) && tick >= b.calm {
+                b.note += &format!(" at rally {:.0} need {:.0} nerve {:.2} edge {:.2}", ready, min_force, nerve, b.edge);
+                if std::env::var("LR_AIDEBUG").ok().map(|v| v.parse::<u8>().unwrap_or(0)) == Some(me) && tick % 300 < 10 {
+                    let mut h = String::new();
+                    for m in &main {
+                        let o = match m.order { Some(Order::Move(q)) => format!("M{:.0}", q.dist(rally)), Some(Order::AttackMove(q)) => format!("A{:.0}", q.dist(rally)), Some(Order::Attack(_)) => "T".into(), None => "-".into(), _ => "?".into() };
+                        h += &format!(" {}:{:.0}{}{}", defs.get(m.def).id, m.pos.dist(rally), o, if busy(m) { "*" } else { "" });
+                    }
+                    eprintln!("t={} gather rally {:.0},{:.0} room {:.0} main:{}", tick / 10, rally.x, rally.y, room, h);
+                }
+                if ready >= min_force && ready >= pf.muster * (1.0 - 0.5 * press) * k_atk.min(1.0) * (total - away) && (tick >= b.calm || press > 0.5) {
                     if let Some(t) = b.pick_target(cx, team, rally, ready, &eager) {
                         b.nerve = nerve;
                         b.phase = Phase::Attack(t);
+                        b.atk[0] += 1;
+                        b.atk_force = ready;
+                        b.atk_took = 0;
                         b.best = (f32::MAX, tick);
                         b.pushes = 0;
                         b.commit = tick + 600;
@@ -2530,15 +3138,56 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
                 } else if (hz, hn) != (zi, next) {
                     b.hop = (zi, next, tick);
                 }
-                let dest = if next != zi { b.zones[next].pos } else { b.zones[zi].enemy_pos };
+                // The battery: the body's artillery (not infantry), which keeps back at its own long
+                // range and fires as one on what matters most (below), instead of walking in the
+                // ranks into the turrets' reach.
+                let gun = |m: &Mine| {
+                    let i = b.info[m.def as usize];
+                    i.role == Role::Arty && !i.infantry && !off("battery")
+                };
+                let battery: Vec<&Mine> = body.iter().filter(|m| gun(m)).copied().collect();
                 // Bounds: the body moves from step to step, and the next step is only taken once
                 // most of it stands at this one (units busy shooting at something far off do not
                 // count), so fast units wait for slow ones and the army arrives as one.
                 let marching: Vec<&Mine> = body.iter().filter(|m| !busy(m)).copied().collect();
                 // Where the march is: the plain mean of the marching units, artillery left out (it
                 // stays behind on purpose; weighted by worth one heavy gun would drag it back).
-                let front: Vec<&Mine> = marching.iter().filter(|m| !b.info[m.def as usize].indirect).copied().collect();
+                let front: Vec<&Mine> = marching.iter().filter(|m| !b.info[m.def as usize].indirect && !gun(m)).copied().collect();
                 let mc = if front.is_empty() { centre } else { free_at(front.iter().fold(v2(0.0, 0.0), |a, m| a + m.pos) * (1.0 / front.len() as f32)) };
+                // Turrets the march can keep out of the reach of: (where, reach + margin, threat, id).
+                let walls: Vec<(V2, f32, f32, u32)> = b
+                    .memory
+                    .iter()
+                    .filter(|(_, s)| s.structure && !s.air && b.info[s.def as usize].threat > 0.0 && b.info[s.def as usize].range > 0.0 && b.info[s.def as usize].range <= WALL_MAX)
+                    .map(|(id, s)| (s.pos, b.info[s.def as usize].range + 8.0, b.info[s.def as usize].threat, *id))
+                    .collect();
+                let wall_at = |q: V2| walls.iter().filter(|w| w.0.dist(q) < w.1).map(|w| w.2).sum::<f32>();
+                let rings: Vec<(V2, f32)> = if off("bypass") { vec![] } else { walls.iter().map(|w| (w.0, w.1)).collect() };
+                // In the target zone the march heads for the softest thing there worth having, not
+                // for the middle (where the turrets stand): undefended extractors and factories
+                // first, the turrets' own ground last (a way round the defences, not through them).
+                let dest = if next != zi {
+                    b.zones[next].pos
+                } else if off("soft") {
+                    b.zones[zi].enemy_pos
+                } else {
+                    let score = |id: u32, s: &Seen| {
+                        let inf = b.info[s.def as usize];
+                        let cover: f32 = walls.iter().filter(|w| w.3 != id && w.0.dist(s.pos) < w.1).map(|w| w.2).sum();
+                        inf.mass * if inf.threat > 0.0 { 0.6 } else { 1.0 } / (1.0 + cover / (0.15 * force + 100.0)) / (60.0 + mc.dist(s.pos))
+                    };
+                    let cands: Vec<(f32, u32, V2)> = b.memory.iter().filter(|(_, s)| s.structure && b.zone_at(s.pos) == zi).map(|(id, s)| (score(*id, s), *id, s.pos)).collect();
+                    let best = cands.iter().copied().max_by(|x, y| x.0.total_cmp(&y.0).then(y.1.cmp(&x.1)));
+                    // The one picked stays while it is not far worse than the best (no swinging).
+                    let kept = cands.iter().copied().find(|c| (zi, c.1) == b.soft).filter(|c| best.map_or(true, |x| c.0 >= 0.7 * x.0));
+                    match kept.or(best) {
+                        Some(c) => {
+                            b.soft = (zi, c.1);
+                            c.2
+                        }
+                        None => b.zones[zi].enemy_pos,
+                    }
+                };
                 // The enemy units the body is up against: in sight or on radar within the reach of
                 // most of its guns (not of the one heavy battery with it), and enough of them to
                 // matter: a lone scout does not stop the march, the guns take it on the way.
@@ -2552,12 +3201,68 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
                 let r = 14.0 + (body.len() as f32).sqrt() * 2.5;
                 // (With every unit busy firing, the whole body counts: an empty count used to read
                 // as "arrived", and the step ran ahead to the target while the body stood far behind.)
-                let pace: &[&Mine] = if marching.is_empty() { &body } else { &marching };
+                // (The battery keeps back on purpose: it does not hold the bounds up.)
+                let ranks: Vec<&Mine> = marching.iter().filter(|m| !gun(m)).copied().collect();
+                let pace: &[&Mine] = if !ranks.is_empty() { &ranks } else if marching.is_empty() { &body } else { &marching };
                 let at_step = pace.iter().filter(|m| m.pos.dist(b.step) < r).count() as f32 >= 0.6 * pace.len() as f32;
                 let left = b.step.dist(dest);
+                // Siege: when the next bound would take the body into the reach of turrets worth
+                // having a battery for, it stops short of it, out of their reach, and the battery
+                // shells them (concentrated, below); it goes in once they are down, or after two
+                // minutes in which none fell (four in all), or when the battery is gone.
+                let walk = |from: V2, len: f32| if off("walk") { free_at(from + (dest - from).norm() * from.dist(dest).min(len)) } else { at_len(from, &path_round(map, &cx.nav.occ, from, dest, &rings), len) };
+                let mut hold = false;
+                if !off("siege") && battery.len() >= if b.plan == Plan::Siege { 1 } else { 2 } && foes.is_empty() && left > 3.0 && !off("bounds") {
+                    let probe = walk(b.step, BOUND);
+                    let w = wall_at(probe).max(wall_at(b.step));
+                    if w >= 0.03 * force + 60.0 {
+                        let sg = &mut b.siege;
+                        let fresh = sg.zone != zi || tick > sg.last + 600;
+                        if fresh {
+                            *sg = Siege { zone: zi, since: tick, eased: tick, wall: w, last: tick, stormed: false };
+                        } else {
+                            if w < sg.wall - 1.0 {
+                                sg.eased = tick;
+                            }
+                            sg.wall = w;
+                            sg.last = tick;
+                            if tick > sg.eased + 1200 || tick > sg.since + 2400 {
+                                sg.stormed = true;
+                            }
+                        }
+                        b.sieges += fresh as u32;
+                        if !b.siege.stormed {
+                            hold = true;
+                            // Waiting for the guns is no stalemate.
+                            b.best.1 = tick;
+                            if wall_at(b.step) > 0.0 {
+                                // Out of their reach again, back from the nearest of them.
+                                let near = walls.iter().filter(|w| w.0.dist(b.step) < w.1).min_by(|x, y| x.0.dist(b.step).total_cmp(&y.0.dist(b.step)).then(x.3.cmp(&y.3))).copied();
+                                if let Some(w0) = near {
+                                    let away = if (mc - w0.0).len2() > 1.0 { (mc - w0.0).norm() } else { b.fwd * -1.0 };
+                                    b.step = free_at(w0.0 + away * (w0.1 + 6.0));
+                                    b.step_tick = tick;
+                                }
+                            } else if at_step {
+                                // As far as it can go without coming into reach.
+                                for f in [0.75, 0.5, 0.25] {
+                                    let q = walk(b.step, BOUND * f);
+                                    if wall_at(q) <= 0.0 {
+                                        b.step = q;
+                                        b.step_tick = tick;
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if hold {
+                    b.note += &format!(" siege {:.0} for {}s", b.siege.wall, (tick - b.siege.since) / 10);
+                }
                 if off("bounds") {
                     b.step = dest;
-                } else if foes.is_empty() && left > 3.0 && (at_step || tick > b.step_tick + 300) {
+                } else if !hold && foes.is_empty() && left > 3.0 && (at_step || tick > b.step_tick + 300) {
                     // After a timeout (someone stuck) the next bound starts from where the body is,
                     // so the step never runs away from it.
                     let from = if at_step { b.step } else { mc };
@@ -2565,7 +3270,8 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
                     // cliff put the step on the far side, the body took the long way round, the
                     // timeout re-based the step from wherever it then stood, and the army swung
                     // to and fro for ten minutes (seen on a river map, Zones against Zones).
-                    b.step = if off("walk") { free_at(from + (dest - from).norm() * from.dist(dest).min(BOUND)) } else { walk_along(map, &cx.nav.occ, from, dest, BOUND) };
+                    // Round the turrets' reach where there is a way round (`path_round`).
+                    b.step = walk(from, BOUND);
                     b.step_tick = tick;
                 }
                 b.note += &format!(" to target {:.0} step {:.0} at step {} foes {} pushes {}", mc.dist(b.zones[zi].pos), mc.dist(b.step), at_step, foes.len(), b.pushes);
@@ -2584,7 +3290,7 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
                     let ahead = if (dest - b.step).len2() > 1.0 { (dest - b.step).norm() } else { b.fwd };
                     let across = ahead.perp();
                     let eyes = |m: &Mine| b.info[m.def as usize].eyes >= b.info[m.def as usize].range * 1.3 + 30.0;
-                    let mut rows: Vec<&Mine> = body.iter().filter(|m| !eyes(m)).copied().collect();
+                    let mut rows: Vec<&Mine> = body.iter().filter(|m| !eyes(m) && !gun(m)).copied().collect();
                     rows.sort_by(|x, y| (b.info[x.def as usize].range, x.id).partial_cmp(&(b.info[y.def as usize].range, y.id)).unwrap());
                     let cols = (rows.len() as f32).sqrt().ceil().max(1.0) as usize * 2;
                     for (k, m) in rows.iter().enumerate() {
@@ -2592,21 +3298,21 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
                         let at = map.clamp(b.step + across * (c * 3.0) - ahead * (r * 4.0));
                         go(&mut orders, m, if push && b.info[m.def as usize].role == Role::Tank && !b.info[m.def as usize].infantry { Order::Move(at) } else { Order::AttackMove(at) });
                     }
-                    let scouts: Vec<&Mine> = body.iter().filter(|m| eyes(m)).copied().collect();
+                    let scouts: Vec<&Mine> = body.iter().filter(|m| eyes(m) && !gun(m)).copied().collect();
                     for (k, m) in scouts.iter().enumerate() {
                         let c = k as f32 - (scouts.len() as f32 - 1.0) * 0.5;
                         go(&mut orders, m, Order::AttackMove(free_at(b.step + ahead * 16.0 + across * (c * 8.0))));
                     }
-                    // Wrecks of units on the road (blasts shove them aside) are shelled by whatever reaches
-                    // them from where it stands, a few guns per spot, while scavengers are on their way.
+                    // Wrecks of units on the road (blasts shove them aside) are shelled by any armed unit that reaches
+                    // them from where it stands (tanks, guns, infantry), a few per spot, while scavengers are on their way.
                     if b.choke.clogged && tick > b.choke.since + 200 {
                         for (spot, _) in b.choke.spots.iter().filter(|s| s.1).take(3) {
                             let mut guns: Vec<&Mine> = body.iter().filter(|m| {
                                 let i = &b.info[m.def as usize];
                                 let d = m.pos.dist(*spot);
-                                matches!(i.role, Role::Tank | Role::Arty) && !i.infantry && d < i.range * 0.9 && d > 14.0
+                                i.threat > 0.0 && i.role != Role::Aa && d < i.range * 0.9 && d > if i.indirect { 14.0 } else { 3.0 }
                             }).copied().collect();
-                            guns.truncate(4);
+                            guns.truncate(6);
                             for m in guns {
                                 go(&mut orders, m, Order::AttackGround { pos: *spot, radius: 2.0 });
                             }
@@ -2624,7 +3330,7 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
                     }
                     let fc = fc * (1.0 / w.max(1.0));
                     let to_us = if (centre - fc).len2() > 1.0 { (centre - fc).norm() } else { b.fwd * -1.0 };
-                    let mut lineup: Vec<&Mine> = body.clone();
+                    let mut lineup: Vec<&Mine> = body.iter().filter(|m| !gun(m)).copied().collect();
                     lineup.sort_by(|x, y| ((x.pos - fc).dot(to_us.perp()), x.id).partial_cmp(&((y.pos - fc).dot(to_us.perp()), y.id)).unwrap());
                     let n = lineup.len();
                     let span = (0.15 * n as f32).min(1.6);
@@ -2684,10 +3390,119 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
                     }
                     b.acts[0] += focused;
                 }
+                // The battery: every gun fires on the target that matters most for its worth and
+                // how fast they kill it (turrets in the way first, then enemy guns, then what
+                // reaches the body), as many on it as kill it in ten seconds, all of them if they
+                // do not; each from a spot at its own long range, out of the reach of other turrets
+                // and enemy units where there is one. Guns with nothing to do keep behind the body.
+                if !battery.is_empty() {
+                    let ahead = if foes.is_empty() { if (dest - b.step).len2() > 1.0 { (dest - b.step).norm() } else { b.fwd } } else {
+                        let fc = foes.iter().fold(v2(0.0, 0.0), |a, (_, s)| a + s.pos) * (1.0 / foes.len() as f32);
+                        if (fc - mc).len2() > 1.0 { (fc - mc).norm() } else { b.fwd }
+                    };
+                    let probe = b.step + ahead * BOUND;
+                    let exposed = |q: V2| wall_at(q) + b.memory.values().filter(|s| s.known && !s.air && !s.structure && b.info[s.def as usize].threat > 0.0 && s.pos.dist(q) < b.info[s.def as usize].range + 8.0).map(|s| b.info[s.def as usize].threat).sum::<f32>();
+                    let reach_max = battery.iter().map(|g| b.info[g.def as usize].range).fold(0.0, f32::max);
+                    let mut targets: Vec<(f32, u32, Seen, f32)> = vec![];
+                    for (id, s) in b.memory.iter().filter(|(_, s)| !s.air && (s.known || s.structure)) {
+                        let inf = b.info[s.def as usize];
+                        if (!s.structure && inf.threat <= 0.0) || s.pos.dist(mc) > reach_max + 60.0 {
+                            continue;
+                        }
+                        let hp = census.get(*id).map_or(0.0, |c| c.hp);
+                        if hp <= 0.0 {
+                            continue;
+                        }
+                        let mut v = inf.threat.max(inf.mass * 0.3);
+                        if s.structure {
+                            v *= if inf.threat > 0.0 { 2.0 } else { 0.4 };
+                            // The turrets holding the march up count most.
+                            if inf.threat > 0.0 && (s.pos.dist(probe) < inf.range + 8.0 || s.pos.dist(b.step) < inf.range + 8.0) {
+                                v *= 2.0;
+                            }
+                        } else if inf.indirect {
+                            v *= 1.5;
+                        }
+                        if s.pos.dist(mc) < inf.range + 10.0 {
+                            v *= 1.5;
+                        }
+                        targets.push((v / hp.max(50.0), *id, *s, hp));
+                    }
+                    targets.sort_by(|x, y| y.0.total_cmp(&x.0).then(x.1.cmp(&y.1)));
+                    let mut guns: Vec<&Mine> = battery.clone();
+                    let mut lay = |g: &Mine, id: u32, t: &Seen, orders: &mut BTreeMap<u32, Order>, then: &mut Vec<(u32, Order)>| {
+                        let gi = b.info[g.def as usize];
+                        let o = if t.known { Order::Attack(id) } else { Order::AttackGround { pos: t.pos, radius: 1.5 } };
+                        if g.pos.dist(t.pos) < gi.range * 0.93 && g.pos.dist(t.pos) > 10.0 {
+                            if same(g.order, o) {
+                                orders.remove(&g.id);
+                            } else {
+                                b.salvos += 1;
+                                orders.insert(g.id, o);
+                            }
+                            return;
+                        }
+                        // Into reach from the safest side near the one it comes from.
+                        let base = if (g.pos - t.pos).len2() > 1.0 { (g.pos - t.pos).norm() } else { ahead * -1.0 };
+                        let mut slot = (f32::MAX, t.pos);
+                        for (k, a) in [0.0f32, 0.35, -0.35, 0.7, -0.7].iter().enumerate() {
+                            let dir = v2(base.x * fm::cos(*a) - base.y * fm::sin(*a), base.x * fm::sin(*a) + base.y * fm::cos(*a));
+                            let q = free_at(t.pos + dir * gi.range * 0.88);
+                            let cost = exposed(q) + k as f32;
+                            if cost < slot.0 {
+                                slot = (cost, q);
+                            }
+                        }
+                        if !matches!(g.order, Some(Order::Move(q)) if q.dist(slot.1) < 10.0) {
+                            orders.insert(g.id, Order::Move(slot.1));
+                            then.push((g.id, o));
+                        } else {
+                            orders.remove(&g.id);
+                        }
+                    };
+                    let mut first: Option<(u32, Seen)> = None;
+                    for (_, id, t, hp) in targets.iter().take(4) {
+                        if guns.is_empty() {
+                            break;
+                        }
+                        let mut fire = 0.0;
+                        guns.sort_by(|x, y| (x.pos.dist(t.pos), x.id).partial_cmp(&(y.pos.dist(t.pos), y.id)).unwrap());
+                        let mut took = vec![];
+                        guns.retain(|g| {
+                            let gi = b.info[g.def as usize];
+                            if fire >= hp / 10.0 || g.pos.dist(t.pos) > gi.range + 60.0 {
+                                return true;
+                            }
+                            fire += gi.dps;
+                            took.push(*g);
+                            false
+                        });
+                        if !took.is_empty() {
+                            first.get_or_insert((*id, *t));
+                        }
+                        for g in took {
+                            lay(g, *id, t, &mut orders, &mut then);
+                        }
+                    }
+                    let across = ahead.perp();
+                    for (k, g) in guns.iter().enumerate() {
+                        match first {
+                            // Spare guns that reach it join the main target: fire is concentrated.
+                            Some((id, t)) if g.pos.dist(t.pos) < b.info[g.def as usize].range + 60.0 => lay(g, id, &t, &mut orders, &mut then),
+                            _ => {
+                                let back = (b.info[g.def as usize].range * 0.35).clamp(10.0, 60.0);
+                                let c = k as f32 - (guns.len() as f32 - 1.0) * 0.5;
+                                go(&mut orders, g, Order::AttackMove(free_at(mc - ahead * back + across * (c * 4.0))));
+                            }
+                        }
+                    }
+                    bat_ids = battery.iter().map(|g| g.id).collect();
+                }
                 // Reinforcements: gather, set out as a group, merge on arrival.
                 for m in &joiners {
                     if m.pos.dist(centre) < 40.0 {
                         b.body.push(m.id);
+                        b.atk_force += (b.atk_force > 0.0) as u8 as f32 * threat(m);
                     } else {
                         go(&mut orders, m, Order::AttackMove(centre));
                     }
@@ -2695,13 +3510,14 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
                 b.joiners.retain(|id| !b.body.contains(id));
                 let ready: Vec<&&Mine> = reserve.iter().filter(|m| m.pos.dist(rally) < 40.0).collect();
                 let ready_force: f32 = ready.iter().map(|m| threat(m)).sum();
-                if ready_force >= (force * 0.25).max(min_force * 0.5).min(3000.0) {
+                if ready_force >= ((force * 0.25).max(min_force * 0.5) * (1.0 - 0.5 * press)).min(3000.0) {
                     b.joiners.extend(ready.iter().map(|m| m.id));
                 }
                 for m in &reserve {
                     // Set down by a carrier next to the body, or caught up with it: part of it now.
                     if m.pos.dist(centre) < 30.0 {
                         b.body.push(m.id);
+                        b.atk_force += (b.atk_force > 0.0) as u8 as f32 * threat(m);
                     } else if m.pos.dist(rally) > 80.0 && m.pos.dist(centre) < m.pos.dist(rally) {
                         // Out in the field, nearer the body than home (let go for a moment by home
                         // defence or a shelter, or left behind): it catches up instead of walking
@@ -3067,6 +3883,23 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
         }
     }
 
+    // --- commander snipes: every long gun already in reach of the known enemy commander (not
+    // part of the battery, a task force or boarding) fires on it on its own.
+    if let Some((cid, cs)) = commander_seen {
+        let snipers: Vec<&Mine> = live.iter().filter(|m| role(m) == Role::Arty && b.info[m.def as usize].range >= 150.0 && !bat_ids.contains(&m.id) && !in_task(b, m.id) && !b.boarding.contains_key(&m.id)).copied().collect();
+        // (Counted once per update with a new order: each gun's order comes again whenever the
+        // commander drops out of view and back.)
+        let mut fresh = false;
+        for m in snipers {
+            if m.pos.dist(cs.pos) < b.info[m.def as usize].range * 0.95 {
+                let o = Order::Attack(cid);
+                fresh |= !same(m.order, o);
+                go(&mut orders, m, o);
+            }
+        }
+        b.snipes += fresh as u32;
+    }
+
     // --- micro for everything on the ground that fights
     for m in &land {
         let inf = b.info[m.def as usize];
@@ -3095,7 +3928,7 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
         }
         // Long guns shell buildings the team remembers but no longer sees (a player's ground
         // fire at ghosts), as long as nothing visible is in reach.
-        if inf.role == Role::Arty && inf.indirect && m.pos.dist(centre) < 60.0 && !b.raiders.contains(&m.id) {
+        if inf.role == Role::Arty && inf.indirect && m.pos.dist(centre) < 60.0 && !b.raiders.contains(&m.id) && !bat_ids.contains(&m.id) {
             let ghost = |q: V2| b.memory.values().any(|s| s.structure && !s.known && s.pos.dist(q) < 1.0);
             let shelling = matches!(m.order, Some(Order::AttackGround { pos, .. }) if ghost(pos) && pos.dist(m.pos) < inf.range);
             let marching = matches!(orders.get(&m.id), Some(Order::AttackMove(q)) | Some(Order::Move(q)) if q.dist(m.pos) > 25.0);
@@ -3154,9 +3987,37 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
     }
     let idle: Vec<&Mine> = live.iter().filter(|m| role(m) == Role::Bomber && m.orders == 0 && !b.info[m.def as usize].suicide).copied().collect();
     let strike: f32 = idle.iter().map(|m| b.info[m.def as usize].mass).sum();
+    // Commander snipe by air: every idle bomber together, once their mass can beat the escort
+    // and known anti-air around the known enemy commander, then home. Takes priority over the
+    // general bomber run below.
+    let mut sniped = false;
+    if b.kill == 0 && tick >= b.snipe_next {
+        if let Some((cid, cs)) = commander_seen {
+            let aa = aa_on_route(b, rally, cs.pos) + b.zones[b.zone_at(cs.pos)].enemy_aa;
+            if !idle.is_empty() && strike >= (2.5 - pf.harass) * aa + 250.0 {
+                for m in &idle {
+                    orders.insert(m.id, Order::Attack(cid));
+                    then.push((m.id, Order::Move(rally)));
+                }
+                b.snipe_next = tick + 1200;
+                b.snipes += 1;
+                sniped = true;
+            }
+        }
+    }
     if b.kill != 0 && b.memory.contains_key(&b.kill) {
         for m in live.iter().filter(|m| role(m) == Role::Bomber) {
             go(&mut orders, m, Order::Attack(b.kill));
+        }
+    } else if sniped {
+        // Already ordered above.
+    } else if let (true, false) = (b.choke.clogged && tick > b.choke.since + 100 && !idle.is_empty(), b.choke.spots.iter().filter(|s| s.1 && b.zones[b.zone_at(s.0)].enemy_aa < strike * 0.8 + 100.0).next().is_none()) {
+        // Wrecks of units choking the road to the target are bombed out of the way (they can be shot to
+        // pieces), a spot per bomber in turn, then home.
+        let spots: Vec<V2> = b.choke.spots.iter().filter(|s| s.1 && b.zones[b.zone_at(s.0)].enemy_aa < strike * 0.8 + 100.0).map(|s| s.0).take(3).collect();
+        for (k, m) in idle.iter().enumerate() {
+            orders.insert(m.id, Order::AttackGround { pos: spots[k % spots.len()], radius: 3.0 });
+            then.push((m.id, Order::Move(rally)));
         }
     } else if idle.len() >= 3 || (idle.len() >= 1 && tick % 600 < 10) {
         let target = (0..b.zones.len()).filter(|&i| (b.zones[i].prize > 0.0 || b.zones[i].enemy > 0.0) && b.zones[i].enemy_aa < strike * 0.8 + 150.0).max_by(|&x, &y| {

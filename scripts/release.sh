@@ -137,6 +137,7 @@ fi
 
 # The in-game updater's files: the whole exe and a patch from the previous release's (scripts/exe_updates.sh).
 if command -v zstd >/dev/null && command -v gh >/dev/null; then
+    echo "== making the updater files (several minutes)"
     while read -r f; do FILES+=("$f"); done < <(scripts/exe_updates.sh "$TAG")
 else
     echo "warning: zstd or gh missing: no updater files, players of this release must download it whole" >&2
@@ -159,10 +160,10 @@ if ! git branch -r --contains "$HEAD_SHA" | grep -q .; then
     exit 1
 fi
 if gh release view "$TAG" >/dev/null 2>&1; then
-    echo "== release $TAG exists, replacing its files"
+    echo "== release $TAG exists, replacing its files (uploading, may take a while)"
     gh release upload "$TAG" "${FILES[@]}" --clobber
 else
-    echo "== creating release $TAG"
+    echo "== creating release $TAG (uploading, may take a while)"
     # Release text: the section for this tag in CHANGELOG.md, or GitHub's generated notes without one.
     NOTES=dist/release-notes.md
     awk -v tag="## $TAG" '$0 == tag {on=1; next} /^## / {on=0} on' CHANGELOG.md > "$NOTES"

@@ -2312,7 +2312,7 @@
    "categories": [
     "armored"
    ],
-   "name": "Bastion",
+   "name": "Maul",
    "desc": "Heavy tank with explosive reactive armor: its first four missile hits (AT troopers, Robins) lose three quarters of their damage, and a full repair replaces the tiles. 220 damage at range 85, slow turret.",
    "tier": 3,
    "hp": 884,
@@ -2328,7 +2328,7 @@
     3.3
    ],
    "hit_box": [
-    2.12,
+    2.21,
     1.49,
     2.9
    ],
@@ -2340,11 +2340,11 @@
     ]
    },
    "model": {
-    "mesh": "models/bastion.glb",
-    "albedo": "models/bastion_albedo.png",
-    "team_mask": "models/bastion_team.png",
-    "normal": "models/bastion_normal.png",
-    "scale": 0.1925
+    "mesh": "models/maul.glb",
+    "albedo": "models/maul_albedo.png",
+    "team_mask": "models/maul_team.png",
+    "scale": 0.1925,
+    "brightness": 1.4
    },
    "portrait": "icons/units/bastion.png",
    "built_by": "land",
