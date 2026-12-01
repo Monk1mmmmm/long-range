@@ -728,8 +728,8 @@ pub const WEATHER_DETAIL: [&str; 4] = [tx!("settings.off"), tx!("settings.preset
 /// Names of the graphics presets (`apply_preset`).
 pub const PRESETS: [&str; 4] = [tx!("settings.preset_low"), tx!("settings.medium"), tx!("settings.high"), tx!("settings.ultra")];
 
-/// Sets every detail option of a graphics preset (0 low .. 3 ultra). Window, graphics API and
-/// anti-aliasing stay as they are.
+/// Sets every detail option of a graphics preset (0 low .. 3 ultra), anti-aliasing included
+/// (off, FXAA, FXAA, MSAA 4x: MSAA costs the most). Window and graphics API stay as they are.
 pub fn apply_preset(s: &mut Settings, level: usize) {
     let l = level.min(3);
     s.shadows = [0, 1, 2, 2][l];
@@ -745,6 +745,7 @@ pub fn apply_preset(s: &mut Settings, level: usize) {
     s.grass_detail = [0, 0, 1, 2][l];
     s.distance_blur = [0.0, 0.0, 0.4, 0.7][l];
     s.weather_detail = [1, 2, 3, 3][l];
+    s.antialiasing = ["off", "fxaa", "fxaa", "msaa4"][l].into();
 }
 
 /// The preset whose options the settings match, if any.
@@ -822,6 +823,22 @@ pub fn settings_ui(ui: &mut egui::Ui, s: &mut Settings, started_with: &Settings,
                     }
                 });
         ui.end_row();
+        ui.label("V-sync");
+        ui.checkbox(&mut s.vsync, "");
+        ui.end_row();
+        ui.label(tr!("settings.fullscreen"));
+        ui.checkbox(&mut s.fullscreen, "(F11)");
+        ui.end_row();
+        ui.label(tr!("settings.preset")).on_hover_text(tr!("settings.preset_tip"));
+        let cur = preset_of(s);
+        egui::ComboBox::from_id_salt("preset").selected_text(cur.map_or(tr!("settings.custom"), |k| tr(PRESETS[k]))).show_ui(ui, |ui| {
+            for (k, l) in PRESETS.iter().enumerate() {
+                if ui.selectable_label(cur == Some(k), tr(l)).clicked() {
+                    apply_preset(s, k);
+                }
+            }
+        });
+        ui.end_row();
         ui.label(tr!("settings.shadows"));
         egui::ComboBox::from_id_salt("shadows").selected_text([tr!("settings.off"), tr!("settings.low"), tr!("settings.high")][s.shadows.min(2) as usize]).show_ui(ui, |ui| {
             for (k, l) in [tr!("settings.off"), tr!("settings.low"), tr!("settings.high")].iter().enumerate() {
@@ -838,22 +855,6 @@ pub fn settings_ui(ui: &mut egui::Ui, s: &mut Settings, started_with: &Settings,
         egui::ComboBox::from_id_salt("aa").selected_text(aa(&s.antialiasing)).show_ui(ui, |ui| {
             for a in ["off", "fxaa", "msaa4"] {
                 ui.selectable_value(&mut s.antialiasing, a.to_string(), aa(a));
-            }
-        });
-        ui.end_row();
-        ui.label("V-sync");
-        ui.checkbox(&mut s.vsync, "");
-        ui.end_row();
-        ui.label(tr!("settings.fullscreen"));
-        ui.checkbox(&mut s.fullscreen, "(F11)");
-        ui.end_row();
-        ui.label(tr!("settings.preset")).on_hover_text(tr!("settings.preset_tip"));
-        let cur = preset_of(s);
-        egui::ComboBox::from_id_salt("preset").selected_text(cur.map_or(tr!("settings.custom"), |k| tr(PRESETS[k]))).show_ui(ui, |ui| {
-            for (k, l) in PRESETS.iter().enumerate() {
-                if ui.selectable_label(cur == Some(k), tr(l)).clicked() {
-                    apply_preset(s, k);
-                }
             }
         });
         ui.end_row();
