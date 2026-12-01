@@ -1,6 +1,6 @@
 [package]
 name = "longrange"
-version = "0.17.12"
+version = "0.18.1"
 edition = "2021"
 default-run = "longrange"
 
