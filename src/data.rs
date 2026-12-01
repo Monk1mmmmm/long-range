@@ -1593,6 +1593,32 @@ fn fnv(h: &mut u64, bytes: &[u8]) {
     }
 }
 
+/// A preset, a host's data (`S2C::Start`) or a replay can be a saved copy of older data: give
+/// every unit whose id also exists in `standard` (the built-in data) that unit's current visuals
+/// (`model`, `portrait`, `icon`), so it shows an update's new models and portraits even though it
+/// was saved before the update. Kept as the pack had it: a unit whose own visuals use an asset
+/// path `standard` does not (custom art it brought along, see `attach_assets`/`store_assets`).
+/// Visuals only, never anything the simulation reads (stats, `size`/`hit_box`; weapon
+/// `turret`/`muzzle_bone` are bone names into the mesh, but belong to `WeaponDef`, which this
+/// never touches).
+fn use_standard_visuals(units: &mut [UnitDef], standard: &Defs) {
+    let known = standard.asset_paths();
+    for u in units.iter_mut() {
+        let Some(&sid) = standard.by_name.get(&u.id) else { continue };
+        let custom = [&u.model.mesh, &u.model.albedo, &u.model.team_mask, &u.model.normal, &u.model.mesh_low, &u.model.albedo_low, &u.model.team_mask_low, &u.portrait]
+            .into_iter()
+            .flatten()
+            .any(|p| !known.contains(p));
+        if custom {
+            continue;
+        }
+        let s = standard.get(sid);
+        u.model = s.model.clone();
+        u.portrait = s.portrait.clone();
+        u.icon = s.icon.clone();
+    }
+}
+
 impl Defs {
     pub fn get(&self, id: DefId) -> &UnitDef {
         &self.units[id as usize]
@@ -1796,6 +1822,13 @@ impl Defs {
         if !factions.iter().any(|f: &Faction| f.playable) {
             return Err("no playable faction".into());
         }
+        // Built-in data (`pack.name` empty) has no standard to copy from, and this must not
+        // recurse into loading itself.
+        if !pack.name.is_empty() {
+            if let Ok(standard) = Defs::load(&asset_root()) {
+                use_standard_visuals(&mut units, &standard);
+            }
+        }
         Ok(Defs { rules, units, by_name, factions, feature_by_name, hash, pack: Arc::new(pack) })
     }
 }
@@ -1803,6 +1836,21 @@ impl Defs {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A saved copy of older data shows the current models; art it brought along stays its own.
+    #[test]
+    fn packs_take_standard_visuals() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
+        let standard = Defs::from_pack(DataPack::builtin(&root).unwrap()).unwrap();
+        let mut units = vec![standard.units[0].clone(), standard.units[1].clone()];
+        units[0].model.mesh = standard.units[1].model.mesh.clone().or(Some("models/x.glb".into()));
+        units[0].portrait = None;
+        units[1].model.mesh = Some("models/custom_only_here.glb".into());
+        use_standard_visuals(&mut units, &standard);
+        assert_eq!(units[0].model.mesh, standard.units[0].model.mesh);
+        assert_eq!(units[0].portrait, standard.units[0].portrait);
+        assert_eq!(units[1].model.mesh.as_deref(), Some("models/custom_only_here.glb"));
+    }
 
     /// The lobby lists every premade map once; a map with variants as the one with the most starts.
     #[test]
