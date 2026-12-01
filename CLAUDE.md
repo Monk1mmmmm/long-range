@@ -37,8 +37,7 @@ cargo run -- --nettest            # loopback netplay: 3 AIs + predicting client,
                                   # LR_AI=zones,.. AI types, LR_CLIENT_AI=zones an AI plays the client, LR_MAP=name, LR_PLAYERS=3)
 cargo run --release -- --bench [MIN]   # benchmark: AIs play every slot, game runs flat out to MIN (25), then every graphics
                                   # setting measured in turn (frame / main / render / GPU per pass); report -> bench-*.txt in config
-                                  # folder (LR_BENCH_SECS=n per scenario, LR_MAP=name; GPU pass times off on DX12, where they
-                                  # lost the device on an RX 5700 XT: LR_BENCH_GPU=1 forces them, or LR_BACKEND=vulkan). view/bench.rs, view/perf.rs
+                                  # folder (LR_BENCH_SECS=n per scenario, LR_MAP=name; LR_BENCH_GPU=0 turns GPU pass times off). view/bench.rs, view/perf.rs
 cargo run -- --icons out.png      # every strategic icon, order icon and cursor in one picture (check after icon changes)
 cargo run -- --ground out.png     # every ground texture in one picture, plus table vs measured average colours
 cargo run -- --editor             # map editor (also main menu "Map editor": game restarts itself with --editor)
@@ -95,7 +94,7 @@ one executable and one `assets/` per platform. Compiling crate itself takes ~1 m
 
 `settings::render_plugin(&Settings)` / `tolerate_render_errors()` / `apply_settings` (in `src/settings.rs`, which
 also holds `Settings` resource saved to `settings.json` in `settings::base_dir()` - user config folder, not next to `assets`, so it survives new versions: `%APPDATA%\LongRange`, `~/.config/longrange`, `~/Library/Application Support/LongRange`, override `LR_CONFIG`; old `settings.json` next to `assets` is imported once; logs go there too - and shared settings window) are used by game and editor:
-Windows defaults to DX12 (Intel Vulkan driver `igvk64.dll` crashes at start-up on HD 520/530),
+Windows defaults to Vulkan (DirectX 12 and the DXC compiler were dropped; old Intel Vulkan driver `igvk64.dll` crashed on HD 520/530: pick OpenGL there),
 MSAA off, validation errors logged instead of quitting (Bevy 0.20's default handler exits app).
 Renderer is always Bevy's full one (GPU occlusion culling on). A "Compatible" renderer that disabled
 `INDIRECT_FIRST_INSTANCE` (no occlusion culling or depth-pyramid compute passes) was removed on request;
