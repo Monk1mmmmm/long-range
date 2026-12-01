@@ -637,6 +637,8 @@ fn ferry_state(d: &crate::data::UnitDef, orders: &[Order]) -> (Option<V2>, Optio
 // in `visibility`: at moving rate while it moves or weapon is reloading (`Cen::firing`), at hiding rate
 // while still; out of view it drains over `rules.spot_forget` (3 s). Within `rules.near_sight` seen at
 // once. Once spotted it stays seen while in view. `--combattest` "Spotting" line (with `LR_TEST=binoculars`).
+// A garrison with riders takes its riders' stealth (never on radar) and spotting delay (their `spot_time`s,
+// exposed while one fires): an occupied house reads as neutral until the delay has run.
 // **Visibility cost** (`systems::visibility`, costliest tick system on town maps): viewers found through grid
 // (`VIEW_CELL`/`VIEW_NEAR`, longer-reaching ones checked by every unit); radar rays between two ends that both stand still
 // are kept in `RadarLosCache` (exact ends + `Ground.hash` must match, two generations swapped every 300 ticks; not state:
@@ -674,6 +676,18 @@ fn visibility(mut census: ResMut<Census>, game: Res<Game>, defs: Res<Defs>, map:
         still: bool,
         /// Squared distance beyond which it neither sees nor finds anything.
         reach2: f32,
+    }
+    // Occupied garrisons are as hard to find as the infantry inside: not on radar, and made out only after
+    // the riders' spotting delay (first rider's `spot_time`s; any rider firing counts as exposed).
+    // Lookups only (id order, riders in census order).
+    let mut occupied: BTreeMap<u32, (f32, f32, bool)> = BTreeMap::new();
+    for c in census.list.iter().filter(|c| c.hosted && c.done && c.hp > 0.0) {
+        if !census.get(c.host).is_some_and(|h| defs.get(h.def).is_garrison()) {
+            continue;
+        }
+        let d = defs.get(c.def);
+        let e = occupied.entry(c.host).or_insert((d.spot_time, d.spot_time_moving, false));
+        e.2 |= c.firing;
     }
     let mut viewers = vec![];
     for c in &census.list {
@@ -798,9 +812,10 @@ fn visibility(mut census: ResMut<Census>, game: Res<Game>, defs: Res<Defs>, map:
         let head = c.pos.at(c.y + c.height + 0.5);
         // Stealth level 3 never shows on radar.
         let d = defs.get(c.def);
-        let stealth = d.stealth.min(3) as usize;
+        let inside = occupied.get(&c.id);
+        let stealth = if inside.is_some() { 3 } else { d.stealth.min(3) as usize };
         // Units that take time to spot: `seen` is "in view" here, `near` those that see it at once.
-        let slow = d.spot_time > 0.0 || d.spot_time_moving > 0.0;
+        let slow = d.spot_time > 0.0 || d.spot_time_moving > 0.0 || inside.is_some_and(|o| o.0 > 0.0 || o.1 > 0.0);
         let (cx, cy) = cell(c.pos);
         let rows = (cy - span).max(0)..=(cy + span).min(side_y - 1);
         let nearby = rows.flat_map(|y| ((cx - span).max(0)..=(cx + span).min(side - 1)).map(move |x| (y * side + x) as usize));
@@ -888,9 +903,11 @@ fn visibility(mut census: ResMut<Census>, game: Res<Game>, defs: Res<Defs>, map:
         // Spotting delay: a team that has the unit in view gets on with making it out, quickly
         // while it moves or fires, slowly while it keeps still; out of view the progress drains.
         let d = defs.get(c.def);
-        if d.spot_time > 0.0 || d.spot_time_moving > 0.0 {
-            let exposed = c.firing || c.vel.len2() > 0.04;
-            let gain = step(if exposed { d.spot_time_moving } else { d.spot_time } * wx.spotting);
+        let inside = occupied.get(&c.id).copied().filter(|o| o.0 > 0.0 || o.1 > 0.0);
+        if d.spot_time > 0.0 || d.spot_time_moving > 0.0 || inside.is_some() {
+            let (st, stm, rider_fire) = inside.unwrap_or((d.spot_time, d.spot_time_moving, false));
+            let exposed = c.firing || rider_fire || c.vel.len2() > 0.04;
+            let gain = step(if exposed { stm } else { st } * wx.spotting);
             for t in 0..16 {
                 let bit = 1u16 << t;
                 if t == c.team as usize {
