@@ -48,7 +48,7 @@ You get `target/release/longrange` (`.exe` on Windows); it holds the map editor 
 **The executable needs the `assets` folder next to it** (or run them through `cargo run`).
 To give the game to someone else, copy the exe together with `assets/`.
 
-A Vulkan or OpenGL capable GPU is required. **Settings** (main menu or Esc menu) lets you pick
+A Vulkan, DirectX 12 or OpenGL capable GPU is required. **Settings** (main menu or Esc menu) lets you pick
 the graphics API, shadows, anti-aliasing, v-sync and fullscreen; if the 3D view is black or broken, try
 another graphics API there. Graphics errors are written to `render-errors.log` in the settings folder.
 
