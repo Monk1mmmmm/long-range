@@ -3303,16 +3303,16 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
                         let c = k as f32 - (scouts.len() as f32 - 1.0) * 0.5;
                         go(&mut orders, m, Order::AttackMove(free_at(b.step + ahead * 16.0 + across * (c * 8.0))));
                     }
-                    // Wrecks of units on the road (blasts shove them aside) are shelled by any armed unit that reaches
-                    // them from where it stands (tanks, guns, infantry), a few per spot, while scavengers are on their way.
+                    // Wrecks of units on the road (blasts shove them aside) are shelled by the artillery and mortars that reach
+                    // them from where it stands, a few per spot, but only while no enemy is about (a fight comes first), while scavengers are on their way.
                     if b.choke.clogged && tick > b.choke.since + 200 {
-                        for (spot, _) in b.choke.spots.iter().filter(|s| s.1).take(3) {
+                        for (spot, _) in b.choke.spots.iter().filter(|s| s.1 && enemy_near(s.0, 90.0) <= 0.0 && b.zones[b.zone_at(s.0)].safe()).take(3) {
                             let mut guns: Vec<&Mine> = body.iter().filter(|m| {
                                 let i = &b.info[m.def as usize];
                                 let d = m.pos.dist(*spot);
-                                i.threat > 0.0 && i.role != Role::Aa && d < i.range * 0.9 && d > if i.indirect { 14.0 } else { 3.0 }
+                                i.indirect && i.threat > 0.0 && d < i.range * 0.9 && d > 14.0
                             }).copied().collect();
-                            guns.truncate(6);
+                            guns.truncate(4);
                             for m in guns {
                                 go(&mut orders, m, Order::AttackGround { pos: *spot, radius: 2.0 });
                             }
@@ -4011,10 +4011,10 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
         }
     } else if sniped {
         // Already ordered above.
-    } else if let (true, false) = (b.choke.clogged && tick > b.choke.since + 100 && !idle.is_empty(), b.choke.spots.iter().filter(|s| s.1 && b.zones[b.zone_at(s.0)].enemy_aa < strike * 0.8 + 100.0).next().is_none()) {
+    } else if let (true, false) = (b.choke.clogged && tick > b.choke.since + 100 && !idle.is_empty(), b.choke.spots.iter().filter(|s| s.1 && b.zones[b.zone_at(s.0)].enemy_aa < strike * 0.8 + 100.0 && enemy_near(s.0, 90.0) <= 0.0).next().is_none()) {
         // Wrecks of units choking the road to the target are bombed out of the way (they can be shot to
         // pieces), a spot per bomber in turn, then home.
-        let spots: Vec<V2> = b.choke.spots.iter().filter(|s| s.1 && b.zones[b.zone_at(s.0)].enemy_aa < strike * 0.8 + 100.0).map(|s| s.0).take(3).collect();
+        let spots: Vec<V2> = b.choke.spots.iter().filter(|s| s.1 && b.zones[b.zone_at(s.0)].enemy_aa < strike * 0.8 + 100.0 && enemy_near(s.0, 90.0) <= 0.0).map(|s| s.0).take(3).collect();
         for (k, m) in idle.iter().enumerate() {
             orders.insert(m.id, Order::AttackGround { pos: spots[k % spots.len()], radius: 3.0 });
             then.push((m.id, Order::Move(rally)));

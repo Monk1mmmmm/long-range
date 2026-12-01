@@ -6,9 +6,9 @@ Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 ## v0.17.12
 
 AI
-- Roads choked by wrecks: bridges and causeways piled with wrecks and debris no longer jam the army. The AI notices when the way to its target is cut, much longer or cluttered, builds scavengers (idle engineers if it has none) and sends them to reclaim the rubble, and has any armed units in range shell the wrecks of units to shove them aside. `LR_AIOFF=choke` switches it off.
+- Roads choked by wrecks: bridges and causeways piled with wrecks and debris no longer jam the army. The AI notices when the way to its target is cut, much longer or cluttered, builds scavengers (idle engineers if it has none) and sends them to reclaim the rubble, and has artillery and mortars in range shell the wrecks of units to shove them aside. `LR_AIOFF=choke` switches it off.
 - Crossing rivers: with a river between the armies, and from 20 minutes in wherever the way to the enemy goes over water (bridges are chokepoints), the AI makes landings much likelier and ferries infantry across with amphibious carriers (Slavuta) to the far bank past the chokepoint, or lands them in buildings there. Land carriers no longer count on a bridge that is cut. `LR_AIOFF=ferry` switches the ferry off.
-- Wrecks being destructible, the AI also bombs them out of the way: bombers go for unit wrecks that choke the road to the target, and any armed unit of the army in range shoots at them, alongside the scavengers.
+- Wrecks being destructible, the AI also bombs them out of the way: bombers go for unit wrecks that choke the road to the target, and artillery and mortars of the army in range shell them, alongside the scavengers (only while no enemy is near the wrecks).
 
 ## v0.17.11
 
