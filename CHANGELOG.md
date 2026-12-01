@@ -3,6 +3,11 @@
 Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 (`scripts/release.sh` / `scripts/release.ps1` pick it up automatically).
 
+## v0.17.13
+
+Fixes
+- Presets saved before an update, multiplayer games and replays now show units' current models, portraits and icons (the Maul showed as the old Bastion there). Custom art that came with a preset is kept.
+
 ## v0.17.12
 
 AI
