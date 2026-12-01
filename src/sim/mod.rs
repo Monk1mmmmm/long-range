@@ -361,19 +361,34 @@ pub struct Wreck {
     /// over and over where it keeps getting killed.
     #[serde(default)]
     pub revive_at: u32,
-    /// Damage a unit's wreck has taken; destroyed at `Wreck::max_hp`. Wrecks of buildings and
-    /// debris take none.
+    /// Damage a unit's wreck, or a building's ruin, has taken (`push_wrecks`); debris takes none.
+    /// A ruin never moves for it (`push_wrecks`); `systems::ruins` turns the hurt into stages and,
+    /// at `Wreck::max_hp`, the final heap.
     #[serde(default)]
     pub hurt: f32,
+    /// A building's ruin: 0 standing (stage 0), 1 collapsed further (`rules.ruin.stage_share` of
+    /// its hurt). View: `wreck_visuals` rebuilds it lower and more broken. Not used by debris.
+    #[serde(default)]
+    pub stage: u8,
+    /// A big reclaimable piece of the final rubble heap (`rules.ruin`), lying on its mound
+    /// (`Game.mounds`): debris like any other (never destroyed by weapons, still shoved and
+    /// thrown by them), but never blocks paths (`systems::rubble_cells`) or sight (`sight_block`)
+    /// wherever it ends up - the mound itself does both, and does not move.
+    #[serde(default)]
+    pub heap: bool,
 }
 
 impl Wreck {
-    /// Hit points of a unit's wreck (`rules.wreck_hp` x the unit's own); 0 = cannot be destroyed
-    /// (debris, wrecks of buildings, or the rule off).
+    /// Hit points of a unit's wreck (`rules.wreck_hp` x the unit's own) or a building's ruin
+    /// (`rules.ruin.hp` x the building's own, while `rules.ruin.enabled`); 0 = cannot be destroyed
+    /// (debris and heap pieces, or the rule off).
     pub fn max_hp(defs: &Defs, def: DefId, piece: f32) -> f32 {
-        let d = defs.get(def);
-        if piece > 0.0 || d.is_structure() {
+        if piece > 0.0 {
             return 0.0;
+        }
+        let d = defs.get(def);
+        if d.is_structure() {
+            return if defs.rules.ruin.enabled { d.hp * defs.rules.ruin.hp.max(0.0) } else { 0.0 };
         }
         d.hp * defs.rules.wreck_hp.max(0.0)
     }
@@ -534,6 +549,11 @@ pub struct Game {
     /// numbers of `data::WeatherDef`.
     #[serde(default)]
     pub weather: u8,
+    /// Mounds raised into the terrain where a building's ruin broke down to a rubble heap
+    /// (`rules.ruin`, `sim::raise_mound`): centre, radius, height. Real terrain (land units drive
+    /// over them, they block sight like a hill); kept here so `dig_crater` never digs one away.
+    #[serde(default)]
+    pub mounds: Vec<(V2, f32, f32)>,
 }
 
 /// A building infantry may capture when `Game.infantry_capture` is on: not a factory or a field
@@ -593,6 +613,9 @@ pub const FX_MUZZLE: u8 = 1;
 pub const FX_DEATH: u8 = 2;
 /// A piece of debris hit the ground (dust; drawn at the high effects level only).
 pub const FX_DEBRIS: u8 = 3;
+/// A building fell or its ruin broke down (always next to an `FX_DEATH`, which draws the blast): the
+/// view throws loose chips from it (`view::rubble`, high effects). Never drawn by itself.
+pub const FX_COLLAPSE: u8 = 4;
 
 #[derive(Clone, Copy, Serialize, Deserialize, Debug)]
 pub struct Fx {
@@ -1038,13 +1061,13 @@ impl Census {
 }
 
 /// Wrecks and landed debris at the start of the tick, for reclaim orders:
-/// (id, position, mass, def, piece size; 0 = a whole wreck, tick from which it may be revived).
+/// (id, position, mass, def, piece size; 0 = a whole wreck, tick from which it may be revived, heap piece).
 #[derive(Resource, Default)]
-pub struct WreckList(pub Vec<(u32, V2, f32, DefId, f32, u32)>);
+pub struct WreckList(pub Vec<(u32, V2, f32, DefId, f32, u32, bool)>);
 
-/// A whole wreck that may be revived at `tick` (not debris, not cooling down after a revival).
-pub fn revivable(w: &(u32, V2, f32, DefId, f32, u32), tick: u32) -> bool {
-    w.4 <= 0.0 && tick >= w.5
+/// A whole wreck that may be revived at `tick` (not debris, not a heap piece, not cooling down after a revival).
+pub fn revivable(w: &(u32, V2, f32, DefId, f32, u32, bool), tick: u32) -> bool {
+    w.4 <= 0.0 && !w.6 && tick >= w.5
 }
 
 /// Effects on other entities are queued and applied by dedicated systems.
@@ -1070,6 +1093,8 @@ pub struct Effects {
     pub reclaimed: Vec<u32>,
     /// Shell holes to dig this tick: (centre, radius, depth).
     pub craters: Vec<(V2, f32, f32)>,
+    /// Rubble heap mounds to raise this tick (a ruin's final collapse, `rules.ruin`): centre, radius, height.
+    pub mounds: Vec<(V2, f32, f32)>,
     /// Terraforming work this tick: (centre, radius, wanted height, volume, player).
     pub terraform: Vec<(V2, f32, f32, f32, u8)>,
     /// Units taken aboard a transport this tick: (unit, transport).
@@ -1137,8 +1162,8 @@ pub fn sight_block<'a>(features: &'a Features, wrecks: &WreckList, buildings: im
         if !wrecks.0.is_empty() {
             let mut v = features.sight.clone();
             for w in &wrecks.0 {
-                // Small pieces of debris do not block sight.
-                if w.4 > 0.0 && w.4 < defs.rules.debris.sight_size {
+                // Small pieces of debris do not block sight; nor do heap pieces (their mound does).
+                if w.6 || (w.4 > 0.0 && w.4 < defs.rules.debris.sight_size) {
                     continue;
                 }
                 let wh = Wreck::shape(defs, w.3, w.4).1;
@@ -1530,7 +1555,7 @@ fn ground_circle(map: &MapData, occ: &[u8], pos: V2, radius: f32) -> Vec<(usize,
 /// `CRATER_STEP` below its highest neighbour (the passability limit is 1.7 across a cell, see
 /// `MapData::cell_blocked`), and dry land is not dug down to the water. Heavy shelling therefore
 /// makes holes wider rather than steeper.
-pub fn dig_crater(map: &mut MapData, ground: &mut Ground, occ: &[u8], pos: V2, radius: f32, depth: f32, max_depth: f32) {
+pub fn dig_crater(map: &mut MapData, ground: &mut Ground, occ: &[u8], mounds: &[(V2, f32, f32)], pos: V2, radius: f32, depth: f32, max_depth: f32) {
     const CRATER_STEP: f32 = 1.4;
     // At least one vertex has to lie inside, whatever the size of the blast.
     let radius = radius.max(CELL * 1.3);
@@ -1549,8 +1574,48 @@ pub fn dig_crater(map: &mut MapData, ground: &mut Ground, occ: &[u8], pos: V2, r
         for (nx, ny) in [(x - 1, y - 1), (x, y - 1), (x + 1, y - 1), (x - 1, y), (x + 1, y), (x - 1, y + 1), (x, y + 1), (x + 1, y + 1)] {
             floor = floor.max(map.heights[ny * side + nx] - CRATER_STEP);
         }
+        // Never dig a rubble heap's mound away again: where one reaches, its raised height is a
+        // floor too (elsewhere this must not raise the floor above the base height: that would
+        // stop craters digging at all).
+        let mound = mounds_add(mounds, v2(x as f32 * CELL, y as f32 * CELL));
+        if mound > 0.0 {
+            floor = floor.max(ground.base[i] + mound);
+        }
         let new = (h - depth * k).max(floor).min(h);
         ground.set(map, i, new);
+    }
+}
+
+// **Rubble heap mounds** (`rules.ruin`, `systems::ruins`): a destroyed building's final collapse raises a
+// low dome of real terrain under its heap pieces, so land units drive over it like a hill and it blocks
+// sight the same way; `Game.mounds` remembers it so `dig_crater` never digs it away again (terraforming may
+// still reshape it). The dome is the same shape as a crater's bowl, upside down.
+/// Height one mound (radius, full height at the centre) adds at distance `d` from its centre (0 past it).
+pub fn mound_add(radius: f32, height: f32, d: f32) -> f32 {
+    if radius <= 0.0 || height <= 0.0 {
+        return 0.0;
+    }
+    let t = (d / radius).min(1.0);
+    height * (1.0 - t * t) * (1.0 - t * t)
+}
+
+/// The most any of `mounds` (centre, radius, height) raises `pos` (0 if none reaches it).
+pub fn mounds_add(mounds: &[(V2, f32, f32)], pos: V2) -> f32 {
+    mounds.iter().fold(0.0f32, |h, &(c, r, mh)| h.max(mound_add(r, mh, pos.dist(c))))
+}
+
+/// Raises the ground into one mound: real terrain height (never lowers it), skipping vertices
+/// locked under other buildings or the map border like `dig_crater` does.
+pub fn raise_mound(map: &mut MapData, ground: &mut Ground, occ: &[u8], pos: V2, radius: f32, height: f32) {
+    if radius <= 0.0 || height <= 0.0 {
+        return;
+    }
+    for (i, d) in ground_circle(map, occ, pos, radius) {
+        let add = mound_add(radius, height, d);
+        if add > 0.0 {
+            let h = map.heights[i];
+            ground.set(map, i, h + add);
+        }
     }
 }
 

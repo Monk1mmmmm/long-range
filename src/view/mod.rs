@@ -21,6 +21,7 @@ pub mod intel;
 pub mod marks;
 pub mod models;
 pub mod perf;
+pub mod rubble;
 pub mod sky;
 pub mod smoke;
 pub mod sound;
@@ -306,6 +307,9 @@ pub fn stop_view(world: &mut World) {
     world.remove_resource::<flora::FloraView>();
     world.remove_resource::<hud::HudAssets>();
     world.remove_resource::<debris::DebrisAssets>();
+    if let Some(mut pool) = world.get_resource_mut::<rubble::ChipPool>() {
+        pool.0.clear();
+    }
 }
 
 /// New tick or snapshot: shift interpolation targets.
@@ -646,8 +650,9 @@ fn animate_parts(
     }
 }
 
+/// A ruin or unit wreck has its model (the stage it was last built for; debris is `debris::DebrisVisual`'s).
 #[derive(Component)]
-struct WreckVisual;
+struct WreckVisual(u8);
 
 /// The remembered look of an enemy building that is out of sight (SupCom style): its model as last seen,
 /// kept where it stood until the spot is seen again (`intel::IntelMemory`, also after it was destroyed).
@@ -748,6 +753,7 @@ fn wreck_rot(map: &MapData, w: &Wreck) -> Quat {
 fn wreck_visuals(
     mut commands: Commands,
     fresh: Query<(Entity, &Wreck), Without<WreckVisual>>,
+    stale: Query<(Entity, &Wreck, &WreckVisual, &Children)>,
     mut placed: Query<(&Wreck, &mut Transform), With<WreckVisual>>,
     time: Res<Time>,
     defs: Res<Defs>,
@@ -758,6 +764,16 @@ fn wreck_visuals(
     mut materials: ResMut<Assets<StandardMaterial>>,
     settings: Res<crate::settings::Settings>,
 ) {
+    // A ruin that just collapsed to a new stage: clear its model, rebuilt further down (next
+    // frame, lower and more broken) like a fresh wreck.
+    for (e, w, wv, children) in &stale {
+        if w.piece <= 0.0 && wv.0 != w.stage {
+            for c in children.iter() {
+                commands.entity(c).despawn();
+            }
+            commands.entity(e).remove::<WreckVisual>();
+        }
+    }
     // (Pieces of debris are drawn by `debris::debris_visuals`.)
     for (e, w) in fresh.iter().filter(|(_, w)| w.piece <= 0.0).take(10) {
         let d = defs.get(w.def);
@@ -771,16 +787,27 @@ fn wreck_visuals(
         let root = if ruin {
             let rubble = spawn_rubble(&mut commands, &mut cache, d.size, w.id, &mut meshes, &mut materials);
             commands.entity(e).add_children(&rubble);
+            if w.stage >= 1 {
+                // Stage 1: more collapsed, a second, denser pass of rubble on top of the first.
+                let more = spawn_rubble(&mut commands, &mut cache, d.size, w.id.wrapping_add(0x9E37_79B9), &mut meshes, &mut materials);
+                commands.entity(e).add_children(&more);
+            }
             spawn_ruin(&mut commands, &mut cache, &defs, w.def, w.id, &mut meshes, &mut images, &mut materials)
         } else {
             spawn_model(&mut commands, &mut cache, &defs, w.def, 255, [0.3, 0.28, 0.26], false, Some(mat), &mut meshes, &mut images, &mut materials)
         };
-        // Collapsed and slightly askew.
-        let squash = if ruin { 1.0 } else if d.is_structure() { 0.35 } else { 0.8 };
+        // Collapsed and slightly askew; stage 1 sits lower still.
+        let squash = if ruin {
+            if w.stage >= 1 { 0.6 } else { 1.0 }
+        } else if d.is_structure() {
+            if w.stage >= 1 { 0.2 } else { 0.35 }
+        } else {
+            0.8
+        };
         let rot = wreck_rot(&map, w);
         commands
             .entity(e)
-            .insert((WreckVisual, Transform::from_translation(w.pos.at(w.y)).with_rotation(rot).with_scale(Vec3::new(1.0, squash, 1.0)), Visibility::Visible))
+            .insert((WreckVisual(w.stage), Transform::from_translation(w.pos.at(w.y)).with_rotation(rot).with_scale(Vec3::new(1.0, squash, 1.0)), Visibility::Visible))
             .add_child(root);
     }
     // Blasts shove wrecks about (`sim::systems::push_wrecks`): follow the slide smoothly, jump
@@ -879,7 +906,7 @@ pub fn in_game(view: Option<Res<ViewState>>, game: Option<Res<Game>>, map: Optio
 pub struct ViewPlugin;
 impl Plugin for ViewPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<LocalCommands>().init_resource::<marks::Marks>().init_resource::<sound::UiSounds>();
+        app.init_resource::<LocalCommands>().init_resource::<marks::Marks>().init_resource::<sound::UiSounds>().init_resource::<rubble::ChipPool>();
         app.add_plugins(surface::SurfacePlugin);
         app.add_plugins(grass::GrassPlugin);
         app.add_plugins(smoke::SmokePlugin);
@@ -892,7 +919,7 @@ impl Plugin for ViewPlugin {
             (
                 (vmark::<0>, tick_sync, vmark::<1>, terrain::terrain_sync, vmark::<2>, terrain::map_edge_sync, vmark::<3>, flora::flora_sync, grass::grass_sync, model_detail_sync, models::model_lod_swap, gloss_sync, vmark::<4>, intel::update_intel, vmark::<5>, unit_visuals, foundation_fit, vmark::<6>).chain(),
                 (wreck_visuals, vmark::<7>, ghost_visuals, vmark::<8>, debris::debris_visuals, vmark::<9>, unit_transforms, vmark::<10>, drive_anims, vmark::<11>, animate_parts, vmark::<12>).chain(),
-                (fx::projectile_visuals, vmark::<13>, fx::spawn_fx, vmark::<14>, fx::update_fx, smoke::update_billows, vmark::<15>, light_follow, blur_sync, vmark::<16>).chain(),
+                (fx::projectile_visuals, vmark::<13>, rubble::spawn_chips, fx::spawn_fx, vmark::<14>, fx::update_fx, smoke::update_billows, rubble::update_chips, vmark::<15>, light_follow, blur_sync, vmark::<16>).chain(),
                 (weather::lay_tracks, weather::weather_sync).chain(),
             )
                 .chain()

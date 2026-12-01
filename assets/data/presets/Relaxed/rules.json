@@ -5,7 +5,7 @@
  "start_energy": 6000,
  "wreck_mass_fraction": 0.6,
  "max_wrecks": 0,
- "_comment_rubble_push": "Weapons never destroy wrecks, debris, trees or rocks: only reclaiming takes them away. A hit of tree_fall of a tree's or rock's hp (features) fells it or shatters it into rubble. Blasts, and shots passing through, shove wrecks and debris instead: rubble_push x damage / the square root of the mass still in it is the speed they get. Pieces shoved fast enough are thrown and fall again, the rest slide until friction stops them; wrecks of buildings stay put. 0: nothing moves.",
+ "_comment_rubble_push": "Weapons never destroy wrecks of buildings, debris, trees or rocks: only reclaiming takes them away (max_wrecks and debris max 0 = no limit, nothing disappears by itself). A unit's wreck can be shot to pieces: it has wreck_hp times the unit's hit points. A hit of tree_fall of a tree's or rock's hp (features) fells it or shatters it into rubble. Blasts, and shots passing through, shove wrecks and debris instead: rubble_push x damage / the square root of the mass still in it is the speed they get. Pieces shoved fast enough are thrown and fall again, the rest slide until friction stops them; wrecks of buildings stay put. 0: nothing moves.",
  "rubble_push": 0.25,
  "_comment_revive_cooldown": "Seconds before the wreck of a revived unit, or of a revival site destroyed unfinished, can be revived again (scavengers would otherwise bring the same unit back over and over where it keeps getting killed).",
  "revive_cooldown": 60,
@@ -23,6 +23,17 @@
   "land_damage": 0.0,
   "land_damage_max": 40.0,
   "sight_size": 0.9
+ },
+ "_comment_ruin": "A destroyed building's ruin takes further hurt from blasts and shots through cover like a unit's wreck (never moved by it): at stage_share of hp x the building's own hit points it collapses further (lower, more broken) and throws off pieces of debris (break_share of the mass still in it); at the full hit points it is cleared for good into heap_pieces big reclaimable pieces on a low mound (height mound x the building's height, radius mound_reach x its footprint radius + 1): real terrain, so units drive over it and it blocks sight like a hill. The heap is final: weapons never destroy its pieces (blasts still throw them about) and they never block paths by themselves (the mound does). Craters never dig the mound away again.",
+ "ruin": {
+  "enabled": true,
+  "hp": 1.0,
+  "stage_share": 0.5,
+  "pieces": 10,
+  "break_share": 0.3,
+  "mound": 0.45,
+  "mound_reach": 1.3,
+  "heap_pieces": 4
  },
  "reclaim_rate": 2.0,
  "repair_rate": 3.0,

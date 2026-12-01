@@ -16,15 +16,15 @@ pub fn register(app: &mut App) {
             // Inner tuples need their own chain(): the outer one only orders the groups.
             (mark::<0>, begin_tick, mark::<1>, census_build, mark::<2>, crate::ai::ai_system, mark::<3>, apply_commands, mark::<4>, visibility, mark::<5>, income, mark::<6>).chain(),
             (think, mark::<7>, drones, mark::<8>, assaults, mark::<9>, factories, mark::<10>, build_progress, mark::<11>, locomotion, mark::<12>, separation, mark::<13>, carry, mark::<14>, garrisons, mark::<15>).chain(),
-            (weapons, mark::<16>, projectiles, mark::<17>, rubble_motion, mark::<18>, apply_reclaim, mark::<19>, apply_capture, mark::<20>, deaths, mark::<21>, apply_ground, mark::<22>, control_points, mark::<23>, victory, mark::<24>).chain(),
+            (weapons, mark::<16>, projectiles, mark::<17>, rubble_motion, mark::<18>, apply_reclaim, mark::<19>, apply_capture, mark::<20>, deaths, mark::<21>, ruins, mark::<22>, apply_ground, mark::<23>, control_points, mark::<24>, victory, mark::<25>).chain(),
         )
             .chain(),
     );
 }
 
 /// The tick's systems in the order `register` runs them (names for `SimProfile`).
-pub const SYSTEM_NAMES: [&str; 24] = [
-    "begin_tick", "census_build", "ai_system", "apply_commands", "visibility", "income", "think", "drones", "assaults", "factories", "build_progress", "locomotion", "separation", "carry", "garrisons", "weapons", "projectiles", "rubble_motion", "apply_reclaim", "apply_capture", "deaths", "apply_ground", "control_points", "victory",
+pub const SYSTEM_NAMES: [&str; 25] = [
+    "begin_tick", "census_build", "ai_system", "apply_commands", "visibility", "income", "think", "drones", "assaults", "factories", "build_progress", "locomotion", "separation", "carry", "garrisons", "weapons", "projectiles", "rubble_motion", "apply_reclaim", "apply_capture", "deaths", "ruins", "apply_ground", "control_points", "victory",
 ];
 
 /// Wall time each tick system took, summed over the ticks run while it is present (`LR_PROFILE=1`
@@ -174,7 +174,8 @@ fn begin_tick(
 fn rubble_cells(defs: &Defs, map: &MapData, wrecks: &Query<&Wreck>) -> Vec<u32> {
     let mut out: Vec<u32> = vec![];
     for w in wrecks {
-        if w.falling || w.mass <= 0.0 || (w.piece > 0.0 && w.piece < defs.rules.debris.sight_size) {
+        // Heap pieces never block paths: the mound they lie on does that by itself.
+        if w.heap || w.falling || w.mass <= 0.0 || (w.piece > 0.0 && w.piece < defs.rules.debris.sight_size) {
             continue;
         }
         let d = defs.get(w.def);
@@ -260,7 +261,7 @@ fn census_build(
     }
     wrecks.0.clear();
     // Falling debris cannot be reclaimed, hit or hidden behind until it lands.
-    wrecks.0.extend(wq.iter().filter(|w| !w.falling).map(|w| (w.id, w.pos, w.mass, w.def, w.piece, w.revive_at)));
+    wrecks.0.extend(wq.iter().filter(|w| !w.falling).map(|w| (w.id, w.pos, w.mass, w.def, w.piece, w.revive_at, w.heap)));
     wrecks.0.sort_by_key(|w| w.0);
 }
 
@@ -2326,7 +2327,7 @@ fn cover_spot(defs: &Defs, census: &Census, features: &Features, wrecks: &WreckL
         }
     });
     if rules.wreck_cover > 0.05 {
-        for &(_, wp, mass, wd, piece, _) in &wrecks.0 {
+        for &(_, wp, mass, wd, piece, _, _) in &wrecks.0 {
             // Debris too small to hide behind does not count.
             if mass > 0.0 && wp.dist(anchor) <= search + 3.0 && (piece <= 0.0 || piece >= rules.debris.sight_size) {
                 let (r, top) = Wreck::shape(defs, wd, piece);
@@ -2457,7 +2458,7 @@ fn garrisons(census: Res<Census>, effects: Res<Effects>, defs: Res<Defs>, game: 
 /// Turns a wreck into a construction site of `owner` that already holds the wreck's mass;
 /// finishing it costs the rest, like any building work. Returns the new unit's id.
 #[allow(clippy::too_many_arguments)]
-fn revive(commands: &mut Commands, defs: &Defs, game: &mut Game, map: &MapData, nav: &mut Nav, effects: &mut Effects, w: (u32, V2, f32, DefId, f32, u32), owner: u8) -> u32 {
+fn revive(commands: &mut Commands, defs: &Defs, game: &mut Game, map: &MapData, nav: &mut Nav, effects: &mut Effects, w: (u32, V2, f32, DefId, f32, u32, bool), owner: u8) -> u32 {
     let wd = defs.get(w.3);
     let built = (w.2 / wd.cost.mass.max(1.0)).clamp(0.05, 0.95);
     let sid = spawn_site(commands, defs, game, map, w.3, owner, w.1, PI * 0.5, Some(built), 0, w.0);
@@ -3238,7 +3239,7 @@ impl Lane<'_> {
         });
         if rules.wreck_cover >= COVER_BLOCK {
             let r2 = reach * reach;
-            for &(_, pos, mass, def, piece, _) in &self.wrecks.0 {
+            for &(_, pos, mass, def, piece, _, _) in &self.wrecks.0 {
                 if mass > 0.0 && (pos - mid).len2() <= r2 {
                     let (r, top) = Wreck::shape(self.defs, def, piece);
                     soft(pos, r, top);
@@ -4033,7 +4034,7 @@ fn soak_cover(p: &mut Projectile, a: Vec3, b: Vec3, end: bool, map: &MapData, de
     if rules.wreck_cover > 0.0 {
         let (lo, hi) = (flat(a), flat(b));
         let (x0, x1, z0, z1) = (lo.x.min(hi.x) - 4.0, lo.x.max(hi.x) + 4.0, lo.y.min(hi.y) - 4.0, lo.y.max(hi.y) + 4.0);
-        for &(id, pos, mass, def, piece, _) in &wrecks.0 {
+        for &(id, pos, mass, def, piece, _, _) in &wrecks.0 {
             if mass <= 0.0 || pos.x < x0 || pos.x > x1 || pos.y < z0 || pos.y > z1 {
                 continue;
             }
@@ -4175,7 +4176,7 @@ pub fn hurt_reclaimables(at: Vec3, radius: f32, damage: f32, map: &MapData, defs
         let left = features.list[i].left;
         features.fell(i, dir, left);
     }
-    for &(id, pos, mass, def, piece, _) in &wrecks.0 {
+    for &(id, pos, mass, def, piece, _, _) in &wrecks.0 {
         let (r, h) = Wreck::shape(defs, def, piece);
         let horiz = (pos.dist(centre) - r).max(0.0);
         if mass <= 0.0 || horiz >= reach {
@@ -4228,19 +4229,25 @@ fn push_wrecks(pushes: &[(u32, Vec3)], q: &mut Query<(Entity, &mut Wreck)>, defs
     for (e, mut w) in q.iter_mut().sort_by_key::<&Wreck, _>(|w| w.id) {
         let Some(&(_, j, dmg)) = sum.iter().find(|s| s.0 == w.id) else { continue };
         let piece = w.piece > 0.0;
-        if w.mass <= 0.0 || w.falling || (!piece && defs.get(w.def).is_structure()) {
+        let structure = !piece && defs.get(w.def).is_structure();
+        if w.mass <= 0.0 || w.falling {
             continue;
         }
-        // A unit's wreck can be shot to pieces (not buildings' wrecks or debris).
+        // A unit's wreck can be shot to pieces; a building's ruin accumulates the same hurt
+        // (`systems::ruins` turns it into stages and, at the full hit points, the final heap),
+        // but is never moved by it, unlike a unit's wreck. Heap pieces (`Wreck::heap`) are debris
+        // (`piece > 0.0`, so `Wreck::max_hp` is already 0 for them) and so are never destroyed
+        // either: they still get shoved and thrown like any other debris (heavier ones less, by
+        // the same `1 / sqrt(mass)`), and never block paths wherever they end up.
         let max = Wreck::max_hp(defs, w.def, w.piece);
         if max > 0.0 {
             w.hurt += dmg;
-            if w.hurt >= max {
+            if !structure && w.hurt >= max {
                 commands.entity(e).despawn();
                 continue;
             }
         }
-        if defs.rules.rubble_push <= 0.0 {
+        if structure || defs.rules.rubble_push <= 0.0 {
             continue;
         }
         let dv = j * (defs.rules.rubble_push / w.mass.max(defs.rules.debris.min_mass.max(0.5)).sqrt());
@@ -4579,6 +4586,9 @@ fn deaths(
             continue;
         }
         fx.push(b.pos.at(b.y + d.height() * 0.5), FX_DEATH, d.radius() * 1.6 + 0.6);
+        if d.is_structure() && uc.is_none() {
+            fx.push(b.pos.at(b.y + d.height() * 0.5), FX_COLLAPSE, d.radius() * 1.6 + 0.6);
+        }
         // A wreck holds a share of the mass that actually went into the unit.
         let invested = d.cost.mass * uc.map_or(1.0, |x| x.0.clamp(0.0, 1.0));
         if uc.is_some() {
@@ -4677,7 +4687,7 @@ fn drop_debris(commands: &mut Commands, game: &mut Game, rng: &mut Rng, d: &crat
         let yaw = rng.range(-PI, PI);
         // Bigger for heavier pieces and bigger buildings.
         let piece = (0.2 + 0.1 * m.sqrt() + 0.07 * r).min(2.5);
-        spawn_wreck(commands, Wreck { id, def, mass: m, pos: start, y, yaw, piece, falling: true, vel: Vec3::new(dir.x * out, up, dir.y * out).into(), revive_at: 0, hurt: 0.0 });
+        spawn_wreck(commands, Wreck { id, def, mass: m, pos: start, y, yaw, piece, falling: true, vel: Vec3::new(dir.x * out, up, dir.y * out).into(), revive_at: 0, hurt: 0.0, stage: 0, heap: false });
     }
     n as usize
 }
@@ -4747,6 +4757,90 @@ fn rubble_motion(mut q: Query<&mut Wreck>, census: Res<Census>, defs: Res<Defs>,
     }
 }
 
+// **Ruins break down** (`rules.ruin`, see its comment in `data.rs`): runs after `deaths`, before
+// `apply_ground`. A building's ruin (`Wreck`, `piece <= 0`, not falling) that has taken hurt from
+// `push_wrecks` crosses `stage_share` of `ruin.hp` x the building's hit points: it collapses to
+// stage 1 and bursts `pieces` pieces of debris (`break_share` of what mass is left, reusing
+// `drop_debris`'s burst style). At the full hit points it breaks down for good: a last burst of
+// debris, then `heap_pieces` BIG pieces (`drop_heap`, `Wreck::heap`) holding what mass remains lie
+// on a mound queued into `Effects.mounds` (`apply_ground` raises it and remembers it in
+// `Game.mounds`), and the ruin entity is despawned. Heap pieces are debris like any other: weapons
+// cannot destroy them, but blasts and shots still shove and throw them about (`push_wrecks`); they
+// never block paths or sight wherever they land, the mound does both and never moves. The mound's
+// radius is never let fall below twice its height, so the dome stays within the nav grid's slope
+// limit and land units can drive over it once it is raised.
+#[allow(clippy::too_many_arguments)]
+fn ruins(mut q: Query<(Entity, &mut Wreck)>, defs: Res<Defs>, map: Res<MapData>, mut game: ResMut<Game>, mut effects: ResMut<Effects>, mut rng: ResMut<SimRng>, mut fx: ResMut<FxLog>, mut commands: Commands) {
+    let rr = &defs.rules.ruin;
+    if !rr.enabled {
+        return;
+    }
+    for (e, mut w) in q.iter_mut().sort_by_key::<&Wreck, _>(|w| w.id) {
+        if w.heap || w.falling || w.piece > 0.0 || w.mass <= 0.0 {
+            continue;
+        }
+        let d = defs.get(w.def);
+        if !d.is_structure() {
+            continue;
+        }
+        let max = (d.hp * rr.hp.max(0.01)).max(1.0);
+        let ratio = w.hurt / max;
+        let body = Body { pos: w.pos, y: w.y, yaw: w.yaw, ..default() };
+        if ratio >= 1.0 {
+            // The final break: a last burst, then the heap on its mound; the ruin is gone for good.
+            let height = (d.height() * rr.mound).max(0.0);
+            // The dome's slope stays inside the nav grid's limit whatever the data says (height /
+            // radius <= 0.5; the limit itself is a little looser, see `MapData::cell_blocked`).
+            let radius = (d.radius() * rr.mound_reach.max(0.0) + 1.0).max(height / 0.5);
+            let burst = (w.mass * rr.break_share).min(w.mass);
+            if burst > 0.0 && rr.pieces > 0 {
+                drop_debris(&mut commands, &mut game, &mut rng.0, d, w.def, &body, burst, rr.pieces, true);
+            }
+            let left = (w.mass - burst).max(0.0);
+            drop_heap(&mut commands, &mut game, &mut rng.0, &map, w.def, w.pos, rr.heap_pieces.max(1), left, radius, height);
+            if height > 0.0 {
+                effects.mounds.push((w.pos, radius, height));
+            }
+            fx.push(w.pos.at(w.y + d.height() * 0.4), FX_DEATH, d.radius() * 1.4 + 0.6);
+            fx.push(w.pos.at(w.y + d.height() * 0.4), FX_COLLAPSE, d.radius() * 1.4 + 0.6);
+            commands.entity(e).despawn();
+        } else if w.stage == 0 && ratio >= rr.stage_share {
+            w.stage = 1;
+            let burst = (w.mass * rr.break_share).min(w.mass);
+            if burst > 0.0 && rr.pieces > 0 {
+                drop_debris(&mut commands, &mut game, &mut rng.0, d, w.def, &body, burst, rr.pieces, true);
+                w.mass -= burst;
+            }
+            fx.push(w.pos.at(w.y + d.height() * 0.3), FX_DEATH, d.radius() * 1.1 + 0.4);
+            fx.push(w.pos.at(w.y + d.height() * 0.3), FX_COLLAPSE, d.radius() * 1.1 + 0.4);
+        }
+    }
+}
+
+/// Lays `n` big reclaimable pieces of the final rubble heap (`rules.ruin.heap_pieces`) round
+/// `pos`, holding `mass` between them: not falling (`Wreck::heap`), at the height the mound
+/// (`radius`, `height`: `mound_add`) is about to raise under them, so they lie on top of it rather
+/// than hanging over it or sinking into it.
+#[allow(clippy::too_many_arguments)]
+fn drop_heap(commands: &mut Commands, game: &mut Game, rng: &mut Rng, map: &MapData, def: DefId, pos: V2, n: u32, mass: f32, radius: f32, height: f32) {
+    if mass <= 0.0 || n == 0 {
+        return;
+    }
+    let weights: Vec<f32> = (0..n).map(|_| rng.range(0.6, 1.4)).collect();
+    let sum: f32 = weights.iter().sum::<f32>().max(1e-3);
+    for w in weights {
+        let m = (mass * w / sum).max(0.5);
+        let dir = V2::from_angle(rng.range(-PI, PI));
+        let out = rng.range(0.3, (radius * 0.55).max(0.5));
+        let p = pos + dir * out;
+        let piece = (0.5 + 0.22 * m.sqrt()).min(4.0);
+        let id = game.alloc();
+        let yaw = rng.range(-PI, PI);
+        let y = map.h(p) + mound_add(radius, height, p.dist(pos));
+        spawn_wreck(commands, Wreck { id, def, mass: m, pos: p, y, yaw, piece, falling: false, vel: V3::default(), revive_at: 0, hurt: 0.0, stage: 0, heap: true });
+    }
+}
+
 /// Applies this tick's craters and terraforming to the terrain.
 #[allow(clippy::type_complexity)]
 fn apply_ground(
@@ -4780,12 +4874,16 @@ fn apply_ground(
             }
         }
     }
-    if effects.craters.is_empty() && effects.terraform.is_empty() {
+    if effects.craters.is_empty() && effects.terraform.is_empty() && effects.mounds.is_empty() {
         nav.dirty |= dug;
         return;
     }
     for (pos, radius, depth) in effects.craters.drain(..) {
-        dig_crater(map, ground, &nav.occ, pos, radius.min(12.0), depth.min(2.0), rules.crater_max_depth);
+        dig_crater(map, ground, &nav.occ, &game.mounds, pos, radius.min(12.0), depth.min(2.0), rules.crater_max_depth);
+    }
+    for (pos, radius, height) in effects.mounds.drain(..) {
+        raise_mound(map, ground, &nav.occ, pos, radius, height);
+        game.mounds.push((pos, radius, height));
     }
     for (pos, radius, height, volume, player) in effects.terraform.drain(..) {
         let targets = terraform_targets(map, ground, &nav.occ, pos, radius, height, rules.terraform_max);

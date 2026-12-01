@@ -22,6 +22,13 @@ pub struct DebrisAssets {
 }
 
 impl DebrisAssets {
+    /// A chunk mesh for `view::rubble`'s physics chips (same shapes debris pieces use, so they batch).
+    pub fn chunk_mesh(&self, seed: u32) -> Handle<Mesh> {
+        self.chunks[seed as usize % CHUNKS].clone()
+    }
+    pub fn chunk_mat(&self, seed: u32) -> Handle<StandardMaterial> {
+        self.mats[seed as usize % self.mats.len()].clone()
+    }
     pub fn new(meshes: &mut Assets<Mesh>, materials: &mut Assets<StandardMaterial>) -> DebrisAssets {
         let mat = |c: Color, metal: f32| StandardMaterial { base_color: c, perceptual_roughness: 0.9, metallic: metal, ..default() };
         DebrisAssets {
@@ -122,6 +129,28 @@ pub fn debris_visuals(
         ec.insert((Mesh3d(mesh_for(w.id, level)), MeshMaterial3d(mat), Transform::from_translation(p), Visibility::Hidden, dv));
         if level == 0 {
             ec.insert(NotShadowCaster);
+        }
+        // A rubble heap piece (`rules.ruin`): a static scatter of small chips round it, in the
+        // piece's own local (unit-cube) space, so they stay put on it as it tumbles into place
+        // and are carried along if a later blast shoves or throws it like any other debris.
+        if w.heap {
+            let n: u32 = match settings.effects {
+                0 => 0,
+                1 => 4,
+                2 => 10,
+                _ => 16,
+            };
+            for k in 0..n {
+                let a = hash(w.id, 20 + k) * std::f32::consts::TAU;
+                let r = 0.5 + hash(w.id, 40 + k) * 0.2;
+                let cs = 0.1 + hash(w.id, 60 + k) * 0.16;
+                let off = Vec3::new(a.cos() * r, (hash(w.id, 70 + k) - 0.3) * 0.3, a.sin() * r);
+                let rot = Quat::from_euler(EulerRot::YXZ, hash(w.id, 80 + k) * 6.28, (hash(w.id, 90 + k) - 0.5) * 0.6, (hash(w.id, 100 + k) - 0.5) * 0.6);
+                let mesh = assets.chunks[(w.id as usize + k as usize) % CHUNKS].clone();
+                let cmat = assets.mats[(w.id as usize + k as usize) % assets.mats.len()].clone();
+                let chip = commands.spawn((Mesh3d(mesh), MeshMaterial3d(cmat), Transform::from_translation(off).with_rotation(rot).with_scale(Vec3::splat(cs)), Visibility::Inherited, NotShadowCaster)).id();
+                commands.entity(e).add_child(chip);
+            }
         }
     }
     let alpha = (((time.elapsed_secs_f64() - view.tick_time) / DT as f64) as f32).clamp(0.0, 1.0);

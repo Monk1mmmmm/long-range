@@ -209,8 +209,8 @@ pub fn spawn_fx(
     };
     for (k, f) in log.pending.drain(..).enumerate() {
         let pos = f.pos.v();
-        // Dust where debris lands: high effects only, and silent.
-        if f.kind == FX_DEBRIS && level < 2 {
+        // Dust where debris lands: high effects only, and silent. A collapse only feeds `rubble`.
+        if f.kind == FX_COLLAPSE || (f.kind == FX_DEBRIS && level < 2) {
             continue;
         }
         // Blasts near the ground scorch it, seen or not (the marks are found later).
