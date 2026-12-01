@@ -3,9 +3,11 @@
 Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 (`scripts/release.sh` / `scripts/release.ps1` pick it up automatically).
 
-## Unreleased
+## v0.17.12
 
 AI
+- Roads choked by wrecks: bridges and causeways piled with wrecks and debris no longer jam the army. The AI notices when the way to its target is cut, much longer or cluttered, builds scavengers (idle engineers if it has none) and sends them to reclaim the rubble, and has tanks and artillery in range shell the wrecks of units to shove them aside. `LR_AIOFF=choke` switches it off.
+- Crossing rivers: with a river between the armies, and from 20 minutes in wherever the way to the enemy goes over water (bridges are chokepoints), the AI makes landings much likelier and ferries infantry across with amphibious carriers (Slavuta) to the far bank past the chokepoint, or lands them in buildings there. Land carriers no longer count on a bridge that is cut. `LR_AIOFF=ferry` switches the ferry off.
 - Overseer no longer flips its strategy every few seconds: it keeps one for a minute at least, digs in only when clearly outgunned later in the game (and keeps growing its economy while dug in), and turns to teching only when well ahead. It used to fall behind every other AI type; now it holds its own.
 - AI factories no longer turn out only engineers while there is no army.
 

@@ -562,8 +562,14 @@ pub struct Brain {
 struct Choke {
     /// Last time it was looked for.
     tick: u32,
-    /// The way is cut or more than twice as long as it would be: worth a scavenger's or a gun's time.
+    /// The way is cut or more than twice as long as it would be.
     severe: bool,
+    /// The way is obstructed at all (rubble costing a detour, or three or more heaps of it on the way):
+    /// worth a scavenger's or a gun's time. Includes `severe`.
+    clogged: bool,
+    /// The way to the enemy goes over water (a bridge or ford): a chokepoint by itself, treated as one from
+    /// `MIDGAME` on even when nothing lies on it yet.
+    crossing: bool,
     /// Since when it has been severe.
     since: u32,
     /// Rubble on the open way, nearest to us first: position, and whether guns can shove it
@@ -1158,7 +1164,7 @@ pub fn run(b: &mut Brain, rng: &mut Rng, kind: AiKind, reclaim: bool, me: u8, cx
         pf.works = 0;
     }
     update_choke(b, cx, me);
-    pf.landing = landing_want(b, &pf);
+    pf.landing = landing_want(b, &pf, cx.game.tick);
     eco(b, rng, &pf, reclaim, me, cx, mine, out);
     army(b, &pf, me, cx, mine, out);
 }
@@ -1177,11 +1183,13 @@ fn update_choke(b: &mut Brain, cx: &Ctx, me: u8) {
         return;
     }
     b.choke.tick = tick;
-    let was = b.choke.severe;
+    let was = b.choke.clogged;
     b.choke.severe = false;
+    b.choke.clogged = false;
+    b.choke.crossing = false;
     b.choke.spots.clear();
     b.choke.far = None;
-    if cx.nav.rubble.is_empty() || off("choke") {
+    if off("choke") || !(!cx.nav.rubble.is_empty() || (b.wet && tick >= MIDGAME)) {
         return;
     }
     let (map, p) = (cx.map, &cx.game.players[me as usize]);
@@ -1209,10 +1217,7 @@ fn update_choke(b: &mut Brain, cx: &Ctx, me: u8) {
     let len = |way: &[V2]| -> f32 { way.iter().rev().fold((rally, 0.0), |(at, sum), q| (*q, sum + at.dist(*q))).1 };
     let cut = real_end.dist(open_end) > 8.0;
     let (l_open, l_real) = (len(&open_way), len(&real_way));
-    if !cut && l_real <= l_open * 2.0 + 60.0 {
-        return;
-    }
-    // Rubble beside the open way, in walking order.
+    // The open way in steps of a cell, in walking order.
     let mut samples: Vec<V2> = vec![];
     let mut at = rally;
     for q in open_way.iter().rev() {
@@ -1227,30 +1232,41 @@ fn update_choke(b: &mut Brain, cx: &Ctx, me: u8) {
         let (cx0, cy0) = map.cell_of(q);
         (-r..=r).any(|dy| (-r..=r).any(|dx| map.inside(cx0 + dx, cy0 + dy) && f(cx.nav.occ[map.idx(cx0 + dx, cy0 + dy)])))
     };
+    // Water beside the way: a bridge or a ford. Troops set down on dry ground past the last of it.
+    let wet_at = samples.iter().rposition(|q| near(*q, 3, &|o| o == OCC_DEEP));
+    b.choke.crossing = wet_at.is_some();
+    let mut far = wet_at.and_then(|i| samples.iter().skip(i + 10).find(|q| !near(**q, 3, &|o| o == OCC_DEEP || o == OCC_RUBBLE)).copied());
+    let mut spots: Vec<(V2, bool)> = vec![];
     let mut last = None;
     for (i, q) in samples.iter().enumerate() {
         if near(*q, 1, &|o| o == OCC_RUBBLE) {
             last = Some(i);
-            if !b.choke.spots.iter().any(|s| s.0.dist(*q) < 6.0) && b.choke.spots.len() < 8 {
+            if !spots.iter().any(|s| s.0.dist(*q) < 6.0) && spots.len() < 8 {
                 let shove = cx.wrecks.0.iter().any(|w| w.1.dist(*q) < 6.0 && !(cx.defs.get(w.3).is_structure() && w.4 <= 0.0));
-                b.choke.spots.push((*q, shove));
+                spots.push((*q, shove));
             }
         }
     }
-    if b.choke.spots.is_empty() {
-        return;
+    let severe = cut || l_real > l_open * 2.0 + 60.0;
+    if !spots.is_empty() && (severe || l_real > l_open * 1.15 + 10.0 || spots.len() >= 3) {
+        b.choke.severe = severe;
+        b.choke.clogged = true;
+        b.choke.spots = spots;
+        if !was {
+            b.choke.since = tick;
+        }
+        if let Some(i) = last {
+            far = samples.iter().skip(i + 10).find(|q| !near(**q, 2, &|o| o == OCC_RUBBLE || o == OCC_DEEP)).or(samples.last()).copied().filter(|_| severe || far.is_none()).or(far);
+        }
     }
-    b.choke.severe = true;
-    if !was {
-        b.choke.since = tick;
-    }
-    if let Some(i) = last {
-        b.choke.far = samples.iter().skip(i + 10).find(|q| !near(**q, 2, &|o| o == OCC_RUBBLE || o == OCC_DEEP)).or(samples.last()).copied();
-    }
+    b.choke.far = far;
 }
 
+/// From this tick on (20 minutes) armies are big enough for a bridge to be a chokepoint worth planning round.
+const MIDGAME: u32 = 12000;
+
 /// Landings and ferries are likelier with a river between the armies, and with a choked road.
-fn landing_want(b: &Brain, pf: &Profile) -> f32 {
+fn landing_want(b: &Brain, pf: &Profile, tick: u32) -> f32 {
     if pf.landing <= 0.0 || off("landing") {
         return pf.landing;
     }
@@ -1258,8 +1274,14 @@ fn landing_want(b: &Brain, pf: &Profile) -> f32 {
     if b.wet {
         l = (l * 1.5 + 0.2).min(1.0);
     }
+    if b.choke.clogged {
+        l = l.max(0.6);
+    }
     if b.choke.severe {
         l = l.max(0.8);
+    }
+    if b.choke.crossing && tick >= MIDGAME {
+        l = l.max(0.6);
     }
     l
 }
@@ -1639,7 +1661,7 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
             }
         }
         // A road choked with wrecks and no scavenger to clear it: any engineer nearby will do.
-        if !is_com && b.choke.severe && !mine.iter().any(|x| b.info[x.def as usize].role == Role::Scavenger) {
+        if !is_com && b.choke.clogged && !mine.iter().any(|x| b.info[x.def as usize].role == Role::Scavenger) {
             let spot = b.choke.spots.iter().filter(|s| s.0.dist(m.pos) < 160.0 && b.zones[b.zone_at(s.0)].safe()).min_by(|x, y| x.0.dist(m.pos).total_cmp(&y.0.dist(m.pos)));
             if let Some(s) = spot {
                 pile = Some((s.0.dist(m.pos), s.0));
@@ -1735,7 +1757,7 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
                 pick = eng;
             } else if !scouts.is_empty() && n_of(Role::Scout, false) + (queued[Role::Scout as usize] > 0.0) as u32 * 9 < pf.scouts {
                 pick = scouts.first().copied();
-            } else if may_spend && n_of(Role::Scavenger, false) + (queued[Role::Scavenger as usize] > 0.0) as u32 * 9 < pf.scav.min((wreck_mass / 400.0) as u32).max(if b.choke.severe { 1 + (b.choke.spots.len() >= 4) as u32 } else { 0 }) {
+            } else if may_spend && n_of(Role::Scavenger, false) + (queued[Role::Scavenger as usize] > 0.0) as u32 * 9 < pf.scav.min((wreck_mass / 400.0) as u32).max(if b.choke.clogged { 1 + (b.choke.severe || b.choke.spots.len() >= 4) as u32 } else { 0 }) {
                 // Scavengers while wrecks worth reviving lie in our zones, and to clear a choked road.
                 pick = of(Role::Scavenger).first().copied();
             } else if let Some(d) = opts.iter().find(|d| b.info[d.idx as usize].works && d.cost.mass <= budget).filter(|_| pf.works > 0 && army_n >= 4 && diggers == 0 && may_spend) {
@@ -2214,7 +2236,7 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
                     if !z.reachable {
                         score *= 1.8;
                     } else if crosses_water(from, h.1) {
-                        score *= if b.choke.severe { 2.5 } else if b.wet { 1.8 } else { 1.3 };
+                        score *= if b.choke.severe { 2.5 } else if b.choke.clogged || (b.choke.crossing && tick >= MIDGAME) { 2.0 } else if b.wet { 1.8 } else { 1.3 };
                     }
                 }
                 if *way != 0 {
@@ -2228,7 +2250,7 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
             }
             // A ferry: a swimming carrier takes the party across the river past the choked road and
             // sets it down on the far side (no building to hold), where it joins the army's attack.
-            if *way == 1 && b.choke.severe && !off("ferry") {
+            if *way == 1 && (b.choke.clogged || (b.choke.crossing && tick >= MIDGAME)) && !off("ferry") {
                 if let Some(far) = b.choke.far.filter(|f| crosses_water(from, *f) && b.zones[b.zone_at(*f)].areach) {
                     let danger = enemy_near(far, 45.0);
                     if danger <= force * (0.6 + 2.0 * pf.landing) + 60.0 * pf.landing {
@@ -2577,7 +2599,7 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
                     }
                     // Wrecks of units on the road (blasts shove them aside) are shelled by whatever reaches
                     // them from where it stands, a few guns per spot, while scavengers are on their way.
-                    if b.choke.severe && tick > b.choke.since + 200 {
+                    if b.choke.clogged && tick > b.choke.since + 200 {
                         for (spot, _) in b.choke.spots.iter().filter(|s| s.1).take(3) {
                             let mut guns: Vec<&Mine> = body.iter().filter(|m| {
                                 let i = &b.info[m.def as usize];
@@ -2731,7 +2753,7 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
     for m in live.iter().filter(|m| role(m) == Role::Scavenger && m.orders == 0) {
         let ok = |q: V2| b.zones[b.zone_at(q)].safe() && b.zones[b.zone_at(q)].comp == home_comp;
         // First the rubble that cuts the road to the enemy (nearest first; the list is renewed every 10 s).
-        let choked = b.choke.spots.iter().filter(|s| b.zones[b.zone_at(s.0)].safe()).min_by(|x, y| x.0.dist(m.pos).total_cmp(&y.0.dist(m.pos))).filter(|_| b.choke.severe);
+        let choked = b.choke.spots.iter().filter(|s| b.zones[b.zone_at(s.0)].safe()).min_by(|x, y| x.0.dist(m.pos).total_cmp(&y.0.dist(m.pos))).filter(|_| b.choke.clogged);
         if let Some(s) = choked {
             orders.insert(m.id, Order::ReclaimArea { pos: s.0, radius: 7.0 });
             b.stats[0] += 1;
