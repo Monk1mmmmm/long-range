@@ -3,12 +3,15 @@
 Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 (`scripts/release.sh` / `scripts/release.ps1` pick it up automatically).
 
-## Unreleased
+## v0.18.0
 
 Buildings
 - Destroyed buildings (houses and other map buildings included) no longer stand as an indestructible ruin forever: further shelling breaks it down, first more collapsed and throwing off debris, then for good into a low mound of rubble with a few big reclaimable chunks lying on it. The mound is real ground, so units drive over it like a low hill and it blocks sight the same way; craters never dig it away again. The rubble chunks on top are never destroyed either, but blasts can still throw them about like any other debris. Unlike a standing ruin, the finished mound no longer blocks anybody's path. It can be tuned or switched off in the game data preset editor (Wrecks section).
 - Artillery, mortars and bombers now clear ruins blocking the road, not just wrecks of units, by shelling or bombing them down into a passable rubble heap.
 - Building collapses throw off more debris chunks than before, with dust and smoke; at high and ultra graphics a shower of small loose chips flies out too, settles where it lands and is thrown about again by nearby explosions (purely for looks).
+
+Graphics
+- Anti-aliasing (and shadows) now sit below the graphics preset in the settings, and the preset sets anti-aliasing too: off at Low, FXAA at Medium and High, MSAA 4x at Ultra.
 
 ## v0.17.13
 
