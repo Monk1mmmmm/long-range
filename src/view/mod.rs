@@ -1023,6 +1023,7 @@ impl Plugin for ViewPlugin {
                 .chain()
                 .run_if(in_game),
         );
+        app.add_systems(Update, perf::log_meshes.run_if(in_game));
         app.add_plugins(scale::plugin);
         app.add_systems(Update, sound::play_ui);
         app.add_systems(Update, sky::sky_sync.run_if(in_game));

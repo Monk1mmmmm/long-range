@@ -255,3 +255,16 @@ pub fn add_profiling(app: &mut App, gpu: bool) {
         r.add_systems(Render, (render_begin.before(RenderSystems::ExtractCommands), render_end.after(RenderSystems::PostCleanup)));
     }
 }
+
+/// Always on: once a minute of game time a log line with how many meshes exist and their vertex data
+/// held on the CPU side (meshes uploaded as render-world-only count with 0 bytes). A crash log with
+/// "Out of Memory" then shows whether the mesh count grew over the game.
+pub fn log_meshes(time: Res<Time>, meshes: Res<Assets<Mesh>>, mut clock: Local<f32>) {
+    *clock += time.delta_secs();
+    if *clock < 60.0 {
+        return;
+    }
+    *clock = 0.0;
+    let bytes: usize = meshes.iter().map(|(_, m)| m.get_vertex_buffer_size()).sum();
+    info!("meshes: {} assets, {} MiB vertex data on the CPU side", meshes.len(), bytes >> 20);
+}
