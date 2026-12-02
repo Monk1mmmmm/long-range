@@ -26,3 +26,6 @@ Thumbs.db
 /.venv
 /art/blend/
 *:Zone.Identifier
+
+# Website build output (tools/build_site.py)
+/_site
