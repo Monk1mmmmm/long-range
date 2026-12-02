@@ -3,6 +3,17 @@
 Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 (`scripts/release.sh` / `scripts/release.ps1` pick it up automatically).
 
+## v0.18.4
+
+Ferry points
+- Ferry beacons work like SupCom's ferry points. More transports join a route: select them and right-click the beacon or a transport already flying it (or F and click the beacon). They take the same route and share the trips.
+- Factories can rally onto a beacon: select the factory and right-click the beacon (or F and click it). Every unit it builds walks there and waits for the ferry; Shift-click further points and units go on with them once set down. Transports the factory builds join the route by themselves; aircraft that cannot ride fly to the beacon.
+- Units heading for a beacon no transport serves any more walk to it and stop, instead of dropping the order where they are.
+
+Other
+- Slavuta (amphibious APC) description says it floats.
+- Website: command reference, guides and unit wiki (English and Ukrainian), with a new ferry-point diagram.
+
 ## v0.18.3
 
 Rubble and ruins
