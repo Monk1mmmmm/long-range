@@ -408,6 +408,76 @@ fn unit_visuals(
     }
 }
 
+/// The wear stage a unit's model shows (`models::WEAR_STAGES`) and the model root it was applied to.
+#[derive(Component)]
+struct Worn {
+    stage: u8,
+    root: Entity,
+}
+
+/// Dents, scorching, rust and scratches on hurt units and buildings: re-skins a unit when its health crosses
+/// a wear stage (below ~68 % battered, below ~33 % wrecked), with a little hysteresis so a unit being repaired
+/// or hit at the line does not flicker. Textured parts get a worn copy of the albedo, flat-coloured ones a
+/// duller, sooty paint. View only.
+#[allow(clippy::type_complexity, clippy::too_many_arguments)]
+fn wear_sync(
+    mut commands: Commands,
+    units: Query<(Entity, &Unit, &Health, Has<UnderConstruction>, Option<&Worn>, &Children), With<Interp>>,
+    roots: Query<(), With<ModelRoot>>,
+    kids: Query<&Children>,
+    mut parts: Query<(&mut MeshMaterial3d<StandardMaterial>, Has<models::UnitSkin>, Option<&models::FlatSkin>)>,
+    defs: Res<Defs>,
+    game: Res<Game>,
+    mut cache: ResMut<ModelCache>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut images: ResMut<Assets<Image>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+) {
+    let mut budget = 6;
+    for (e, u, hp, uc, worn, children) in &units {
+        let Some(root) = children.iter().find(|c| roots.contains(*c)) else { continue };
+        let d = defs.get(u.def);
+        let (cur, fresh) = match worn {
+            Some(w) if w.root == root => (w.stage, false),
+            _ => (0, true),
+        };
+        if uc || d.hp <= 0.0 {
+            if fresh {
+                commands.entity(e).insert(Worn { stage: 0, root });
+            }
+            continue;
+        }
+        let f = (hp.0 / d.hp).clamp(0.0, 1.0);
+        // Thresholds shift 4 % towards the stage the unit is already in.
+        let edge = |at: f32, stage: u8| if cur >= stage { at + 0.04 } else { at };
+        let stage = if f < edge(0.33, 2) { 2 } else if f < edge(0.68, 1) { 1 } else { 0 };
+        if stage == cur {
+            if fresh {
+                commands.entity(e).insert(Worn { stage, root });
+            }
+            continue;
+        }
+        if budget == 0 {
+            continue;
+        }
+        budget -= 1;
+        let (ci, rgb) = owner_color(&defs, &game, u.owner);
+        cache.variant = u.id;
+        let look = cache.look(&defs, u.def);
+        let model = cache.model(&defs, look, &mut meshes).clone();
+        let mats = cache.unit_mats(&defs, look, ci, rgb, stage, &model.parts, &meshes, &mut images, &mut materials);
+        for part in kids.iter_descendants(root) {
+            let Ok((mut m, skin, flat)) = parts.get_mut(part) else { continue };
+            if skin {
+                m.0 = mats.normal.clone();
+            } else if let Some(models::FlatSkin(spec)) = flat {
+                m.0 = cache.flat_mat(spec, ci, rgb, stage, &mut materials);
+            }
+        }
+        commands.entity(e).insert(Worn { stage, root });
+    }
+}
+
 /// Plays the units' model animations (the mod's .sca files) from what the simulation shows, the way
 /// SupCom's unit scripts play them (`AnimKind` says which does what). View only.
 #[allow(clippy::type_complexity)]
@@ -764,7 +834,7 @@ fn wreck_visuals(
         let mat = if d.model.mesh.is_some() {
             cache.wreck_mat(&defs, w.def, &mut images, &mut materials)
         } else {
-            cache.flat_mat(&crate::data::ColorSpec::Rgb([0.2, 0.18, 0.17]), 255, [0.2; 3], &mut materials)
+            cache.flat_mat(&crate::data::ColorSpec::Rgb([0.2, 0.18, 0.17]), 255, [0.2; 3], 0, &mut materials)
         };
         // High building detail: a ruin with its top broken off and holes burnt through, not a sunk wreck.
         let ruin = settings.building_detail >= 2 && d.is_structure() && d.model.mesh.is_some();
@@ -890,7 +960,7 @@ impl Plugin for ViewPlugin {
             // `perf::vmark::<I>` between the systems times them while a `perf::FrameProfile` exists
             // (LR_PROFILE=1, --bench). Inner tuples need their own chain().
             (
-                (vmark::<0>, tick_sync, vmark::<1>, terrain::terrain_sync, vmark::<2>, terrain::map_edge_sync, vmark::<3>, flora::flora_sync, grass::grass_sync, model_detail_sync, models::model_lod_swap, gloss_sync, vmark::<4>, intel::update_intel, vmark::<5>, unit_visuals, foundation_fit, vmark::<6>).chain(),
+                (vmark::<0>, tick_sync, vmark::<1>, terrain::terrain_sync, vmark::<2>, terrain::map_edge_sync, vmark::<3>, flora::flora_sync, grass::grass_sync, model_detail_sync, models::model_lod_swap, gloss_sync, vmark::<4>, intel::update_intel, vmark::<5>, unit_visuals, wear_sync, foundation_fit, vmark::<6>).chain(),
                 (wreck_visuals, vmark::<7>, ghost_visuals, vmark::<8>, debris::debris_visuals, vmark::<9>, unit_transforms, vmark::<10>, drive_anims, vmark::<11>, animate_parts, vmark::<12>).chain(),
                 (fx::projectile_visuals, vmark::<13>, fx::spawn_fx, vmark::<14>, fx::update_fx, smoke::update_billows, vmark::<15>, light_follow, blur_sync, vmark::<16>).chain(),
                 (weather::lay_tracks, weather::weather_sync).chain(),

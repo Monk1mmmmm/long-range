@@ -187,7 +187,8 @@ pub struct UnitMats {
 #[derive(Resource, Default)]
 pub struct ModelCache {
     models: HashMap<(DefId, bool), Model>,
-    mats: HashMap<(DefId, u8, u8), UnitMats>,
+    /// Per type, owner colour, variant and wear stage (`WEAR_STAGES`).
+    mats: HashMap<(DefId, u8, u8, u8), UnitMats>,
     /// `Settings::building_detail`, set every frame by `view::model_detail_sync`.
     pub detail: u8,
     /// Buildings with a low-poly version show it (building detail below high; set by `model_detail_sync`).
@@ -1013,7 +1014,7 @@ impl ModelCache {
     }
 
     /// Textured materials of a unit type in an owner colour (index into `palette`).
-    pub fn unit_mats(&mut self, defs: &Defs, def: DefId, color: u8, rgb: [f32; 3], parts: &[ModelPart], meshes: &Assets<Mesh>, images: &mut Assets<Image>, materials: &mut Assets<StandardMaterial>) -> UnitMats {
+    pub fn unit_mats(&mut self, defs: &Defs, def: DefId, color: u8, rgb: [f32; 3], wear: u8, parts: &[ModelPart], meshes: &Assets<Mesh>, images: &mut Assets<Image>, materials: &mut Assets<StandardMaterial>) -> UnitMats {
         let high = self.detail >= 2;
         // Neutral map buildings differ one from the next (colour, wear); our own keep the team's look.
         let var = if high && defs.get(def).has_category("civilian") { 1 + (self.variant.wrapping_mul(2654435761) >> 16) % BUILDING_VARIANTS } else { 0 } as u8;
@@ -1022,7 +1023,7 @@ impl ModelCache {
         // Ultra: glass and metal are glossy and reflect the sky (`sky::env_light`).
         let shine = self.detail >= 3;
         let var = if shine { var | 0x40 } else { var };
-        if let Some(m) = self.mats.get(&(def, color, var)) {
+        if let Some(m) = self.mats.get(&(def, color, var, wear)) {
             return m.clone();
         }
         let md = &defs.get(def).model;
@@ -1040,7 +1041,7 @@ impl ModelCache {
                 let surfaces = if d.is_structure() { roof_mask(parts, meshes, &albedo) } else { vec![] };
                 gloss = Some(gloss_map(&albedo, vehicle, &surfaces));
             }
-            let width = albedo.width();
+            let (width, height) = (albedo.width(), albedo.height());
             let themed = defs.get(def).has_category("themed");
             let roofs = if var > 0 && !themed { roof_mask(parts, meshes, &albedo) } else { vec![] };
             // (No theme set yet: plain plaster and tiles rather than a division by zero.)
@@ -1108,6 +1109,9 @@ impl ModelCache {
                         }
                     }
                 }
+                if wear > 0 {
+                    wear_texel(&mut c, x as f32 / width as f32, y as f32 / height as f32, wear, def as u32 * 104729 + wear as u32 * 9173);
+                }
                 for j in 0..3 {
                     px[j] = (c[j].clamp(0.0, 1.0) * 255.0) as u8;
                 }
@@ -1152,7 +1156,7 @@ impl ModelCache {
         let plain = StandardMaterial { perceptual_roughness: 0.55, metallic: 0.25, metallic_roughness_texture: None, base_color_texture: plain_tex.or(base.base_color_texture.clone()), ..base.clone() };
         let normal = if plain_gloss { self.pair(materials.add(plain), materials.add(base)) } else { materials.add(base) };
         let m = UnitMats { normal, building: materials.add(building) };
-        self.mats.insert((def, color, var), m.clone());
+        self.mats.insert((def, color, var, wear), m.clone());
         m
     }
 
@@ -1163,7 +1167,7 @@ impl ModelCache {
         if self.close { shiny } else { plain }
     }
 
-    pub fn flat_mat(&mut self, spec: &ColorSpec, color: u8, rgb: [f32; 3], materials: &mut Assets<StandardMaterial>) -> Handle<StandardMaterial> {
+    pub fn flat_mat(&mut self, spec: &ColorSpec, color: u8, rgb: [f32; 3], wear: u8, materials: &mut Assets<StandardMaterial>) -> Handle<StandardMaterial> {
         let c = match spec {
             ColorSpec::Rgb(c) => *c,
             ColorSpec::Name(n) => match n.as_str() {
@@ -1175,7 +1179,21 @@ impl ModelCache {
         };
         // Ultra: parts painted "metal" are polished steel close up (`gloss_sync`).
         let metal = self.detail >= 3 && matches!(spec, ColorSpec::Name(n) if n == "metal");
-        let key = (((c[0] * 255.0) as u32) << 16 | ((c[1] * 255.0) as u32) << 8 | (c[2] * 255.0) as u32 | (metal as u32) << 24, color);
+        // Worn paint: duller and darker, sooty, a little rusty (stage 2 more so).
+        let c = if wear > 0 {
+            let k = wear as f32;
+            let soot = [0.07, 0.065, 0.06];
+            let rust = [0.36, 0.2, 0.11];
+            let mut o = c;
+            for j in 0..3 {
+                o[j] = c[j] * (1.0 - 0.1 * k) + (soot[j] - c[j] * 0.1) * (0.2 * k);
+                o[j] += (rust[j] * luminance(c).max(0.25) * 1.6 - o[j]) * 0.08 * k;
+            }
+            o
+        } else {
+            c
+        };
+        let key = (((c[0] * 255.0) as u32) << 16 | ((c[1] * 255.0) as u32) << 8 | (c[2] * 255.0) as u32 | (metal as u32) << 24 | (wear as u32) << 26, color);
         if let Some(h) = self.flat.get(&key) {
             return if self.close { self.shiny.get(&h.id()).unwrap_or(h).clone() } else { h.clone() };
         }
@@ -1509,6 +1527,78 @@ pub struct ModelRoot {
 #[derive(Component)]
 pub struct UnitSkin;
 
+/// A part painted a flat colour (not the unit's texture): worn by `view::wear_sync` like `UnitSkin` parts.
+#[derive(Component)]
+pub struct FlatSkin(pub ColorSpec);
+
+/// Damage stages of a unit's look: 0 intact, 1 battered (dents, scorch, scratches), 2 wrecked (burnt, rusty,
+/// paint gone in patches). `view::wear_sync` picks one from the unit's health.
+pub const WEAR_STAGES: u8 = 3;
+
+fn smooth(a: f32, b: f32, x: f32) -> f32 {
+    let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// Damage painted onto one texel of an albedo texture at `(u, v)` (0..1) for wear `stage` 1 or 2: soot and
+/// scorching, rust, scratches that show bare metal, and dents (lit from the top left) scattered over the map.
+fn wear_texel(c: &mut [f32; 3], u: f32, v: f32, stage: u8, sd: u32) {
+    let k = stage as f32;
+    let lum = luminance(*c);
+    // Everything is a little duller.
+    for x in c.iter_mut() {
+        *x *= 1.0 - 0.07 * k;
+    }
+    // Scorching: dark blotches, bigger and blacker when worse.
+    let n = vnoise(u * 7.0, v * 7.0, sd) * 0.6 + vnoise(u * 26.0, v * 26.0, sd ^ 1) * 0.4;
+    let soot = smooth(0.62 - 0.13 * k, 0.8 - 0.1 * k, n) * (0.5 + 0.2 * k);
+    for x in c.iter_mut() {
+        *x += (*x * 0.2 + 0.015 - *x) * soot;
+    }
+    // Rust: orange-brown patches.
+    let r = smooth(0.66 - 0.08 * k, 0.8 - 0.05 * k, vnoise(u * 13.0, v * 13.0, sd ^ 2)) * 0.28 * k;
+    let rust = [0.5, 0.24, 0.1];
+    for j in 0..3 {
+        c[j] += (rust[j] * (0.45 + lum) - c[j]) * r;
+    }
+    // Scratches and chipped paint: thin bright lines inside scattered patches.
+    let patch = smooth(0.5, 0.65, vnoise(u * 5.0, v * 5.0, sd ^ 3));
+    let line = smooth(0.78, 0.9, vnoise(u * 240.0, v * 9.0, sd ^ 4)).max(smooth(0.8, 0.92, vnoise(u * 10.0, v * 230.0, sd ^ 5)));
+    let s = line * patch * (0.3 + 0.15 * k);
+    for x in c.iter_mut() {
+        *x += (0.62 - *x) * s;
+    }
+    // Dents: one possible per grid cell, a bump shaded by its slope.
+    const G: f32 = 22.0;
+    let (gx, gy) = (u * G, v * G);
+    let (cx, cy) = (gx.floor() as i32, gy.floor() as i32);
+    let chance = 0.1 * k;
+    let mut shade = 0.0f32;
+    let mut pit = 0.0f32;
+    for oy in -1..=1 {
+        for ox in -1..=1 {
+            let (ix, iy) = (cx + ox, cy + oy);
+            if lattice(ix, iy, sd ^ 6) > chance {
+                continue;
+            }
+            let px = ix as f32 + 0.2 + 0.6 * lattice(ix, iy, sd ^ 7);
+            let py = iy as f32 + 0.2 + 0.6 * lattice(ix, iy, sd ^ 8);
+            let rad = 0.18 + 0.3 * lattice(ix, iy, sd ^ 9);
+            let (dx, dy) = ((gx - px) / rad, (gy - py) / rad);
+            let d2 = dx * dx + dy * dy;
+            if d2 < 1.0 {
+                let f = 1.0 - d2;
+                shade += (dx + dy) * f * 0.5;
+                pit += f * f;
+            }
+        }
+    }
+    let lit = 1.0 + shade.clamp(-0.6, 0.6) * 0.55 - pit.min(1.0) * 0.18;
+    for x in c.iter_mut() {
+        *x *= lit;
+    }
+}
+
 /// Spawns the part hierarchy of a model as children of `parent`. Returns the root entity.
 /// `override_mat` is the material of a wreck: a wreck's parts stay as they are (no animations, aiming or
 /// spinning parts), in the rest pose.
@@ -1548,7 +1638,7 @@ pub fn spawn_model_dim(
     // What the map's theme shows for this building type (the type itself unless the theme says otherwise).
     let look = cache.look(defs, def);
     let model = cache.model(defs, look, meshes).clone();
-    let mats = cache.unit_mats(defs, look, color, rgb, &model.parts, meshes, images, materials);
+    let mats = cache.unit_mats(defs, look, color, rgb, 0, &model.parts, meshes, images, materials);
     let d = defs.get(def);
     let detailed = cache.detailed_meshes(defs, look, &model, meshes);
     let far = cache.far_meshes(defs, look, &model, meshes);
@@ -1585,7 +1675,10 @@ pub fn spawn_model_dim(
                         mats.normal.clone()
                     }
                 }
-                (None, PartMat::Flat(spec)) => cache.flat_mat(spec, color, rgb, materials),
+                (None, PartMat::Flat(spec)) => {
+                    e.insert(FlatSkin(spec.clone()));
+                    cache.flat_mat(spec, color, rgb, 0, materials)
+                }
             };
             let mat = if dim { cache.dim_mat(&mat, materials) } else { mat };
             e.insert((Mesh3d(mesh.clone()), MeshMaterial3d(mat)));
@@ -1614,7 +1707,7 @@ pub fn spawn_model_dim(
             let mat = match &model.parts[pi].mat {
                 PartMat::Unit if building => mats.building.clone(),
                 PartMat::Unit => mats.normal.clone(),
-                PartMat::Flat(spec) => cache.flat_mat(spec, color, rgb, materials),
+                PartMat::Flat(spec) => cache.flat_mat(spec, color, rgb, 0, materials),
             };
             let mat = if dim { cache.dim_mat(&mat, materials) } else { mat };
             let s = commands.spawn((Skirt, Mesh3d(mesh), MeshMaterial3d(mat), Transform::IDENTITY, Visibility::Hidden)).id();
