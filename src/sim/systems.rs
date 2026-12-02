@@ -265,7 +265,7 @@ fn census_build(
     wrecks.0.clear();
     // Falling debris cannot be reclaimed, hit or hidden behind until it lands.
     wrecks.0.extend(wq.iter().filter(|w| !w.falling).map(|w| (w.id, w.pos, w.mass, w.def, w.piece, w.revive_at, w.heap)));
-    wrecks.0.sort_by_key(|w| w.0);
+    wrecks.finish();
 }
 
 #[allow(clippy::type_complexity, clippy::too_many_arguments)]
@@ -1491,7 +1491,7 @@ fn think(
                         let reclaim = match job {
                             0 => None,
                             j if is_feature(j) => features.get(j).map(|f| (f.pos, defs.rules.features.get(f.def as usize).map_or(0.5, |d| d.radius()))),
-                            j => wrecks.0.iter().find(|w| w.0 == j).map(|w| (w.1, 0.5)),
+                            j => wrecks.get(j).map(|w| (w.1, 0.5)),
                         };
                         // Scavengers only build what is being revived, everybody else anything but that.
                         let job = match (reclaim, census.get(job)) {
@@ -1556,7 +1556,7 @@ fn think(
                 }
                 _ => pop = true,
             },
-            Some(Order::Reclaim(wid)) => match wrecks.0.iter().find(|w| w.0 == wid) {
+            Some(Order::Reclaim(wid)) => match wrecks.get(wid) {
                 Some(w) if df.can_assist() || df.is_scavenger() => {
                     if pos.dist(w.1) > reach(0.5) {
                         if is_struct {
@@ -1610,7 +1610,7 @@ fn think(
                 }
                 _ => pop = true,
             },
-            Some(Order::Revive(wid)) => match wrecks.0.iter().find(|w| w.0 == wid && revivable(w, game.tick)).copied() {
+            Some(Order::Revive(wid)) => match wrecks.get(wid).filter(|w| revivable(w, game.tick)).copied() {
                 Some(w) if df.is_scavenger() => {
                     let wd = defs.get(w.3);
                     if let Some(done) = effects.revived.iter().find(|r| r.0 == wid) {
@@ -2381,13 +2381,13 @@ fn cover_spot(defs: &Defs, census: &Census, features: &Features, wrecks: &WreckL
         }
     });
     if rules.wreck_cover > 0.05 {
-        for &(_, wp, mass, wd, piece, _, _) in &wrecks.0 {
+        wrecks.near(anchor, search + 3.0, |&(_, wp, mass, wd, piece, _, _)| {
             // Debris too small to hide behind does not count.
             if mass > 0.0 && wp.dist(anchor) <= search + 3.0 && (piece <= 0.0 || piece >= rules.debris.sight_size) {
                 let (r, top) = Wreck::shape(defs, wd, piece);
                 consider(wp, r, top);
             }
-        }
+        });
     }
     best.map(|b| b.1)
 }
@@ -3299,12 +3299,12 @@ impl Lane<'_> {
         });
         if rules.wreck_cover >= COVER_BLOCK {
             let r2 = reach * reach;
-            for &(_, pos, mass, def, piece, _, _) in &self.wrecks.0 {
+            self.wrecks.near(mid, reach, |&(_, pos, mass, def, piece, _, _)| {
                 if mass > 0.0 && (pos - mid).len2() <= r2 {
                     let (r, top) = Wreck::shape(self.defs, def, piece);
                     soft(pos, r, top);
                 }
-            }
+            });
         }
         list
     }
@@ -4094,15 +4094,15 @@ fn soak_cover(p: &mut Projectile, a: Vec3, b: Vec3, end: bool, map: &MapData, de
     if rules.wreck_cover > 0.0 {
         let (lo, hi) = (flat(a), flat(b));
         let (x0, x1, z0, z1) = (lo.x.min(hi.x) - 4.0, lo.x.max(hi.x) + 4.0, lo.y.min(hi.y) - 4.0, lo.y.max(hi.y) + 4.0);
-        for &(id, pos, mass, def, piece, _, _) in &wrecks.0 {
+        wrecks.near_box(x0, x1, z0, z1, |&(id, pos, mass, def, piece, _, _)| {
             if mass <= 0.0 || pos.x < x0 || pos.x > x1 || pos.y < z0 || pos.y > z1 {
-                continue;
+                return;
             }
             let (r, top) = Wreck::shape(defs, def, piece);
             if let Some(t) = through(pos, r, top) {
                 cross.push((t, id, false, rules.wreck_cover));
             }
-        }
+        });
     }
     if cross.is_empty() {
         return;

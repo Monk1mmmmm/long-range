@@ -1055,7 +1055,55 @@ impl Census {
 /// Wrecks and landed debris at the start of the tick, for reclaim orders:
 /// (id, position, mass, def, piece size; 0 = a whole wreck, tick from which it may be revived, mound piece).
 #[derive(Resource, Default)]
-pub struct WreckList(pub Vec<(u32, V2, f32, DefId, f32, u32, bool)>);
+pub struct WreckList(pub Vec<(u32, V2, f32, DefId, f32, u32, bool)>, WreckGrid);
+
+pub type WreckRow = (u32, V2, f32, DefId, f32, u32, bool);
+
+/// Lookup grid over `WreckList` (cells of `WRECK_CELL`, indices ascending); lookup only, never iterated.
+#[derive(Default)]
+struct WreckGrid(std::collections::HashMap<(i32, i32), Vec<u32>>);
+
+const WRECK_CELL: f32 = 16.0;
+
+impl WreckList {
+    /// Sort by id and rebuild the grid (call after filling `.0`).
+    pub fn finish(&mut self) {
+        self.0.sort_by_key(|w| w.0);
+        self.1 .0.clear();
+        for (i, w) in self.0.iter().enumerate() {
+            let k = ((w.1.x / WRECK_CELL).floor() as i32, (w.1.y / WRECK_CELL).floor() as i32);
+            self.1 .0.entry(k).or_default().push(i as u32);
+        }
+    }
+
+    /// The wreck with this id (list is sorted by id).
+    pub fn get(&self, id: u32) -> Option<&WreckRow> {
+        let i = self.0.partition_point(|w| w.0 < id);
+        self.0.get(i).filter(|w| w.0 == id)
+    }
+
+    /// Wrecks whose position lies in the box, in id order, same as walking the whole list.
+    pub fn near_box(&self, x0: f32, x1: f32, z0: f32, z1: f32, mut f: impl FnMut(&WreckRow)) {
+        let (cx0, cx1) = ((x0 / WRECK_CELL).floor() as i32, (x1 / WRECK_CELL).floor() as i32);
+        let (cz0, cz1) = ((z0 / WRECK_CELL).floor() as i32, (z1 / WRECK_CELL).floor() as i32);
+        let mut idx: Vec<u32> = vec![];
+        for cz in cz0..=cz1 {
+            for cx in cx0..=cx1 {
+                if let Some(v) = self.1 .0.get(&(cx, cz)) {
+                    idx.extend_from_slice(v);
+                }
+            }
+        }
+        idx.sort_unstable();
+        for i in idx {
+            f(&self.0[i as usize]);
+        }
+    }
+
+    pub fn near(&self, c: V2, r: f32, f: impl FnMut(&WreckRow)) {
+        self.near_box(c.x - r, c.x + r, c.y - r, c.y + r, f);
+    }
+}
 
 /// A whole wreck that may be revived at `tick` (not debris, not cooling down after a revival).
 pub fn revivable(w: &(u32, V2, f32, DefId, f32, u32, bool), tick: u32) -> bool {
