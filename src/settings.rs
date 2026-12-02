@@ -208,6 +208,19 @@ pub fn render_plugin(s: &Settings) -> bevy::render::RenderPlugin {
     // Pipeline statistics queries: nothing needs them, but Bevy's render diagnostics (`--bench`,
     // LR_PROFILE=1) use them when present, and they are the least tested query kind on DX12 drivers.
     w.disabled_features = Some(w.disabled_features.unwrap_or_default() | bevy::render::settings::WgpuFeatures::PIPELINE_STATISTICS_QUERY);
+    // Texture binding arrays hidden, so Bevy's materials fall back to one bind group each. Models showed
+    // other materials' textures (speckles in the ground's colours) on AMD Vulkan when the game started with
+    // ultra building detail (many materials made at once); gone without bindless. So: off for ultra at
+    // launch, or by hand with LR_NO_BINDLESS=1 (LR_NO_BINDLESS=0 forces it on).
+    let no_bindless = match std::env::var("LR_NO_BINDLESS").ok().as_deref() {
+        Some("0") => false,
+        Some(_) => true,
+        None => s.building_detail >= 3,
+    };
+    if no_bindless {
+        use bevy::render::settings::WgpuFeatures as F;
+        w.disabled_features = Some(w.disabled_features.unwrap_or_default() | F::TEXTURE_BINDING_ARRAY | F::SAMPLED_TEXTURE_AND_STORAGE_BUFFER_ARRAY_NON_UNIFORM_INDEXING);
+    }
     // DX12 shader compiler. MSVC builds have DXC linked in (Bevy selects it). Other Windows builds
     // (MinGW cross build) look for dxcompiler.dll next to the executable: Bevy only checks the
     // current directory, and falls back to FXC, with which the 3D view stays black.
