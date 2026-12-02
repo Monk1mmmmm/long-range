@@ -61,8 +61,8 @@ The {{unit:naval_factory}} (T2) must be built on a shore: half on land and half 
 
 It builds tier 2 warships:
 
-- {{unit:patrol_boat}} (Chaika): twin heavy machine guns, fires at ground and air. Fast, lightly armored.
-- {{unit:gunboat}} (Shtorm): 30 mm autocannon (range 90), with its own radar of range 120. Well armored.
+- {{unit:patrol_boat}}: twin heavy machine guns, fires at ground and air. Fast, lightly armored.
+- {{unit:gunboat}}: 30 mm autocannon (range 90), with its own radar of range 120. Well armored.
 
 Ships sail only on deep water. Shallows and land are closed to them. Plan the yard's position so deep water leads to where you want to fight.
 

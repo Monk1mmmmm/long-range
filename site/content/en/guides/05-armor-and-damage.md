@@ -12,7 +12,7 @@ Every weapon has a damage type: Normal, Autocannon, AP, Explosive or SmallArms. 
 - **Explosive** (mortars, howitzers, bombs) does full damage to light tanks and 0.8 to medium tanks. It is poor against aircraft (0.5) and very good against civilians (1.5).
 - **Normal** does half to light tanks and a fifth to medium tanks.
 
-A {{unit:hmg_turret}} bounces off armor. A {{unit:crony}} shrugs off a squad of {{unit:trooper}}s. A {{unit:robin}} kills most tanks with one hit (900 AP). A {{unit:bastion}} (Maul) and a {{unit:apc_heavy}} have medium tank armor.
+A {{unit:hmg_turret}} bounces off armor. A {{unit:crony}} shrugs off a squad of {{unit:trooper}}s. A {{unit:robin}} kills most tanks with one hit (900 AP). A {{unit:bastion}} and a {{unit:apc_heavy}} have medium tank armor.
 
 Use the right tool:
 
@@ -61,7 +61,7 @@ A direct-fire gun fires only if the shell's real arc reaches the target before i
 
 ## Reactive armor
 
-The {{unit:bastion}} and the {{unit:apc_heavy3}} (Hetman) have explosive reactive armor. Their first four missile hits lose three quarters of their damage. A full repair replaces the tiles. Missiles, such as the AT Trooper's and the Robin's, are what they are built to survive. To kill one, use gauss guns and artillery, or hit it with a lot of missiles in a row.
+The {{unit:bastion}} and the {{unit:apc_heavy3}} have explosive reactive armor. Their first four missile hits lose three quarters of their damage. A full repair replaces the tiles. Missiles, such as the AT Trooper's and the Robin's, are what they are built to survive. To kill one, use gauss guns and artillery, or hit it with a lot of missiles in a row.
 
 ## Other armor notes
 

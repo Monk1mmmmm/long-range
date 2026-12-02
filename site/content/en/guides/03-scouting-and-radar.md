@@ -14,7 +14,7 @@ Short vision is the main reason Long Range plays differently from other RTS game
 |---|---|
 | {{unit:buggy}} | Land scout, vision 45, fast and fragile |
 | {{unit:dragoon}} | Fast armored recon, vision 45 |
-| {{unit:air_scout}} (Kestrel) | Vision 60, flies, unarmed |
+| {{unit:air_scout}} | Vision 60, flies, unarmed |
 | Infantry binoculars | A narrow cone with range 140 that scans, locks and tracks |
 | {{unit:recon_drone}} | Flies far ahead of its operator and locks its camera on enemies |
 | {{unit:watch_tower}} | Infantry inside see and use binoculars 1.6 times as far |

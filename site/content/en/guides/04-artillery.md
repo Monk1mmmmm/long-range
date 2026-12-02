@@ -18,7 +18,7 @@ Artillery also has a **minimum range**. Inside it the gun cannot fire at all. Ke
 
 | Unit | Kind | Range | Notes |
 |---|---|---|---|
-| {{unit:pike}} (Pike Mortar) | high_arc | 100, minimum 25 | Mobile, tier 1. Fires only standing and stays put 3 s after each shot |
+| {{unit:pike}} | high_arc | 100, minimum 25 | Mobile, tier 1. Fires only standing and stays put 3 s after each shot |
 | {{unit:gauss_turret}} | high_arc | 105, minimum 30 | Tier 1 turret, very slow traverse |
 | {{unit:heavy_battery}} | arc | 200, minimum 40 | Tier 2 emplacement, big blast, crawling traverse |
 | {{unit:bohdana}} | high_arc | 300, minimum 60 | Tier 3 howitzer, 400 damage, 40 s reload |

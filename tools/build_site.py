@@ -579,6 +579,8 @@ location.replace('{base}'+l+'/'{'' if not not_found else ''});}})();
     <p class="ver"><span class="klab">{p.s('version')}</span> <span class="vtag">{ver}</span> <span class="vdate">{date}</span>
        <a href="{latest}">{p.s('all_files')}</a> · <a href="{p.L('changelog.html')}">{p.s('nav_changelog')}</a></p>
     <p class="other-os" hidden>{p.s('other_os')}</p>
+    <h3>{p.s('requirements')}</h3>
+    <ul class="notes req">{''.join(f"<li>{inline(x, p)}</li>" for x in self.d.strings[lang]['req_list'])}</ul>
   </div>
   <div class="getr">
     <h3>{p.s('install')}</h3>
@@ -899,22 +901,19 @@ location.replace('{base}'+l+'/'{'' if not not_found else ''});}})();
     def civilian_page(self, lang):
         p = Page(self, lang, f"{lang}/units/civilian.html")
         d, s = self.d, p.s
+        share = d.rules.get("wreck_mass_fraction", 0.6)
         rows = []
-        for u in sorted(d.civilian, key=lambda x: x["hp"]):
+        for u in sorted(d.civilian, key=lambda x: (x["hp"], x["name"])):
             t = u.get("transport")
-            notes = []
-            if t:
-                notes.append(s("civ_garrison", t["capacity"]))
-            if u.get("weapons"):
-                notes.append(s("civ_armed"))
-            portrait = self.copy_media(u["portrait"]) if u.get("portrait") else None
-            img = f'<img src="{p.root}{portrait}" alt="" width="32" height="32" loading="lazy">' if portrait else ""
-            rows.append(f'<tr><td class="ic">{img}</td><td>{esc(d.name(lang, u))}</td><td data-v="{u["hp"]}">{fmt(u["hp"])}</td>'
-                        f'<td data-v="{u.get("footprint", 0)}">{u.get("footprint", "") and str(u["footprint"]) + "×" + str(u["footprint"])}</td>'
-                        f'<td data-v="{u["cost"]["mass"]}" class="m">{fmt(u["cost"]["mass"])}</td>'
-                        f'<td data-v="{t["capacity"] if t else 0}">{t["capacity"] if t else "–"}</td><td>{" · ".join(notes)}</td></tr>')
-        heads = [("", ""), ("col_name", "s"), ("col_hp", "n"), ("col_footprint", "n"), ("col_reclaim", "n"), ("col_garrison", "n"), ("col_notes", "")]
-        th = "".join(f'<th{" data-sort=" + chr(34) + k + chr(34) if k else ""}>{s(h) if h else ""}</th>' for h, k in heads)
+            notes = s("civ_armed") if u.get("weapons") else ""
+            fp = u.get("footprint")
+            rec = u["cost"]["mass"] * share
+            rows.append(f'<tr><td>{esc(d.name(lang, u))}</td><td data-v="{u["hp"]}">{fmt(u["hp"])}</td>'
+                        f'<td data-v="{fp or 0}">{f"{fp}×{fp}" if fp else ""}</td>'
+                        f'<td data-v="{rec}" class="m">{fmt(round(rec, 1))}</td>'
+                        f'<td data-v="{t["capacity"] if t else 0}">{t["capacity"] if t else "–"}</td><td>{notes}</td></tr>')
+        heads = [("col_name", "s"), ("col_hp", "n"), ("col_footprint", "n"), ("col_reclaim", "n"), ("col_garrison", "n"), ("col_notes", "")]
+        th = "".join(f'<th{" data-sort=" + chr(34) + k + chr(34) if k else ""}>{s(h)}</th>' for h, k in heads)
         armor = d.rules["armor"].get("Civilian", {})
         body = f"""
 <div class="wrap">
@@ -1001,13 +1000,15 @@ location.replace('{base}'+l+'/'{'' if not not_found else ''});}})();
         arows = []
         for cls, mult in r["armor"].items():
             cells = "".join(f'<td class="{mul_cls(mult.get(dt, 1))}">{fmt(mult.get(dt, 1) * 100)}%</td>' for dt in dts)
-            who = "".join(p.unit_link(u["id"]) for u in users.get(cls, [])[:40]) or f'<span class="dim">{s("map_buildings")}</span>'
-            arows.append(f'<tr><th>{esc(cls)}</th>{cells}<td class="who"><details><summary>{len(users.get(cls, []))}</summary><div class="ulist">{who}</div></details></td></tr>')
+            who = "".join(p.unit_link(u["id"]) for u in users.get(cls, []))
+            cnt = (f'<details><summary>{len(users[cls])}</summary><div class="ulist">{who}</div></details>' if who
+                   else f'<a href="{p.L("units/civilian.html")}">{s("map_buildings")}</a>')
+            arows.append(f'<tr><th>{esc(cls)}</th>{cells}<td class="who">{cnt}</td></tr>')
         wpn = {}
         for u in d.units:
             for w in u.get("weapons", []):
                 wpn.setdefault(w.get("damage_type", "Normal"), []).append(f"{d.name(lang, u)}: {d.weapon_name(lang, w)}")
-        dtrows = "".join(f'<tr><th>{esc(dt)}</th><td>{s("dt_" + dt)}</td><td class="dim small">{esc("; ".join(wpn.get(dt, [])[:12]))}{" …" if len(wpn.get(dt, [])) > 12 else ""}</td></tr>' for dt in dts)
+        dtrows = "".join(f'<tr><th>{esc(dt)}</th><td>{s("dt_" + dt)}<div class="dim small">{esc(" · ".join(wpn.get(dt, [])))}</div></td></tr>' for dt in dts)
         # Labels and explanations come from the game's own preset form texts (assets/lang, preset_rules).
         pr = d.lang[lang].get("preset_rules", {})
         pr_en = d.lang["en"]["preset_rules"]
@@ -1071,7 +1072,7 @@ location.replace('{base}'+l+'/'{'' if not not_found else ''});}})();
     <p>{s('mech_armor_text')}</p>
     <div class="tbl"><table class="grid armor"><thead><tr><th></th>{''.join(f'<th>{esc(dt)}</th>' for dt in dts)}<th>{s('col_units')}</th></tr></thead><tbody>{''.join(arows)}</tbody></table></div>
     {sec(s('mech_dt'), 'damage-types')}
-    <div class="tbl"><table class="kv3"><tbody>{dtrows}</tbody></table></div>
+    <div class="tbl"><table class="kv3 dtt"><tbody>{dtrows}</tbody></table></div>
     {sec(s('mech_angle'), 'angle')}
     <p>{s('mech_angle_text', fmt(r['armor_front'] * 100), fmt(r['armor_side'] * 100), fmt(r['armor_rear'] * 100))}</p>
     {self.demo_html(p, 'armor-angle')}

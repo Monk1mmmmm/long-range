@@ -61,4 +61,4 @@ Aircraft can strike your commander directly. A strong anti-air screen around the
 
 ## Transport aircraft
 
-The {{unit:air_transport}} (Stork) and {{unit:fast_transport}} (Swift) carry land units. They are covered in the [transports and navy guide](07-transports-and-navy.html).
+The {{unit:air_transport}} and {{unit:fast_transport}} carry land units. They are covered in the [transports and navy guide](07-transports-and-navy.html).

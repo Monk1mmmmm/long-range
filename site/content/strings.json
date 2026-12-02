@@ -33,7 +33,6 @@
     "install_notes": [
       "The program needs the `assets` folder next to it. Move the whole folder, not just the executable.",
       "**Check for updates** in the main menu downloads only what changed and restarts the game.",
-      "A GPU with Vulkan, DirectX 12 or OpenGL is required. If the 3D view stays black, pick another graphics API in **Settings**.",
       "Settings, replays and presets are kept in your user folder (`%APPDATA%\\LongRange`, `~/.config/longrange`), so they survive updates. To uninstall, run `uninstall.bat` or `uninstall.sh`, then delete the folder.",
       "LAN games on Windows: allow the game through the firewall on private networks (TCP 47800, UDP 47801)."
     ],
@@ -97,7 +96,7 @@
     "col_speed": "Speed",
     "col_vision": "Vision",
     "col_footprint": "Footprint",
-    "col_reclaim": "Mass",
+    "col_reclaim": "Reclaim mass",
     "col_garrison": "Infantry",
     "col_notes": "Notes",
     "col_units": "Units",
@@ -373,7 +372,12 @@
     "words": {
       "mass": "Mass",
       "range": "range"
-    }
+    },
+    "requirements": "Requirements",
+    "req_list": [
+      "64-bit Windows or Linux (x86_64).",
+      "A GPU with Vulkan, DirectX 12 or OpenGL. If the 3D view stays black, pick another graphics API in **Settings**."
+    ]
   },
   "uk": {
     "lang_short": "УКР",
@@ -409,7 +413,6 @@
     "install_notes": [
       "Програмі потрібна тека `assets` поруч із нею. Переносьте всю теку, а не лише виконуваний файл.",
       "**Перевірити оновлення** в головному меню завантажує лише змінене й перезапускає гру.",
-      "Потрібна відеокарта з Vulkan, DirectX 12 або OpenGL. Якщо 3D-вигляд лишається чорним, виберіть інший графічний API в **Налаштуваннях**.",
       "Налаштування, записи ігор і набори даних зберігаються у вашій теці користувача (`%APPDATA%\\LongRange`, `~/.config/longrange`), тож переживають оновлення. Щоб видалити гру, запустіть `uninstall.bat` або `uninstall.sh`, потім видаліть теку.",
       "Гра по локальній мережі на Windows: дозвольте гру в брандмауері для приватних мереж (TCP 47800, UDP 47801)."
     ],
@@ -473,7 +476,7 @@
     "col_speed": "Швидкість",
     "col_vision": "Огляд",
     "col_footprint": "Розмір",
-    "col_reclaim": "Маса",
+    "col_reclaim": "Маса з утилізації",
     "col_garrison": "Піхота",
     "col_notes": "Примітки",
     "col_units": "Одиниці",
@@ -749,6 +752,11 @@
     "words": {
       "mass": "Маса",
       "range": "дальність"
-    }
+    },
+    "requirements": "Вимоги",
+    "req_list": [
+      "64-бітна Windows або Linux (x86_64).",
+      "Відеокарта з Vulkan, DirectX 12 або OpenGL. Якщо 3D-вигляд лишається чорним, виберіть інший графічний API в **Налаштуваннях**."
+    ]
   }
 }

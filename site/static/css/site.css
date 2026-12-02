@@ -193,7 +193,9 @@ details summary { cursor: pointer; color: var(--link); }
 .kv3 th code { font-weight: 400; color: var(--dim); background: none; padding: 0; font-size: 12px; }
 .kv3 td.on { color: var(--good); }
 .kv3 td.off { color: var(--dim); }
-.kv3 td:nth-child(2) { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.kv3:not(.dtt) td:nth-child(2) { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dtt th { width: 140px; }
+.dtt .small { margin-top: 4px; }
 
 /* Unit page */
 .unithead { display: flex; gap: 18px; align-items: center; padding: 10px 0 6px; }
