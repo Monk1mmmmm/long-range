@@ -189,6 +189,9 @@ impl Default for DebrisRules {
     }
 }
 
+fn rubble_climb() -> f32 {
+    0.3
+}
 fn rubble_push() -> f32 {
     0.25
 }
@@ -397,6 +400,11 @@ pub struct Rules {
     /// damage, divided by the square root of the mass still in it. 0: they never move.
     #[serde(default = "rubble_push")]
     pub rubble_push: f32,
+    /// With "Rubble blocks paths" on, land units still cross rubble on ground gentler than this (rise per
+    /// world unit across a cell, same measure as the 0.85 limit of steep ground): only rubble on steeper
+    /// cells stops them. 0 = rubble always blocks.
+    #[serde(default = "rubble_climb")]
+    pub rubble_climb: f32,
     /// Seconds before the wreck of a revived unit (or of an unfinished revival site) can be revived again.
     #[serde(default = "revive_cooldown")]
     pub revive_cooldown: f32,

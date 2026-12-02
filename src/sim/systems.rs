@@ -203,6 +203,9 @@ fn rubble_cells(defs: &Defs, map: &MapData, wrecks: &Query<&Wreck>) -> Vec<u32> 
     }
     out.sort_unstable();
     out.dedup();
+    // Units climb over rubble on gentle ground: only cells steeper than `rubble_climb` stay blocked.
+    let climb = defs.rules.rubble_climb;
+    out.retain(|&c| map.cell_slope(c as usize % map.nx, c as usize / map.nx) > climb);
     out
 }
 

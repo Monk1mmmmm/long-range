@@ -1282,6 +1282,8 @@
     "wrecks_ruin_hp": "Building ruin hit points",
     "wrecks_ruin_hp_tip": "Hit points of a destroyed building's ruin, as a multiple of the building's own; shells and blasts grind it down until it is gone. 0 = ruins cannot be destroyed.",
     "wrecks_rubble_push": "Blasts shove rubble",
+    "wrecks_rubble_climb": "Rubble climbable below slope",
+    "wrecks_rubble_climb_tip": "With 'Rubble blocks paths' on, land units still drive over rubble where the ground is gentler than this (rise per world unit across a cell; 0.85 is the limit of passable ground). Only rubble on steeper ground stops them. 0 = rubble always blocks.",
     "wrecks_rubble_push_tip": "Weapons never destroy wrecks, debris, trees or rocks (only reclaiming removes them). Blasts and shots passing through shove wrecks and debris instead: speed gained per point of damage, divided by the square root of the mass still in it. Small pieces are thrown, the rest slide; wrecks of buildings stay put. 0: nothing moves.",
     "wrecks_revive_cooldown": "Revive cooldown",
     "wrecks_revive_cooldown_tip": "Seconds before the wreck of a revived unit, or of a revival site destroyed unfinished, can be revived again.",
