@@ -364,8 +364,8 @@ class Page:
     def keys(self, text):
         """'G, drag' -> <kbd>G</kbd>, drag ; 'Ctrl+K' -> keys joined by +."""
         out = []
-        for tok in re.split(r"(\s*,\s*|\s+/\s+|\s+or\s+|\s+)", text):
-            if re.fullmatch(r"[A-Z0-9`.,/]|F\d+|Esc|Tab|Shift|Ctrl|Alt|Space|LMB|RMB|MMB|Wheel|Ctrl\+[\w`]+|Shift\+[\w`]+|Alt\+[\w`]+|Ctrl\+Shift\+\w+|\d-\d|Ctrl\+\d-\d|Shift\+\d-\d", tok.strip()):
+        for i, tok in enumerate(re.split(r"(\s*,\s*|\s+/\s+|\s+or\s+|\s+або\s+|\s+)", text)):
+            if i % 2 == 0 and re.fullmatch(r"[A-Z0-9`.,/]|F\d+|Esc|Tab|Shift|Ctrl|Alt|Space|LMB|RMB|MMB|Wheel|Ctrl\+[\w`]+|Shift\+[\w`]+|Alt\+[\w`]+|Ctrl\+Shift\+\w+|\d-\d|Ctrl\+\d-\d|Shift\+\d-\d", tok.strip()):
                 out.append("+".join(f"<kbd>{esc(k)}</kbd>" for k in tok.strip().split("+")))
             else:
                 out.append(esc(tok))
@@ -444,6 +444,7 @@ class Site:
         )
         scripts = [f'<script type="module" src="{p.root}static/js/site.js"></script>']
         if p.demos_used:
+            scripts.insert(0, f'<script type="application/json" id="demo-data">{self.demo_data(p.lang)}</script>')
             scripts.append(f'<script type="module" src="{p.root}static/js/demos.js"></script>')
         if p.viewer:
             extra_head += (f'<script type="importmap">{{"imports":{{"three":"{p.root}static/vendor/three/three.module.min.js"}}}}</script>')
@@ -478,6 +479,16 @@ class Site:
 </body>
 </html>
 """
+
+    def demo_data(self, lang):
+        """What the demos need in the page's language: the game's own order hints, unit names, captions."""
+        d, r = self.d, self.d.rules
+        hints = {k: v for k, v in d.lang[lang].get("hud_orders", {}).items() if k.startswith("hint")}
+        v = {"front": fmt(r["armor_front"] * 100), "side": fmt(r["armor_side"] * 100), "rear": fmt(r["armor_rear"] * 100)}
+        caps = {k: [c.format(**v) for c in lst] for k, lst in d.strings[lang]["caps"].items()}
+        data = {"hints": hints, "names": {u["id"]: d.name(lang, u) for u in d.units}, "caps": caps,
+                "words": d.strings[lang]["words"], "vars": v}
+        return json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
 
     def version_text(self):
         return self.release["tag"] if self.release else ""

@@ -265,7 +265,115 @@
     "off": "off",
     "feat_tree": "tree",
     "feat_rock": "rock",
-    "role_reclaim": "Reclaim"
+    "role_reclaim": "Reclaim",
+    "caps": {
+      "line-spread": [
+        "Select the units.",
+        "Hold the right mouse button and drag a line.",
+        "Each unit takes its own spot along the line. Hold **Alt** while dragging to make it an attack-move."
+      ],
+      "attack-move": [
+        "Select units, press **A** and click the destination.",
+        "On the way they stop to fight every enemy they meet.",
+        "When nothing is left in range, they go on to the point."
+      ],
+      "patrol": [
+        "Select a unit, press **P** and click a point.",
+        "It goes back and forth between where it was and that point, and fights what it meets.",
+        "It keeps patrolling until you give another order."
+      ],
+      "ground-fire": [
+        "Guns fire only at what your team sees or has on radar. This enemy factory was seen earlier and is remembered as a ghost.",
+        "Select artillery, press **G** and click the spot. Right-clicking a ghost does the same.",
+        "The guns fire a few volleys at it, moving into range first if they have to.",
+        "Then the order is done."
+      ],
+      "area-shelling": [
+        "Select artillery and press **G**.",
+        "Drag a circle over the area instead of clicking a spot.",
+        "Each shell lands at a random point inside the circle, and a wider circle gets more volleys. Good for ground you only know roughly."
+      ],
+      "reclaim-area": [
+        "Select engineers, press **E** and drag a circle.",
+        "They collect every wreck, tree and rock inside, one after another.",
+        "Wrecks give mostly mass, trees mostly energy. An area order leaves buildings alone: click one to take it apart."
+      ],
+      "revive-area": [
+        "Scavengers bring wrecks back as working units of your side.",
+        "Press **J** and drag a circle over the wrecks.",
+        "Each wreck inside is rebuilt, one after another."
+      ],
+      "load-unload": [
+        "Select a transport, press **L** and drag a circle over the units to pick up.",
+        "They board until it is full. Right-clicking a transport with units selected boards it too.",
+        "Press **K** and click or drag a circle where the cargo should go.",
+        "The cargo is set down spread over the circle."
+      ],
+      "terraform": [
+        "Select engineers and click the **Terraform** button.",
+        "Drag a circle. As drawn it levels the ground to the height at its centre; the mouse wheel raises or lowers it instead.",
+        "The engineers reshape the ground inside, paying energy as they go. Terraforming is off in the built-in rules; a preset turns it on."
+      ],
+      "queue": [
+        "Pick a building and hold **Shift** while placing: every click adds to the queue.",
+        "Orders given with Shift go after those already queued. A selected unit shows its queue as a line through the stops.",
+        "It works through them in order."
+      ],
+      "assist": [
+        "A factory builds alone at its own build power.",
+        "Select engineers and right-click the factory (FAF keys: **I** or **T**, then click).",
+        "Their build power adds to the factory's and the unit is done sooner. Damaged units and buildings are repaired the same way."
+      ],
+      "pump-area": [
+        "Select engineers and pick the Mass Pump in the build menu.",
+        "Drag a circle over the deposits.",
+        "A pump is queued on every deposit inside, and the engineers build them."
+      ],
+      "build-row": [
+        "Pick a building in the build menu.",
+        "Drag on the map: a row is placed along the drag, at any angle. Hold **Ctrl** for a filled block.",
+        "The builders put them up one after another."
+      ],
+      "ferry": [
+        "Select a transport, press **F** and click where the cargo should go. A beacon appears where the transport is.",
+        "Send land units to the beacon (**F**, then click it): they wait there.",
+        "The transport carries everyone waiting at the beacon to the drop point, again and again."
+      ],
+      "move-in-step": [
+        "A plain move: every unit goes at its own top speed, so the fast ones arrive alone.",
+        "Hold **Ctrl** while right-clicking: the group moves in step, at the pace of its slowest unit."
+      ],
+      "fieldworks-line": [
+        "Select an engineer and pick sandbags or a trench in the build menu.",
+        "Draw a line of any shape with the right mouse button.",
+        "Pieces are placed along the line and built one after another."
+      ],
+      "counter-battery": [
+        "Enemy artillery fires from beyond your sight.",
+        "While its shells fly inside your radar, the gun that fired them shows up as a radar contact.",
+        "Now your own guns can shell it back."
+      ],
+      "radar-los": [
+        "Radar sees through the fog of war, but not through hills: behind this hill is a shadow it cannot look into.",
+        "A unit in the shadow does not show on radar.",
+        "Once it drives out where the radar can see, it does."
+      ],
+      "armor-angle": [
+        "Hit from the front, an armored unit takes {front}% of the damage.",
+        "From the side, {side}%.",
+        "From behind, {rear}%.",
+        "The steeper a shell falls, the less the angle counts: a shell coming straight down does full damage."
+      ],
+      "spotting": [
+        "This gun reaches far beyond what its crew can see (inner circle: sight, outer: range).",
+        "A scout goes forward. Whatever it sees, every gun of your team can shoot at.",
+        "The gun opens fire at a target it could not see by itself."
+      ]
+    },
+    "words": {
+      "mass": "Mass",
+      "range": "range"
+    }
   },
   "uk": {
     "lang_short": "УКР",
@@ -533,6 +641,114 @@
     "off": "вимк.",
     "feat_tree": "дерево",
     "feat_rock": "камінь",
-    "role_reclaim": "Утилізація"
+    "role_reclaim": "Утилізація",
+    "caps": {
+      "line-spread": [
+        "Виділіть одиниці.",
+        "Утримуючи праву кнопку миші, протягніть лінію.",
+        "Кожна одиниця займає своє місце на лінії. З **Alt** під час протягування це буде рух з атакою."
+      ],
+      "attack-move": [
+        "Виділіть одиниці, натисніть **A** і клацніть точку призначення.",
+        "Дорогою вони зупиняються, щоб битися з кожним ворогом, якого зустрінуть.",
+        "Коли в досяжності нікого не лишилося, вони йдуть далі до точки."
+      ],
+      "patrol": [
+        "Виділіть одиницю, натисніть **P** і клацніть точку.",
+        "Вона ходить туди й назад між своїм місцем і цією точкою та б'ється з тими, кого зустріне.",
+        "Патрулює, доки не дасте інший наказ."
+      ],
+      "ground-fire": [
+        "Гармати стріляють лише по тому, що ваша команда бачить або має на радарі. Цей ворожий завод бачили раніше, і він лишився на мапі як привид.",
+        "Виділіть артилерію, натисніть **G** і клацніть місце. Клацання правою на привида робить те саме.",
+        "Гармати дають кілька залпів по ньому, спершу під'їхавши на відстань пострілу, якщо треба.",
+        "Після цього наказ виконано."
+      ],
+      "area-shelling": [
+        "Виділіть артилерію і натисніть **G**.",
+        "Замість клацання протягніть коло над площею.",
+        "Кожен снаряд падає у випадкову точку кола, а ширше коло отримує більше залпів. Добре для місцевості, яку знаєте лише приблизно."
+      ],
+      "reclaim-area": [
+        "Виділіть інженерів, натисніть **E** і протягніть коло.",
+        "Вони збирають усі уламки, дерева й каміння в ньому, одне за одним.",
+        "Уламки дають переважно масу, дерева переважно енергію. Наказ на площу не чіпає будівель: щоб розібрати будівлю, клацніть на неї."
+      ],
+      "revive-area": [
+        "Збирачі повертають уламки як робочі одиниці вашої сторони.",
+        "Натисніть **J** і протягніть коло над уламками.",
+        "Кожен уламок у колі відбудовують, один за одним."
+      ],
+      "load-unload": [
+        "Виділіть транспорт, натисніть **L** і протягніть коло над одиницями, яких треба забрати.",
+        "Вони сідають, доки транспорт не заповниться. Клацання правою на транспорт з виділеними одиницями теж садить їх.",
+        "Натисніть **K** і клацніть або протягніть коло там, де висадити вантаж.",
+        "Вантаж висаджують, розподіливши по колу."
+      ],
+      "terraform": [
+        "Виділіть інженерів і натисніть кнопку **Тераформування**.",
+        "Протягніть коло. Як намальоване, воно вирівнює ґрунт до висоти в центрі; колесо миші натомість піднімає чи опускає.",
+        "Інженери змінюють ґрунт у колі, витрачаючи енергію. У вбудованих правилах тераформування вимкнене; його вмикає набір даних."
+      ],
+      "queue": [
+        "Виберіть будівлю й утримуйте **Shift** під час розміщення: кожне клацання додає до черги.",
+        "Накази з Shift стають після вже наявних. Виділена одиниця показує свою чергу лінією через зупинки.",
+        "Вона виконує їх по черзі."
+      ],
+      "assist": [
+        "Завод будує сам, власною будівельною потужністю.",
+        "Виділіть інженерів і клацніть правою на завод (клавіші FAF: **I** або **T**, потім клацання).",
+        "Їхня потужність додається до заводської, і одиниця готова раніше. Пошкоджені одиниці й будівлі так само ремонтують."
+      ],
+      "pump-area": [
+        "Виділіть інженерів і виберіть насос маси в меню будівництва.",
+        "Протягніть коло над родовищами.",
+        "На кожне родовище в колі ставиться в чергу насос, і інженери їх будують."
+      ],
+      "build-row": [
+        "Виберіть будівлю в меню будівництва.",
+        "Протягніть по мапі: уздовж протягування стає ряд під будь-яким кутом. З **Ctrl** буде суцільний блок.",
+        "Будівельники зводять їх одну за одною."
+      ],
+      "ferry": [
+        "Виділіть транспорт, натисніть **F** і клацніть, де висадити вантаж. Там, де стоїть транспорт, з'являється маяк.",
+        "Відправте наземні одиниці до маяка (**F**, потім клацання на нього): вони чекатимуть там.",
+        "Транспорт перевозить усіх, хто чекає біля маяка, до точки висадки, раз у раз."
+      ],
+      "move-in-step": [
+        "Звичайний рух: кожна одиниця йде своєю найбільшою швидкістю, тож швидкі приходять самі.",
+        "Утримуйте **Ctrl**, клацаючи правою: група рухається разом, з швидкістю найповільнішої."
+      ],
+      "fieldworks-line": [
+        "Виділіть інженера й виберіть мішки з піском або окоп у меню будівництва.",
+        "Намалюйте правою кнопкою миші лінію будь-якої форми.",
+        "Уздовж лінії розміщуються частини, і їх будують одну за одною."
+      ],
+      "counter-battery": [
+        "Ворожа артилерія стріляє з-за меж вашого огляду.",
+        "Поки її снаряди летять у зоні вашого радара, гармата, що їх випустила, з'являється як радарна позначка.",
+        "Тепер ваші гармати можуть відповісти."
+      ],
+      "radar-los": [
+        "Радар бачить крізь туман війни, але не крізь пагорби: за цим пагорбом тінь, куди він не зазирає.",
+        "Одиниця в тіні не видна на радарі.",
+        "Щойно вона виїде туди, де радар бачить, з'явиться."
+      ],
+      "armor-angle": [
+        "Від влучання спереду броньована одиниця отримує {front}% шкоди.",
+        "Збоку {side}%.",
+        "Ззаду {rear}%.",
+        "Що крутіше падає снаряд, то менше важить кут: снаряд, що летить просто вниз, завдає повної шкоди."
+      ],
+      "spotting": [
+        "Ця гармата стріляє значно далі, ніж бачить її екіпаж (внутрішнє коло: огляд, зовнішнє: дальність).",
+        "Розвідник іде вперед. По всьому, що він бачить, може стріляти кожна гармата вашої команди.",
+        "Гармата відкриває вогонь по цілі, якої сама не бачила б."
+      ]
+    },
+    "words": {
+      "mass": "Маса",
+      "range": "дальність"
+    }
   }
 }
