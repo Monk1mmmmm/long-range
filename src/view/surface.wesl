@@ -7,6 +7,7 @@ import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     pbr_fragment::pbr_input_from_standard_material,
     pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
+    mesh_view_bindings::view,
 };
 
 struct SurfaceParams {
@@ -38,7 +39,13 @@ struct SurfaceParams {
     // mesh's blurred vertex colours (rgb; alpha is the chunks' brightness tint).
     apron: u32,
     fade: f32,
+    // 1: shading gets cheaper with distance from the camera (`Settings::terrain_lod`).
+    lod: u32,
 }
+
+// Distance from the camera (world units) where the detail starts to fade and where it is gone.
+const LOD_NEAR: f32 = 110.0;
+const LOD_FAR: f32 = 230.0;
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> params: SurfaceParams;
 @group(constants::MATERIAL_BIND_GROUP) @binding(101) var albedo: texture_2d_array<f32>;
@@ -65,14 +72,18 @@ fn tile_scale(i: u32) -> f32 {
 
 // Texture slot `i` at world position `p` (rgb, height in alpha). A second, larger and turned
 // sample of the same texture modulates the first, which hides the tiling.
-fn layer_sample(i: u32, p: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>) -> vec4<f32> {
+// `detail` (0-1) is how much of the second sample shows; at 0 it is not fetched at all.
+fn layer_sample(i: u32, p: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>, detail: f32) -> vec4<f32> {
     let s = 1.0 / max(tile_scale(i), 0.5);
     let a = textureSampleGrad(albedo, albedo_sampler, p * s, i, dx * s, dy * s);
+    if detail < 0.01 {
+        return a;
+    }
     let r = mat2x2<f32>(0.8, -0.6, 0.6, 0.8);
     let s2 = s * 0.27;
     let b = textureSampleGrad(albedo, albedo_sampler, r * (p * s2) + vec2<f32>(0.37, 0.71), i, r * (dx * s2), r * (dy * s2));
     let k = 0.7 + 0.6 * b.a;
-    return vec4<f32>(mix(a.rgb, b.rgb, 0.35) * mix(1.0, k, 0.5), mix(a.a, b.a, 0.3));
+    return vec4<f32>(mix(a.rgb, b.rgb, 0.35 * detail) * mix(1.0, k, 0.5 * detail), mix(a.a, b.a, 0.3 * detail));
 }
 
 // How much a layer of mask value `m` and texture height `h` covers ground of height `hc`:
@@ -113,7 +124,13 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let folded = vec2<f32>(1.0) - abs(vec2<f32>(1.0) - (raw_uv - 2.0 * floor(raw_uv * 0.5)));
     let uv = select(raw_uv, folded, params.apron != 0u);
 
-    let base = layer_sample(0u, p, dx, dy);
+    // Level of detail: 1 near the camera, 0 far away (always 1 with the setting off).
+    var detail = 1.0;
+    if params.lod != 0u {
+        detail = 1.0 - smoothstep(LOD_NEAR, LOD_FAR, distance(view.world_position.xyz, in.world_position.xyz));
+    }
+    let near = detail > 0.01;
+    let base = layer_sample(0u, p, dx, dy, detail);
     var col = base.rgb;
     var hc = base.a;
     let muv = smooth_uv(uv, vec2<f32>(textureDimensions(masks).xy));
@@ -121,7 +138,10 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let m1 = textureSampleLevel(masks, masks_sampler, muv, 1, 0.0);
     // Broad noise for the layer borders: the base texture's height channel, stretched far.
     let ws = 0.09 / max(tile_scale(0u), 0.5);
-    let wob = textureSampleGrad(albedo, albedo_sampler, p * ws + vec2<f32>(0.21, 0.63), 0u, dx * ws, dy * ws).a;
+    var wob = 0.5;
+    if near {
+        wob = textureSampleGrad(albedo, albedo_sampler, p * ws + vec2<f32>(0.21, 0.63), 0u, dx * ws, dy * ws).a;
+    }
     for (var i = 1u; i < params.layers; i++) {
         let j = i - 1u;
         var m = m1[j % 4u];
@@ -129,7 +149,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
             m = m0[j];
         }
         if m > 0.002 && blur_w < 0.999 {
-            let l = layer_sample(i, p, dx, dy);
+            let l = layer_sample(i, p, dx, dy, detail);
             let w = cover(m, l.a, hc, fract(wob + f32(i) * 0.37));
             col = mix(col, l.rgb, w);
             hc = mix(hc, l.a, w);
@@ -167,7 +187,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     var centre_line = 0.0;
     var on_marked = 0.0;
     // A jump in either field (seams between roads) shows as a large screen-space width: no line there.
-    if cl.b > 0.5 && fw_arc < 3.0 && fw_off < 0.6 {
+    if near && cl.b > 0.5 && fw_arc < 3.0 && fw_off < 0.6 {
         // 0.14 wide; 2 units of paint, 2 of gap (the wrap at 0 falls in a gap and is hidden by fw_arc).
         let half = 0.07;
         let across = saturate((half - abs(off)) / fw_off + 0.5) * min(1.0, 2.0 * half / fw_off);
@@ -179,7 +199,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     for (var k = 0u; k < params.roads; k++) {
         let v = select(rv2[k % 4u], rv[k % 4u], k < 4u);
         if v > 0.002 && blur_w < 0.999 {
-            let l = layer_sample(params.layers + k, p, dx, dy);
+            let l = layer_sample(params.layers + k, p, dx, dy, detail);
             let soft = params.road_soft[k / 4u][k % 4u];
             // 0 beyond the edge whatever the heights (road_soft >= 2), 1 well inside.
             let w = saturate((v - 0.5) * soft + (l.a - hc) * 0.5 + 0.5);
@@ -192,7 +212,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
             // The field is linear within a unit of the edge (ROAD_RAMP 2: 0.1 of it = 0.2 units), so
             // thin bands along the edge can be cut from it: a kerb where a sidewalk runs beside the road.
             let fw = select(fw2[k % 4u], fw1[k % 4u], k < 4u);
-            if k != params.sidewalk && soft > 3.0 && v < 0.82 {
+            if near && k != params.sidewalk && soft > 3.0 && v < 0.82 {
                 let side = smoothstep(0.55, 0.8, walk);
                 if side > 0.0 {
                     // Kerb stone, a gutter just inside it.
@@ -212,7 +232,10 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     if params.quality > 0u {
         // Broad variation of the colour, so large fields of one texture are not flat.
         let ms = 0.011;
-        let big = textureSampleGrad(albedo, albedo_sampler, p * ms + vec2<f32>(0.53, 0.11), 0u, dx * ms, dy * ms).a;
+        var big = 0.5;
+        if near {
+            big = textureSampleGrad(albedo, albedo_sampler, p * ms + vec2<f32>(0.53, 0.11), 0u, dx * ms, dy * ms).a;
+        }
         col = col * (0.84 + 0.32 * big);
         // Steep slopes show bare rock whatever is painted there.
         let slope = 1.0 - saturate(pbr_input.N.y);
@@ -233,8 +256,12 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let sc = textureSampleLevel(scorch, scorch_sampler, uv, 0.0).rg * inside;
     let s = sc.r;
     if s > 0.004 || sc.g > 0.004 {
-        let n1 = textureSampleGrad(albedo, albedo_sampler, p * 0.22 + vec2<f32>(0.37, 0.71), 0u, dx * 0.22, dy * 0.22).a;
-        let n2 = textureSampleGrad(albedo, albedo_sampler, p * 0.9 + vec2<f32>(0.13, 0.29), 0u, dx * 0.9, dy * 0.9).a;
+        var n1 = 0.5;
+        var n2 = 0.5;
+        if near {
+            n1 = textureSampleGrad(albedo, albedo_sampler, p * 0.22 + vec2<f32>(0.37, 0.71), 0u, dx * 0.22, dy * 0.22).a;
+            n2 = textureSampleGrad(albedo, albedo_sampler, p * 0.9 + vec2<f32>(0.13, 0.29), 0u, dx * 0.9, dy * 0.9).a;
+        }
         let t = saturate(s * 1.6 + (n1 - 0.5) * 0.45 * (0.3 + s) + (n2 - 0.5) * 0.22 * s);
         let core = t * t * (3.0 - 2.0 * t);
         let rg = saturate(sc.g * 1.2 + (n2 - 0.5) * 0.5 * sc.g + (n1 - 0.5) * 0.25);
@@ -260,7 +287,10 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         road_cover = road_cover * (1.0 - blur_w);
     }
     let tr = textureSampleLevel(tracks, tracks_sampler, uv, 0.0).r * inside;
-    let n3 = textureSampleGrad(albedo, albedo_sampler, p * 0.31 + vec2<f32>(0.71, 0.23), 0u, dx * 0.31, dy * 0.31).a;
+    var n3 = 0.5;
+    if near {
+        n3 = textureSampleGrad(albedo, albedo_sampler, p * 0.31 + vec2<f32>(0.71, 0.23), 0u, dx * 0.31, dy * 0.31).a;
+    }
     let rut = saturate(tr * (0.8 + 0.4 * n3));
     if params.wet > 0.001 {
         col = col * mix(1.0, 0.68, params.wet);

@@ -186,6 +186,10 @@ fn frame_begin(p: Option<ResMut<FrameProfile>>, store: Option<Res<DiagnosticsSto
         // The first look only finds the time to start from.
         if seen.is_some() {
             for (k, v) in add {
+                // Timestamp queries on some drivers (OpenGL) wrap around: a negative or absurd time is garbage.
+                if !(0.0..1000.0).contains(&v) {
+                    continue;
+                }
                 let e = p.passes.entry(k).or_default();
                 e.0 += v;
                 e.1 += 1;

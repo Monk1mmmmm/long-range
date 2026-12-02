@@ -57,6 +57,8 @@ pub struct SurfaceParams {
     /// fading from the textured ground into the mesh's blurred vertex colours over `fade` units.
     pub apron: u32,
     pub fade: f32,
+    /// 1 = shading gets cheaper with distance (`Settings::terrain_lod`, see surface.wesl).
+    pub lod: u32,
 }
 
 /// How far beyond the border the textured ground fades into the blurred land.
@@ -275,7 +277,7 @@ fn params(map: &MapData) -> SurfaceParams {
     let sidewalk = roads.iter().position(|k| k == SIDEWALK).map_or(99, |i| i as u32);
     let marked = roads.iter().position(|k| kind(k).is_some_and(|k| k.lines)).map_or(99, |i| i as u32);
     let debug = std::env::var("LR_SURFACE_DEBUG").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
-    SurfaceParams { world: Vec2::new(map.world_x().max(1.0), map.world_z().max(1.0)), layers: layers.len() as u32, roads: roads.len() as u32, bump: 0.05, scales, road_soft, sidewalk, marked, debug, quality: 1, water: map.water, wet: 0.0, snow: 0.0, apron: 0, fade: APRON_FADE }
+    SurfaceParams { world: Vec2::new(map.world_x().max(1.0), map.world_z().max(1.0)), layers: layers.len() as u32, roads: roads.len() as u32, bump: 0.05, scales, road_soft, sidewalk, marked, debug, quality: 1, water: map.water, wet: 0.0, snow: 0.0, apron: 0, fade: APRON_FADE, lod: 1 }
 }
 
 fn sampler(repeat: bool, aniso: bool) -> ImageSampler {
@@ -437,6 +439,7 @@ fn surface_sync(
 ) {
     let Some(map) = map else { return };
     let quality = settings.as_ref().map_or(1, |s| s.terrain_detail as u32);
+    let lod = settings.as_ref().map_or(1, |s| s.terrain_lod as u32);
     if !bare.is_empty() {
         // A new scene (game start, or the editor respawned it): textures for this map.
         let v = SurfaceView::new(&map, &mut images, &mut mats, &mut cache);
@@ -455,7 +458,7 @@ fn surface_sync(
         commands.entity(e).insert(MeshMaterial3d(v.apron.clone()));
     }
     let mut touched = false;
-    if mats.get(&v.material).is_some_and(|m| m.extension.params.quality != quality || m.extension.params.wet != v.wet || m.extension.params.snow != v.snow) {
+    if mats.get(&v.material).is_some_and(|m| m.extension.params.quality != quality || m.extension.params.lod != lod || m.extension.params.wet != v.wet || m.extension.params.snow != v.snow) {
         touched = true;
     }
     v.track_wait -= time.delta_secs();
@@ -502,6 +505,7 @@ fn surface_sync(
             if let Some(mut m) = mats.get_mut(h) {
                 m.extension.params = params(&map);
                 m.extension.params.quality = quality;
+                m.extension.params.lod = lod;
                 m.extension.params.wet = v.wet;
                 m.extension.params.snow = v.snow;
                 m.extension.params.apron = apron;

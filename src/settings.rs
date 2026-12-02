@@ -66,6 +66,9 @@ pub struct Settings {
     pub clouds: bool,
     /// Terrain shading: bare rock on steep slopes, broad colour variation, wet shoreline (`surface.wesl`).
     pub terrain_detail: bool,
+    /// Terrain shading gets cheaper with distance: far ground skips the tiling-hiding second texture sample, the broad
+    /// noise, kerbs, lane marks, tracks and relief (`surface.wesl`, `Settings::terrain_lod`).
+    pub terrain_lod: bool,
     /// Buildings (`view::models`): 0 low, 1 medium (as the data says), 2 high: per-building variety (the map's theme, colour, wear), mipmapped
     /// anisotropic textures and ruins that are broken and burnt out instead of sunk; 3 ultra: houses also get
     /// overhanging eaves and window sills.
@@ -86,7 +89,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { backend: "auto".into(), shadows: 2, antialiasing: "off".into(), vsync: true, fullscreen: false, hotkeys: "default".into(), name: String::new(), menu_icon: 17.0, icon_scale: 1.0, icon_dist: 150.0, model_lod: true, sfx_volume: 0.6, flora_detail: 1, projectile_px: 5.0, effects: 2, ghost_models: true, neutral_icons: true, auto_garrison: false, storage_gap: true, save_replays: true, language: String::new(), ui_scale: 1.0, sky: true, haze: true, clouds: true, terrain_detail: true, building_detail: 1, grass_detail: 0, water_detail: 1, distance_blur: 0.0, weather_detail: 3, render_scale: 1.0 }
+        Settings { backend: "auto".into(), shadows: 2, antialiasing: "off".into(), vsync: true, fullscreen: false, hotkeys: "default".into(), name: String::new(), menu_icon: 17.0, icon_scale: 1.0, icon_dist: 150.0, model_lod: true, sfx_volume: 0.6, flora_detail: 1, projectile_px: 5.0, effects: 2, ghost_models: true, neutral_icons: true, auto_garrison: false, storage_gap: true, save_replays: true, language: String::new(), ui_scale: 1.0, sky: true, haze: true, clouds: true, terrain_detail: true, terrain_lod: true, building_detail: 1, grass_detail: 0, water_detail: 1, distance_blur: 0.0, weather_detail: 3, render_scale: 1.0 }
     }
 }
 
@@ -716,6 +719,7 @@ fn windows_vram_mb(_: &str) -> Option<u64> {
 
 /// From `reg query ... /s` text: the memory of the display adapter whose description matches `name`
 /// (or of the only one that reports any).
+#[cfg(any(windows, test))]
 fn pick_vram(text: &str, name: &str) -> Option<u64> {
     let mut cards: Vec<(String, u64)> = vec![];
     let (mut desc, mut mem) = (String::new(), 0u64);
@@ -938,6 +942,7 @@ pub fn settings_ui(ui: &mut egui::Ui, s: &mut Settings, started_with: &Settings,
         ui.end_row();
         ui.label(tr!("settings.terrain_detail")).on_hover_text(tr!("settings.terrain_detail_tip"));
         ui.checkbox(&mut s.terrain_detail, tr!("settings.terrain_detail_on"));
+        ui.checkbox(&mut s.terrain_lod, tr!("settings.terrain_lod_on")).on_hover_text(tr!("settings.terrain_lod_tip"));
         ui.end_row();
         ui.label(tr!("settings.building_detail")).on_hover_text(tr!("settings.building_detail_tip"));
         egui::ComboBox::from_id_salt("buildings").selected_text(tr(BUILDING_DETAIL[s.building_detail.min(3) as usize])).show_ui(ui, |ui| {

@@ -55,11 +55,12 @@ fn scenarios() -> Vec<Scenario> {
         s("render scale 50%", 90.0, false, |s| s.render_scale = 0.5),
         s("overview: render scale 75%", 380.0, false, |s| s.render_scale = 0.75),
         s("overview: render scale 50%", 380.0, false, |s| s.render_scale = 0.5),
+        s("terrain LOD off", 90.0, false, |s| s.terrain_lod = false),
+        s("overview: terrain LOD off", 380.0, false, |s| s.terrain_lod = false),
         s("model LOD off", 90.0, false, |s| s.model_lod = false),
         s("remembered building models off", 90.0, false, |s| s.ghost_models = false),
         s("sky, haze and clouds off", 380.0, false, |s| {
             s.sky = false;
-    s.terrain_detail = false;
             s.haze = false;
             s.clouds = false;
         }),

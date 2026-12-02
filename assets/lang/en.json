@@ -234,6 +234,8 @@
     "terrain_detail": "Terrain",
     "terrain_detail_tip": "Bare rock on steep slopes, broader colour variation and wet ground along the shore.",
     "terrain_detail_on": "Detailed shading",
+    "terrain_lod_on": "Cheaper terrain shading with distance",
+    "terrain_lod_tip": "Far ground is shaded with fewer texture samples and without fine detail (tiling hiding, kerbs, lane marks, tracks, relief). Faster on weak graphics cards; far ground looks a little flatter.",
     "preset": "Graphics preset",
     "preset_tip": "Sets shadows, trees and rocks, effects, terrain, sky, buildings, grass, water and anti-aliasing together. Changing one of them shows Custom.",
     "vram_cap": "This graphics card has {} MB of video memory, too little for the Ultra options (it ran out of memory and crashed): they are limited to High. Set LR_NOVRAMCAP=1 to lift the limit.",
