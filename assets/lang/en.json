@@ -491,7 +491,7 @@
     },
     "apc_amph": {
       "name": "Slavuta",
-      "desc": "Amphibious armoured carrier. The Tavria's light hull made watertight: takes six land units (L load, K unload) and drives along the bottom of rivers and lakes up to 4 deep, out of reach of guns, slower there. Unarmed."
+      "desc": "Amphibious armoured carrier. The Tavria's light hull made watertight: takes six land units (L load, K unload) and floats across rivers and lakes of any depth at full speed. Unarmed."
     },
     "apc_heavy": {
       "name": "Zaporozhets",
