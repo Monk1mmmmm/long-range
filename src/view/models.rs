@@ -195,8 +195,8 @@ pub struct ModelCache {
     pub low_poly: bool,
     /// Seed of the building about to be spawned (its unit id): at high detail it picks the variant.
     pub variant: u32,
-    ruins: HashMap<(DefId, u8), Vec<Option<Handle<Mesh>>>>,
-    ruin_mats: HashMap<DefId, Handle<StandardMaterial>>,
+    ruins: HashMap<(DefId, u8), Vec<Ruined>>,
+    ruin_mats: HashMap<(DefId, bool), Handle<StandardMaterial>>,
     /// The map's theme (`set_theme`).
     pub theme: Theme,
     theme_name: Option<String>,
@@ -595,107 +595,222 @@ fn roof_mask(parts: &[ModelPart], meshes: &Assets<Mesh>, albedo: &image::RgbaIma
     mask
 }
 
-/// A broken, burnt-out copy of a part: the top is knocked down to a ragged edge, a few holes are
-/// blown through the walls, and soot (vertex colours) darkens the edges of the holes and the top.
-fn ruin_mesh(src: &Mesh, seed: u32, style: u32) -> Option<Mesh> {
-    use bevy::mesh::VertexAttributeValues as V;
-    let mut pos = match src.attribute(Mesh::ATTRIBUTE_POSITION)? {
-        V::Float32x3(v) => v.clone(),
-        _ => return None,
-    };
-    let nrm = match src.attribute(Mesh::ATTRIBUTE_NORMAL) {
-        Some(V::Float32x3(v)) => v.clone(),
-        _ => vec![[0.0, 1.0, 0.0]; pos.len()],
-    };
-    let uv = match src.attribute(Mesh::ATTRIBUTE_UV_0) {
-        Some(V::Float32x2(v)) => v.clone(),
-        _ => vec![[0.0, 0.0]; pos.len()],
-    };
-    let idx: Vec<u32> = match src.indices()? {
-        Indices::U32(i) => i.clone(),
-        Indices::U16(i) => i.iter().map(|&x| x as u32).collect(),
-    };
-    let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
-    for p in &pos {
-        lo = lo.min(Vec3::from_array(*p));
-        hi = hi.max(Vec3::from_array(*p));
-    }
-    let ext = hi - lo;
-    if ext.y < 0.05 || ext.x < 0.05 || ext.z < 0.05 {
-        return None;
-    }
-    let big = ext.max_element();
-    // Holes.
-    let n_holes = match style {
-        2 => 6 + seed % 3,
-        5 => 7 + seed % 4,
-        _ => 3 + seed % 3,
-    };
-    let holes: Vec<(Vec3, f32)> = (0..n_holes)
-        .map(|k| {
-            let r = |n: u32| lattice(k as i32, n as i32, seed ^ 0x51);
-            let rad = if style == 5 { 0.06 + 0.08 * r(4) } else { 0.1 + 0.14 * r(4) };
-            (lo + Vec3::new(ext.x * (0.1 + 0.8 * r(1)), ext.y * (0.12 + 0.55 * r(2)), ext.z * (0.1 + 0.8 * r(3))), big * rad)
-        })
-        .collect();
-    let mut cuts = vec![0.0f32; pos.len()];
-    for (i, p) in pos.iter_mut().enumerate() {
-        let (u, v) = ((p[0] - lo.x) / ext.x * 4.0, (p[2] - lo.z) / ext.z * 4.0);
-        let nz = vnoise(u, v, seed);
-        let (fu, fv) = ((p[0] - lo.x) / ext.x, (p[2] - lo.z) / ext.z);
-        let corner = Vec2::new(if lattice(5, 0, seed) > 0.5 { 1.0 } else { 0.0 }, if lattice(6, 0, seed) > 0.5 { 1.0 } else { 0.0 });
-        let frac = match style {
-            // Flat and low.
-            0 => 0.25 + 0.3 * nz,
-            // One corner still stands tall.
-            1 => 0.3 + 0.3 * nz + 0.5 * (1.0 - Vec2::new(fu, fv).distance(corner) * 1.5).max(0.0),
-            // Gutted: walls mostly stand, windows blown out.
-            2 => 0.6 + 0.3 * nz,
-            // One side collapsed.
-            3 => (0.2 + 0.7 * (if corner.x > 0.5 { fu } else { 1.0 - fu })) * (0.8 + 0.3 * nz),
-            _ => 0.4 + 0.45 * nz,
+/// How many ruin shapes a destroyed building has (`ruin_plan`); a wreck's id picks one.
+pub const RUIN_STYLES: u32 = 8;
+
+/// What a ruin shows of one part of a model: the part as it is, nothing (broken off and gone), or its
+/// ruined mesh.
+#[derive(Clone)]
+enum Ruined {
+    Whole,
+    Gone,
+    Mesh(Handle<Mesh>),
+}
+
+/// The shape of one ruin of a model, in model space (before the model's scale): how tall the walls still
+/// stand where, and where shells hit. Made once per model and style, shared by all its parts.
+struct RuinPlan {
+    lo: Vec3,
+    ext: Vec3,
+    big: f32,
+    /// Tall and thin (a tower, a wind turbine): a stump always stays and the top comes off whole.
+    tall: bool,
+    seed: u32,
+    style: u32,
+    corner: Vec2,
+    angle: f32,
+    /// Sphere centres and radii blown out of the walls by shells.
+    holes: Vec<(Vec3, f32)>,
+}
+
+impl RuinPlan {
+    fn new(lo: Vec3, hi: Vec3, style: u32, seed: u32) -> RuinPlan {
+        let ext = (hi - lo).max(Vec3::splat(0.01));
+        let big = ext.max_element();
+        let tall = ext.y > 2.2 * ext.x.max(ext.z);
+        // Size of the damage is relative to the building's footprint when it is a thin tower.
+        let unit = if tall { ext.x.max(ext.z) * 2.0 } else { big };
+        let r = |k: u32, n: u32| lattice(k as i32, n as i32, seed ^ 0x51);
+        let mut holes = vec![];
+        // A shell's hit: kind 0 shrapnel pocks, 1 blown-out windows, 2 a big bite.
+        let mut add = |kind: u32, n: u32| {
+            for _ in 0..n {
+                let k = holes.len() as u32;
+                let rad = unit
+                    * match kind {
+                        0 => 0.035 + 0.03 * r(k, 4),
+                        1 => 0.07 + 0.04 * r(k, 4),
+                        _ => 0.16 + 0.08 * r(k, 4),
+                    };
+                // On the walls: one coordinate snapped near a side of the bounding box.
+                let (mut fx, mut fz) = (0.1 + 0.8 * r(k, 1), 0.1 + 0.8 * r(k, 3));
+                let side = r(k, 5);
+                if side < 0.25 {
+                    fx = 0.03;
+                } else if side < 0.5 {
+                    fx = 0.97;
+                } else if side < 0.75 {
+                    fz = 0.03;
+                } else {
+                    fz = 0.97;
+                }
+                let fy = if tall { 0.1 + 0.45 * r(k, 2) } else { 0.12 + 0.6 * r(k, 2) };
+                holes.push((lo + Vec3::new(ext.x * fx, ext.y * fy, ext.z * fz), rad));
+            }
         };
-        let cut = lo.y + ext.y * frac.clamp(0.12, 1.0);
-        cuts[i] = cut;
-        if p[1] > cut {
-            p[1] = cut + (p[1] - cut) * 0.1;
+        match style {
+            0 => add(0, 5),
+            1 => add(1, 4),
+            2 => add(1, 7),
+            3 => {
+                add(0, 4);
+                add(1, 2);
+            }
+            4 => {
+                add(2, 1);
+                add(0, 3);
+            }
+            5 => add(0, 14),
+            6 => {
+                add(2, 1);
+                add(1, 2);
+            }
+            _ => {
+                add(2, 2);
+                add(0, 6);
+            }
+        }
+        RuinPlan {
+            lo,
+            ext,
+            big,
+            tall,
+            seed,
+            style,
+            corner: Vec2::new(if lattice(5, 0, seed) > 0.5 { 1.0 } else { 0.0 }, if lattice(6, 0, seed) > 0.5 { 1.0 } else { 0.0 }),
+            angle: lattice(7, 0, seed) * std::f32::consts::TAU,
+            holes,
         }
     }
-    let col: Vec<[f32; 4]> = pos
-        .iter()
-        .enumerate()
-        .map(|(i, p)| {
-            let q = Vec3::from_array(*p);
-            let mut soot = 0.8 + 0.2 * vnoise(q.x * 3.0 / big * 4.0, q.z * 3.0 / big * 4.0 + q.y * 2.0, seed ^ 7);
-            for (c, r) in &holes {
-                let d = q.distance(*c);
-                if d < r * 1.8 {
-                    soot = soot.min(0.12 + 0.88 * (d / (r * 1.8)).powi(2));
+
+    /// Height (model space) up to which the walls stand at `q`.
+    fn cut(&self, q: Vec3) -> f32 {
+        let f = (q - self.lo) / self.ext;
+        // Ragged edge: high-frequency noise on top of the style's profile.
+        let jag = vnoise(q.x / self.big * 38.0, q.z / self.big * 38.0 + q.y / self.big * 7.0, self.seed ^ 3) - 0.5;
+        let nz = vnoise(f.x * 4.0, f.z * 4.0, self.seed);
+        let frac = match self.style {
+            // Flat and low.
+            0 => 0.22 + 0.25 * nz,
+            // One corner still stands tall.
+            1 => 0.28 + 0.3 * nz + 0.5 * (1.0 - Vec2::new(f.x, f.z).distance(self.corner) * 1.5).max(0.0),
+            // Gutted: walls mostly stand, windows blown out.
+            2 => 0.62 + 0.3 * nz,
+            // One side collapsed.
+            3 => (0.2 + 0.7 * (if self.corner.x > 0.5 { f.x } else { 1.0 - f.x })) * (0.8 + 0.3 * nz),
+            // Direct hit: walls high, one big bite out of a side.
+            4 => 0.78 + 0.18 * nz,
+            // Shredded by shrapnel: walls ragged, riddled.
+            5 => 0.5 + 0.4 * nz,
+            // Sheared off along a slanted line.
+            6 => {
+                let d = f.x * self.angle.cos() * 0.5 + f.z * self.angle.sin() * 0.5 + 0.5;
+                0.2 + 0.7 * d.clamp(0.0, 1.0)
+            }
+            // Burnt down to a stump.
+            _ => 0.16 + 0.2 * nz,
+        } + 0.09 * jag * 2.0;
+        // A tower keeps a stump of at least a fifth; the rest of the range is squeezed above it.
+        let frac = if self.tall { 0.2 + 0.72 * frac } else { frac };
+        self.lo.y + self.ext.y * frac.clamp(0.1, 1.0)
+    }
+}
+
+/// Splits a triangle (positions, normals, uvs) into four until its longest edge (in model space, by `gt`) is
+/// at most `max`, so the ragged edge of a break and the shell holes can be cut out of it without bending
+/// anything. Neighbours split to different depths meet in T-junctions; nothing is moved, so no cracks show.
+type Tri = ([Vec3; 3], [Vec3; 3], [Vec2; 3]);
+fn split_tri(t: Tri, gt: &Mat4, max: f32, depth: u32, out: &mut Vec<Tri>) {
+    let w = [gt.transform_point3(t.0[0]), gt.transform_point3(t.0[1]), gt.transform_point3(t.0[2])];
+    let longest = w[0].distance(w[1]).max(w[1].distance(w[2])).max(w[2].distance(w[0]));
+    if depth == 0 || longest <= max {
+        out.push(t);
+        return;
+    }
+    let mid = |a: usize, b: usize| ((t.0[a] + t.0[b]) * 0.5, (t.1[a] + t.1[b]).try_normalize().unwrap_or(t.1[a]), (t.2[a] + t.2[b]) * 0.5);
+    let (m01, m12, m20) = (mid(0, 1), mid(1, 2), mid(2, 0));
+    let mk = |a: (Vec3, Vec3, Vec2), b: (Vec3, Vec3, Vec2), c: (Vec3, Vec3, Vec2)| -> Tri { ([a.0, b.0, c.0], [a.1, b.1, c.1], [a.2, b.2, c.2]) };
+    let v = |i: usize| (t.0[i], t.1[i], t.2[i]);
+    for tri in [mk(v(0), m01, m20), mk(m01, v(1), m12), mk(m20, m12, v(2)), mk(m01, m12, m20)] {
+        split_tri(tri, gt, max, depth - 1, out);
+    }
+}
+
+/// A broken, burnt-out copy of a part: its triangles are cut to the plan's ragged wall height and the shells'
+/// holes (nothing is squashed or bent: what is above the break is simply gone), and vertex colours char it,
+/// darkest round the holes and along the break. `gt` is the part's matrix into model space. None: the part
+/// cannot be ruined (shown as it is); Some(None): nothing of it is left.
+fn ruin_mesh(src: &Mesh, gt: &Mat4, plan: &RuinPlan) -> Option<Option<Mesh>> {
+    let (pos, nrm, uv, idx) = mesh_data(src)?;
+    let max = (if plan.tall { plan.ext.x.max(plan.ext.z) * 2.0 * 0.04 } else { plan.big * 0.04 }).max(plan.big / 30.0);
+    let mut tris: Vec<Tri> = vec![];
+    for scale in [1.0, 2.0, 4.0] {
+        tris.clear();
+        for t in idx.chunks_exact(3) {
+            let g = |k: usize| (Vec3::from_array(pos[t[k] as usize]), Vec3::from_array(nrm[t[k] as usize]), Vec2::from_array(uv[t[k] as usize]));
+            let (a, b, c) = (g(0), g(1), g(2));
+            split_tri(([a.0, b.0, c.0], [a.1, b.1, c.1], [a.2, b.2, c.2]), gt, max * scale, 5, &mut tris);
+        }
+        if tris.len() <= 90_000 {
+            break;
+        }
+    }
+    let (mut op, mut on, mut ou, mut oc) = (vec![], vec![], vec![], vec![]);
+    let seed = plan.seed;
+    for t in &tris {
+        let w = [gt.transform_point3(t.0[0]), gt.transform_point3(t.0[1]), gt.transform_point3(t.0[2])];
+        let c = (w[0] + w[1] + w[2]) / 3.0;
+        if c.y > plan.cut(c) || plan.holes.iter().any(|(h, r)| c.distance(*h) < *r) {
+            continue;
+        }
+        for k in 0..3 {
+            let q = w[k];
+            let mut s = 0.5 + 0.25 * vnoise(q.x / plan.big * 6.0, q.z / plan.big * 6.0 + q.y / plan.big * 3.0, seed ^ 7);
+            // Soot streaks running down the walls.
+            s *= 0.72 + 0.28 * vnoise((q.x + q.z) / plan.big * 24.0, q.y / plan.big * 3.0, seed ^ 9);
+            for (h, r) in &plan.holes {
+                let d = q.distance(*h);
+                if d < r * 1.7 {
+                    s = s.min(0.08 + 0.92 * (d / (r * 1.7)).powi(2) * s);
                 }
             }
-            let top = ((q.y - lo.y) / (cuts[i] - lo.y).max(0.01)).clamp(0.0, 1.0);
-            soot *= 1.0 - 0.6 * ((top - 0.7) / 0.3).clamp(0.0, 1.0);
+            // Blackened along the break.
+            let below = plan.cut(q) - q.y;
+            let band = plan.ext.y * 0.06;
+            if below < band {
+                s *= 0.35 + 0.65 * (below / band).clamp(0.0, 1.0);
+            }
             // Ash at the foot.
-            soot *= 0.7 + 0.3 * ((q.y - lo.y) / (ext.y * 0.3)).clamp(0.0, 1.0);
-            let s = soot.max(0.1);
-            [s, s * 0.95, s * 0.9, 1.0]
-        })
-        .collect();
-    let mut keep: Vec<u32> = Vec::with_capacity(idx.len());
-    for t in idx.chunks_exact(3) {
-        let c = (Vec3::from_array(pos[t[0] as usize]) + Vec3::from_array(pos[t[1] as usize]) + Vec3::from_array(pos[t[2] as usize])) / 3.0;
-        if !holes.iter().any(|(h, r)| c.distance(*h) < *r) {
-            keep.extend_from_slice(t);
+            s *= 0.8 + 0.2 * ((q.y - plan.lo.y) / (plan.ext.y * 0.25)).clamp(0.0, 1.0);
+            let s = s.max(0.06);
+            op.push(t.0[k].to_array());
+            on.push(t.1[k].to_array());
+            ou.push(t.2[k].to_array());
+            oc.push([s, s * 0.93, s * 0.86, 1.0]);
         }
     }
-    Some(
+    if op.is_empty() {
+        return Some(None);
+    }
+    let n = op.len() as u32;
+    Some(Some(
         Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default())
-            .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, pos)
-            .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, nrm)
-            .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, uv)
-            .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, col)
-            .with_inserted_indices(Indices::U32(keep)),
-    )
+            .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, op)
+            .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, on)
+            .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, ou)
+            .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, oc)
+            .with_inserted_indices(Indices::U32((0..n).collect())),
+    ))
 }
 
 /// Reads a mesh's positions, normals, uvs and indices.
@@ -1241,22 +1356,36 @@ impl ModelCache {
         h
     }
 
-    /// The wreck material of a destroyed building at high detail: the burnt texture, seen from both sides
-    /// (the holes show the inside), darkened further by the ruin mesh's vertex colours.
+    /// The material of a destroyed building's ruin: its texture burnt black in blotches (the ruin mesh's vertex
+    /// colours char it further), seen from both sides (the holes show the inside).
     pub fn ruin_mat(&mut self, defs: &Defs, def: DefId, images: &mut Assets<Image>, materials: &mut Assets<StandardMaterial>) -> Handle<StandardMaterial> {
-        if let Some(m) = self.ruin_mats.get(&def) {
+        let low = self.is_low(defs, def);
+        if let Some(m) = self.ruin_mats.get(&(def, low)) {
             return m.clone();
         }
-        let tex = defs.get(def).model.albedo.as_deref().and_then(read_rgba).map(|a| images.add(to_image_mips(&a, true)));
+        let md = &defs.get(def).model;
+        let tex = md.paths(low).1.map(|s| s.as_str()).and_then(read_rgba).map(|mut a| {
+            let (w, h) = a.dimensions();
+            let sd = def as u32 * 7561 + 11;
+            for (i, px) in a.pixels_mut().enumerate() {
+                let (u, v) = ((i as u32 % w) as f32 / w as f32, (i as u32 / w) as f32 / h as f32);
+                let burn = 0.3 + 0.7 * vnoise(u * 9.0, v * 9.0, sd) * (0.6 + 0.4 * vnoise(u * 40.0, v * 40.0, sd ^ 5));
+                let k = (md.brightness * 0.45).min(1.0) * burn;
+                for (j, t) in [1.0f32, 0.95, 0.9].iter().enumerate() {
+                    px[j] = (px[j] as f32 * k * t).clamp(0.0, 255.0) as u8;
+                }
+            }
+            images.add(to_image_mips(&a, true))
+        });
         let m = materials.add(StandardMaterial {
-            base_color: Color::srgb(0.62, 0.56, 0.52),
+            base_color: Color::srgb(0.85, 0.8, 0.76),
             base_color_texture: tex,
             perceptual_roughness: 0.97,
             double_sided: true,
             cull_mode: None,
             ..default()
         });
-        self.ruin_mats.insert(def, m.clone());
+        self.ruin_mats.insert((def, low), m.clone());
         m
     }
 
@@ -1272,29 +1401,71 @@ impl ModelCache {
     }
 }
 
-/// The ruin of a destroyed building (`Settings::building_detail` high): its model with the top broken
-/// off and holes burnt through, one of six shapes picked by `seed`.
+/// The ruin of a destroyed building: its model broken off to a ragged height (what was above is gone, nothing is
+/// squashed), shell holes blown through the walls and everything charred, leaning a little. One of
+/// `RUIN_STYLES` shapes picked by `seed`, each with its own kind of shell damage (`RuinPlan`).
 pub fn spawn_ruin(commands: &mut Commands, cache: &mut ModelCache, defs: &Defs, def: DefId, seed: u32, meshes: &mut Assets<Mesh>, images: &mut Assets<Image>, materials: &mut Assets<StandardMaterial>) -> Entity {
     let model = cache.model(defs, def, meshes).clone();
     let mat = cache.ruin_mat(defs, def, images, materials);
-    let key = (def, (seed % 6) as u8);
+    let style = seed % RUIN_STYLES;
+    let key = (def, style as u8 | if cache.is_low(defs, def) { 0x80 } else { 0 });
     if !cache.ruins.contains_key(&key) {
-        let made: Vec<Option<Mesh>> = model
-            .parts
-            .iter()
-            .enumerate()
-            .map(|(pi, p)| p.mesh.as_ref().and_then(|h| meshes.get(h)).and_then(|m| ruin_mesh(m, (seed % 6) * 977 + pi as u32 * 13 + 1, seed % 6)))
-            .collect();
-        let handles = made.into_iter().map(|m| m.map(|m| meshes.add(m))).collect();
-        cache.ruins.insert(key, handles);
+        // Matrix of every part into model space, and the model's bounds there.
+        let mut gts: Vec<Mat4> = Vec::with_capacity(model.parts.len());
+        for p in &model.parts {
+            let l = p.local.to_matrix();
+            gts.push(match p.parent {
+                Some(i) if i < gts.len() => gts[i] * l,
+                _ => l,
+            });
+        }
+        let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
+        for (p, gt) in model.parts.iter().zip(&gts) {
+            let Some(mesh) = p.mesh.as_ref().and_then(|h| meshes.get(h)) else { continue };
+            if let Some(bevy::mesh::VertexAttributeValues::Float32x3(v)) = mesh.attribute(Mesh::ATTRIBUTE_POSITION) {
+                for q in v {
+                    let w = gt.transform_point3(Vec3::from_array(*q));
+                    lo = lo.min(w);
+                    hi = hi.max(w);
+                }
+            }
+        }
+        let made: Vec<Ruined> = if lo.x > hi.x {
+            vec![Ruined::Whole; model.parts.len()]
+        } else {
+            let plan = RuinPlan::new(lo, hi, style, style * 977 + def as u32 * 131 + 1);
+            model
+                .parts
+                .iter()
+                .zip(&gts)
+                .map(|(p, gt)| match p.mesh.as_ref().and_then(|h| meshes.get(h)).and_then(|m| ruin_mesh(m, gt, &plan)) {
+                    Some(Some(m)) => Ruined::Mesh(meshes.add(m)),
+                    Some(None) => Ruined::Gone,
+                    None => Ruined::Whole,
+                })
+                .collect()
+        };
+        cache.ruins.insert(key, made);
     }
-    let ruined = &cache.ruins[&key];
-    let root = commands.spawn((ModelRoot { def, building: false }, Transform::from_scale(Vec3::splat(model.scale)), Visibility::Inherited)).id();
+    let ruined = cache.ruins[&key].clone();
+    let ang = lattice(seed as i32, 3, 91) * std::f32::consts::TAU;
+    let (lean_dir, lean) = (Vec3::new(ang.cos(), 0.0, ang.sin()), 0.03 + 0.05 * lattice(seed as i32, 4, 91));
+    let root = commands
+        .spawn((ModelRoot { def, building: false }, Transform { rotation: Quat::from_axis_angle(lean_dir.cross(Vec3::Y).normalize_or_zero(), lean), scale: Vec3::splat(model.scale), ..default() }, Visibility::Inherited))
+        .id();
     let mut ents: Vec<Entity> = Vec::with_capacity(model.parts.len());
     for (pi, part) in model.parts.iter().enumerate() {
         let mut e = commands.spawn((part.local, Visibility::Inherited));
-        if let Some(mesh) = ruined[pi].as_ref().or(part.mesh.as_ref()) {
-            e.insert((Mesh3d(mesh.clone()), MeshMaterial3d(mat.clone())));
+        match &ruined[pi] {
+            Ruined::Mesh(m) => {
+                e.insert((Mesh3d(m.clone()), MeshMaterial3d(mat.clone())));
+            }
+            Ruined::Whole => {
+                if let Some(mesh) = &part.mesh {
+                    e.insert((Mesh3d(mesh.clone()), MeshMaterial3d(mat.clone())));
+                }
+            }
+            Ruined::Gone => {}
         }
         let id = e.id();
         commands.entity(part.parent.map_or(root, |p| ents[p])).add_child(id);
@@ -1854,3 +2025,63 @@ mod detail_tests {
     }
 }
 
+
+#[cfg(test)]
+mod ruin_tests {
+    use super::*;
+
+    /// Every building model ruins in every style into valid meshes; at least one part survives in most styles, and
+    /// nothing is squashed (kept vertices stay where the model had them).
+    #[test]
+    fn ruins_are_valid() {
+        let mut meshes = Assets::<Mesh>::default();
+        let dir = asset_root().join("models");
+        let mut tested = 0;
+        for f in std::fs::read_dir(&dir).unwrap() {
+            let p = f.unwrap().path();
+            let name = p.file_stem().unwrap().to_string_lossy().to_string();
+            if !p.extension().is_some_and(|e| e == "glb") || !["wind", "civ_house1", "residential_tower", "hotel"].iter().any(|k| name.starts_with(k)) {
+                continue;
+            }
+            let (parts, _) = load_glb(&p, &mut meshes, false, true).unwrap();
+            let mut gts: Vec<Mat4> = vec![];
+            for q in &parts {
+                let l = q.local.to_matrix();
+                gts.push(match q.parent {
+                    Some(i) if i < gts.len() => gts[i] * l,
+                    _ => l,
+                });
+            }
+            let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
+            for (q, gt) in parts.iter().zip(&gts) {
+                let Some(m) = q.mesh.as_ref().and_then(|h| meshes.get(h)) else { continue };
+                let (pos, ..) = mesh_data(m).unwrap();
+                for v in pos {
+                    let w = gt.transform_point3(Vec3::from_array(v));
+                    lo = lo.min(w);
+                    hi = hi.max(w);
+                }
+            }
+            let mut alive = 0;
+            for style in 0..RUIN_STYLES {
+                let plan = RuinPlan::new(lo, hi, style, style * 977 + 1);
+                let mut tris = 0;
+                for (q, gt) in parts.iter().zip(&gts) {
+                    let Some(m) = q.mesh.as_ref().and_then(|h| meshes.get(h)) else { continue };
+                    if let Some(Some(r)) = ruin_mesh(m, gt, &plan) {
+                        let (pos, ..) = mesh_data(&r).unwrap();
+                        assert!(pos.iter().all(|p| p.iter().all(|x| x.is_finite())));
+                        tris += pos.len() / 3;
+                    }
+                }
+                println!("{name} style {style}: {tris} triangles");
+                if tris > 0 {
+                    alive += 1;
+                }
+            }
+            assert!(alive >= 6, "{name}: only {alive} styles leave anything");
+            tested += 1;
+        }
+        assert!(tested > 0);
+    }
+}

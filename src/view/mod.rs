@@ -826,7 +826,6 @@ fn wreck_visuals(
     mut meshes: ResMut<Assets<Mesh>>,
     mut images: ResMut<Assets<Image>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
-    settings: Res<crate::settings::Settings>,
 ) {
     // (Pieces of debris are drawn by `debris::debris_visuals`.)
     for (e, w) in fresh.iter().filter(|(_, w)| w.piece <= 0.0).take(10) {
@@ -836,8 +835,8 @@ fn wreck_visuals(
         } else {
             cache.flat_mat(&crate::data::ColorSpec::Rgb([0.2, 0.18, 0.17]), 255, [0.2; 3], 0, &mut materials)
         };
-        // High building detail: a ruin with its top broken off and holes burnt through, not a sunk wreck.
-        let ruin = settings.building_detail >= 2 && d.is_structure() && d.model.mesh.is_some();
+        // A ruin broken off to a ragged height with shell holes burnt through (`models::spawn_ruin`), not a squashed wreck.
+        let ruin = d.is_structure() && d.model.mesh.is_some();
         let root = if ruin {
             let rubble = spawn_rubble(&mut commands, &mut cache, d.size, w.id, &mut meshes, &mut materials);
             commands.entity(e).add_children(&rubble);
