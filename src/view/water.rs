@@ -458,7 +458,8 @@ pub fn reflection_sync(
     mut cams: Query<(Entity, &mut Transform, &mut Projection, &mut RenderTarget, Option<&Skybox>), With<ReflectionCamera>>,
     mut images: ResMut<Assets<Image>>,
 ) {
-    let level = settings.map_or(0, |s| s.water_detail);
+    let level = settings.as_ref().map_or(0, |s| s.water_detail);
+    let render_scale = settings.as_ref().map_or(1.0, |s| s.render_scale);
     let main = main.iter().next();
     let window = windows.iter().next();
     let Some(mut fx) = fx else {
@@ -477,7 +478,9 @@ pub fn reflection_sync(
         }
         return;
     };
-    let size = UVec2::new(window.physical_width() / 2, window.physical_height() / 2).max(UVec2::ONE);
+    // Half of what the main view is drawn at.
+    let k = 0.5 * render_scale.clamp(super::scale::RENDER_SCALE.0, super::scale::RENDER_SCALE.1);
+    let size = UVec2::new((window.physical_width() as f32 * k) as u32, (window.physical_height() as f32 * k) as u32).max(UVec2::ONE);
     let image = match &fx.reflection {
         Some((h, s)) if *s == size => h.clone(),
         old => {

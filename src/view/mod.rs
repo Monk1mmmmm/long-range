@@ -22,6 +22,7 @@ pub mod marks;
 pub mod models;
 pub mod perf;
 pub mod rubble;
+pub mod scale;
 pub mod sky;
 pub mod smoke;
 pub mod sound;
@@ -981,12 +982,16 @@ fn light_follow(view: Res<ViewState>, settings: Res<crate::settings::Settings>, 
             light.shadow_maps_enabled = on;
         }
         let max = (view.cam_dist * 2.6).clamp(60.0, 1200.0);
+        // Every shadow caster is queued once per cascade, on the CPU (measured: 3 cascades cost ~3 ms more than 2 with
+        // a late-game scene, 4 ms more than 1), so low shadows use two.
+        let cascades = if settings.shadows >= 2 { 3 } else { 2 };
         let cur = cfg.bounds.last().copied().unwrap_or(0.0);
-        if (cur - max).abs() > max * 0.15 {
-            *cfg = bevy::light::CascadeShadowConfigBuilder { num_cascades: 3, maximum_distance: max, first_cascade_far_bound: max * 0.18, ..default() }.build();
+        if (cur - max).abs() > max * 0.15 || cfg.bounds.len() != cascades {
+            *cfg = bevy::light::CascadeShadowConfigBuilder { num_cascades: cascades, maximum_distance: max, first_cascade_far_bound: max * 0.18, ..default() }.build();
         }
     }
 }
+
 
 /// Keeps placement of per-def data out of systems that only need it occasionally.
 #[derive(Resource, Default)]
@@ -1018,6 +1023,7 @@ impl Plugin for ViewPlugin {
                 .chain()
                 .run_if(in_game),
         );
+        app.add_plugins(scale::plugin);
         app.add_systems(Update, sound::play_ui);
         app.add_systems(Update, sky::sky_sync.run_if(in_game));
         app.add_systems(bevy_egui::EguiPrimaryContextPass, hud::ui_system.run_if(in_game));

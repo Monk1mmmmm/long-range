@@ -6775,6 +6775,8 @@ fn main() {
         primary_window: Some(Window { title: "Long Range".into(), resolution: bevy::window::WindowResolution::new(1280, 720), ..default() }),
         ..default()
     }).set(longrange::settings::render_plugin(&settings)).set(longrange::settings::log_plugin()))
+    // The egui context sits on `view::scale::UiCamera` (always full size), not on the first camera.
+    .insert_resource(bevy_egui::EguiGlobalSettings { auto_create_primary_context: false, ..default() })
     .add_plugins(bevy_egui::EguiPlugin::default())
     // Nothing runs in Bevy's fixed timestep (the simulation has its own clock): at the default
     // 64 Hz its empty schedules ran several times a frame when the frame rate dropped late in a game.

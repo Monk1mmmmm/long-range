@@ -79,11 +79,14 @@ pub struct Settings {
     /// Falling rain and snow round the camera (`view::weather`): 0 off, 1 low, 2 medium, 3 high
     /// (number of drops). The ground still shows wet or snowy when off.
     pub weather_detail: u8,
+    /// Resolution of the 3D view in a game as a share of the window's (`view::scale`), 0.4 to 1; the interface stays sharp.
+    /// Lower is faster on a weak GPU, whose cost is mostly per pixel.
+    pub render_scale: f32,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { backend: "auto".into(), shadows: 2, antialiasing: "off".into(), vsync: true, fullscreen: false, hotkeys: "default".into(), name: String::new(), menu_icon: 17.0, icon_scale: 1.0, icon_dist: 150.0, model_lod: true, sfx_volume: 0.6, flora_detail: 1, projectile_px: 5.0, effects: 2, ghost_models: true, neutral_icons: true, auto_garrison: false, storage_gap: true, save_replays: true, language: String::new(), ui_scale: 1.0, sky: true, haze: true, clouds: true, terrain_detail: true, building_detail: 1, grass_detail: 0, water_detail: 1, distance_blur: 0.0, weather_detail: 3 }
+        Settings { backend: "auto".into(), shadows: 2, antialiasing: "off".into(), vsync: true, fullscreen: false, hotkeys: "default".into(), name: String::new(), menu_icon: 17.0, icon_scale: 1.0, icon_dist: 150.0, model_lod: true, sfx_volume: 0.6, flora_detail: 1, projectile_px: 5.0, effects: 2, ghost_models: true, neutral_icons: true, auto_garrison: false, storage_gap: true, save_replays: true, language: String::new(), ui_scale: 1.0, sky: true, haze: true, clouds: true, terrain_detail: true, building_detail: 1, grass_detail: 0, water_detail: 1, distance_blur: 0.0, weather_detail: 3, render_scale: 1.0 }
     }
 }
 
@@ -896,6 +899,9 @@ pub fn settings_ui(ui: &mut egui::Ui, s: &mut Settings, started_with: &Settings,
                 ui.selectable_value(&mut s.shadows, k as u8, *l);
             }
         });
+        ui.end_row();
+        ui.label(tr!("settings.render_scale")).on_hover_text(tr!("settings.render_scale_tip"));
+        ui.add(egui::Slider::new(&mut s.render_scale, crate::view::scale::RENDER_SCALE.0..=crate::view::scale::RENDER_SCALE.1).step_by(0.05).custom_formatter(|v, _| format!("{:.0}%", v * 100.0)));
         ui.end_row();
         ui.label(tr!("settings.anti_aliasing"));
         let aa = |a: &str| match a {

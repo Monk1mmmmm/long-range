@@ -27,7 +27,7 @@ struct Scenario {
 
 fn scenarios() -> Vec<Scenario> {
     let s = |name, dist, running, set| Scenario { name, dist, running, set };
-    vec![
+    let all = vec![
         s("current settings", 90.0, false, |_| {}),
         s("current settings, game running", 90.0, true, |_| {}),
         s("shadows off", 90.0, false, |s| s.shadows = 0),
@@ -50,6 +50,11 @@ fn scenarios() -> Vec<Scenario> {
         s("water low", 90.0, false, |s| s.water_detail = 0),
         s("water high", 90.0, false, |s| s.water_detail = 2),
         s("water ultra (reflections)", 90.0, false, |s| s.water_detail = 3),
+        s("render scale 85%", 90.0, false, |s| s.render_scale = 0.85),
+        s("render scale 75%", 90.0, false, |s| s.render_scale = 0.75),
+        s("render scale 50%", 90.0, false, |s| s.render_scale = 0.5),
+        s("overview: render scale 75%", 380.0, false, |s| s.render_scale = 0.75),
+        s("overview: render scale 50%", 380.0, false, |s| s.render_scale = 0.5),
         s("model LOD off", 90.0, false, |s| s.model_lod = false),
         s("remembered building models off", 90.0, false, |s| s.ghost_models = false),
         s("sky, haze and clouds off", 380.0, false, |s| {
@@ -68,7 +73,15 @@ fn scenarios() -> Vec<Scenario> {
         s("overview: everything lowest", 380.0, false, lowest),
         s("overview: model LOD off", 380.0, false, |s| s.model_lod = false),
         s("overview: current, game running", 380.0, true, |_| {}),
-    ]
+    ];
+    // `LR_BENCH_ONLY=a,b`: only the scenarios whose name contains one of the parts.
+    match std::env::var("LR_BENCH_ONLY") {
+        Ok(f) if !f.is_empty() => {
+            let parts: Vec<&str> = f.split(',').collect();
+            all.into_iter().filter(|s| parts.iter().any(|p| s.name.contains(p))).collect()
+        }
+        _ => all,
+    }
 }
 
 fn lowest(s: &mut Settings) {
