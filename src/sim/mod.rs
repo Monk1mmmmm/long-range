@@ -604,6 +604,9 @@ pub const FX_MUZZLE: u8 = 1;
 pub const FX_DEATH: u8 = 2;
 /// A piece of debris hit the ground (dust; drawn at the high effects level only).
 pub const FX_DEBRIS: u8 = 3;
+/// A building fell or its ruin broke down into a mound (always next to an `FX_DEATH`, which draws the blast): the
+/// view throws loose chips from it (`view::rubble`, high effects). Never drawn by itself.
+pub const FX_COLLAPSE: u8 = 4;
 
 #[derive(Clone, Copy, Serialize, Deserialize, Debug)]
 pub struct Fx {

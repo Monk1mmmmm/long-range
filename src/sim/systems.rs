@@ -4586,6 +4586,9 @@ fn deaths(
             continue;
         }
         fx.push(b.pos.at(b.y + d.height() * 0.5), FX_DEATH, d.radius() * 1.6 + 0.6);
+        if d.is_structure() && uc.is_none() {
+            fx.push(b.pos.at(b.y + d.height() * 0.5), FX_COLLAPSE, d.radius() * 1.6 + 0.6);
+        }
         // A wreck holds a share of the mass that actually went into the unit.
         let invested = d.cost.mass * uc.map_or(1.0, |x| x.0.clamp(0.0, 1.0));
         if uc.is_some() {
@@ -4788,6 +4791,7 @@ fn ruins(q: Query<(Entity, &Wreck)>, defs: Res<Defs>, map: Res<MapData>, mut gam
             effects.mounds.push((w.pos, radius, height));
         }
         fx.push(w.pos.at(w.y + d.height() * 0.4), FX_DEATH, d.radius() * 1.4 + 0.6);
+        fx.push(w.pos.at(w.y + d.height() * 0.4), FX_COLLAPSE, d.radius() * 1.4 + 0.6);
         commands.entity(e).despawn();
     }
 }
