@@ -57,6 +57,9 @@ pub(crate) fn spawn_chips(
     }
     let cap = cap(settings.effects);
     let seed = (fx.pending.len() as u32).wrapping_mul(2654435761).wrapping_add(1);
+    // `asleep` does not see this frame's queued commands: a chip woken by one event, or despawned by the cap, would be
+    // found again by the next event and get commands queued on a dead entity (panic in Bevy 0.20's default handler).
+    let mut handled: std::collections::HashSet<Entity> = std::collections::HashSet::new();
     for (k, f) in fx.pending.iter().enumerate() {
         if !matches!(f.kind, FX_DEATH | FX_BLAST | FX_COLLAPSE) {
             continue;
@@ -65,11 +68,15 @@ pub(crate) fn spawn_chips(
         // Wake sleeping chips nearby with an outward kick (cheap: only on an event, not per frame).
         let reach = 3.0 + f.size * 2.5;
         for (e, t) in &asleep {
+            if handled.contains(&e) {
+                continue;
+            }
             let d = t.translation - pos;
             let len = d.length();
             if len < reach {
                 let dir = if len > 0.01 { d / len } else { Vec3::Y };
-                commands.entity(e).remove::<Asleep>().insert(Chip { vel: dir * (WAKE_KICK * (1.0 - len / reach).max(0.1)) + Vec3::Y * 1.5, spin: Vec3::new(3.0, 2.0, 1.0) });
+                handled.insert(e);
+                commands.entity(e).try_remove::<Asleep>().try_insert(Chip { vel: dir * (WAKE_KICK * (1.0 - len / reach).max(0.1)) + Vec3::Y * 1.5, spin: Vec3::new(3.0, 2.0, 1.0) });
             }
         }
         if f.kind != FX_COLLAPSE {
@@ -79,7 +86,8 @@ pub(crate) fn spawn_chips(
         for i in 0..n {
             if pool.0.len() >= cap {
                 if let Some(old) = pool.0.pop_front() {
-                    commands.entity(old).despawn();
+                    handled.insert(old);
+                    commands.entity(old).try_despawn();
                 }
             }
             let h = |o: u32| hash3(seed ^ (k as u32).wrapping_mul(0x1000_0001), i.wrapping_add(o));
@@ -123,7 +131,7 @@ pub(crate) fn update_chips(mut commands: Commands, time: Res<Time>, map: Res<Map
         t.rotate_local(Quat::from_euler(EulerRot::XYZ, c.spin.x * dt, c.spin.y * dt, c.spin.z * dt));
         c.spin *= 0.985f32.powf(dt * 60.0);
         if c.vel.length() < SLEEP_SPEED {
-            commands.entity(e).remove::<Chip>().insert(Asleep);
+            commands.entity(e).try_remove::<Chip>().try_insert(Asleep);
         }
     }
 }
