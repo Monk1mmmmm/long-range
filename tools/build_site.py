@@ -330,6 +330,11 @@ class Page:
             return target
         if target.startswith("~/"):
             return self.root + target[2:]
+        m = re.match(r"^((?:\.\./)*)commands\.html(?:#([\w-]+))?$", target)
+        if m:
+            # The commands are split into pages: send an anchor to the page that holds it.
+            pages = self.site.command_pages(self.lang)
+            return f"{m.group(1)}commands/" + (f"{pages.get(m.group(2), '')}#{m.group(2)}" if m.group(2) else "")
         return target
 
     def L(self, target):
@@ -377,7 +382,8 @@ class Page:
         icon = ""
         if attrs.get("order"):
             icon = f'<canvas class="ordericon" width="28" height="28" data-order="{esc(attrs["order"])}"></canvas>'
-        return f'<h{level} id="{hid}">{icon}{inline(text, self)}<a class="anchor" href="#{hid}" aria-label="link">#</a></h{level}>'
+        badge = f'<span class="badge">{self.s("off_default")}</span>' if attrs.get("badge") == "off" else ""
+        return f'<h{level} id="{hid}">{icon}{inline(text, self)}{badge}<a class="anchor" href="#{hid}" aria-label="link">#</a></h{level}>'
 
 
 class Site:
@@ -431,7 +437,7 @@ class Site:
 
     # -- layout
 
-    NAV = [("home", ""), ("units", "units/"), ("commands", "commands.html"), ("guides", "guides/"), ("mechanics", "mechanics.html"), ("changelog", "changelog.html")]
+    NAV = [("home", ""), ("units", "units/"), ("commands", "commands/"), ("guides", "guides/"), ("mechanics", "mechanics.html"), ("changelog", "changelog.html")]
 
     def layout(self, page, title, body, section, extra_head="", desc=""):
         p = page
@@ -515,6 +521,10 @@ class Site:
             self.guides(lang)
             self.mechanics(lang)
             self.changelog(lang)
+        for lang in LANGS:
+            p = Page(self, lang, f"{lang}/commands.html")
+            m = json.dumps(self.command_pages(lang))
+            self.write(p.path, f"<!doctype html><meta charset=utf-8><title>Long Range</title><script>(function(){{var m={m},h=location.hash.slice(1);location.replace('commands/'+(m[h]?m[h]+'#'+h:''));}})();</script><a href=\"commands/\">commands</a>")
         self.write("404.html", self.root_index(not_found=True))
         print(f"built {self.out} ({len(self.media)} media files, release {self.version_text() or 'unknown'})")
 
@@ -560,7 +570,7 @@ location.replace('{base}'+l+'/'{'' if not not_found else ''});}})();
             steps[os_id] = f'<ol class="steps" data-os="{os_id}">{items}</ol>'
         notes = "".join(f"<li>{inline(x, p)}</li>" for x in self.d.strings[lang]["install_notes"])
         cards = []
-        for key, target in [("units", "units/"), ("commands", "commands.html"), ("guides", "guides/"), ("mechanics", "mechanics.html")]:
+        for key, target in [("units", "units/"), ("commands", "commands/"), ("guides", "guides/"), ("mechanics", "mechanics.html")]:
             cards.append(f'<a class="card" href="{p.L(target)}"><span class="ct">{p.s("nav_" + key)}</span><span class="cd">{p.s("card_" + key)}</span></a>')
         body = f"""
 <section class="hero" style="background-image:url('{p.root}{hero}')">
@@ -929,47 +939,54 @@ location.replace('{base}'+l+'/'{'' if not not_found else ''});}})();
 
     # -- hand-written pages
 
-    def commands(self, lang):
-        p = Page(self, lang, f"{lang}/commands.html")
-        meta, src = front_matter(read(SITE / f"content/{lang}/commands.md"))
-        html_, heads = markdown(src, p)
-        toc = "".join(f'<a href="#{hid}" class="l{lvl}">{inline(t, p)}</a>' for lvl, hid, t, _ in heads if lvl == 2)
-        body = f"""
-<div class="wrap withside toc-only">
-  <aside class="side"><div class="sidein"><h4>{p.s('on_this_page')}</h4>{toc}</div></aside>
-  <article class="doc commands">
-    <div class="pagehead"><h1>{esc(meta.get('title', p.s('nav_commands')))}</h1><p class="lead">{inline(meta.get('summary', ''), p)}</p></div>
-    {html_}
-  </article>
-</div>"""
-        self.write(p.path, self.layout(p, meta.get("title", "Commands"), body, "commands"))
-
-    def guide_files(self, lang):
-        files = sorted((SITE / f"content/{lang}/guides").glob("*.md"))
+    def doc_files(self, lang, kind):
+        files = sorted(f for f in (SITE / f"content/{lang}/{kind}").glob("*.md") if not f.name.startswith("_"))
         if lang != "en":
-            # A guide not translated yet is shown in English.
+            # A page not translated yet is shown in English.
             have = {f.name for f in files}
-            files = sorted(files + [f for f in (SITE / "content/en/guides").glob("*.md") if f.name not in have], key=lambda f: f.name)
+            files = sorted(files + [f for f in (SITE / f"content/en/{kind}").glob("[0-9]*.md") if f.name not in have], key=lambda f: f.name)
         return files
 
+    def commands(self, lang):
+        self.doc_set(lang, "commands")
+
     def guides(self, lang):
-        files = self.guide_files(lang)
+        self.doc_set(lang, "guides")
+
+    def doc_set(self, lang, kind):
+        """Numbered Markdown pages under site/content/<lang>/<kind>/ with an index page: guides, commands."""
         metas = []
-        for f in files:
+        for f in self.doc_files(lang, kind):
             meta, src = front_matter(read(f))
             metas.append((f, meta, src))
-        idx = Page(self, lang, f"{lang}/guides/index.html")
-        items = "".join(
-            f'<a class="gitem" href="{f.stem[3:]}.html"><span class="gn">{f.stem[:2]}</span><span class="gt">{esc(m.get("title", f.stem))}</span><span class="gs">{inline(m.get("summary", ""), idx)}</span></a>'
-            for f, m, _ in metas)
+        idx = Page(self, lang, f"{lang}/{kind}/index.html")
+        imeta, _ = front_matter(read(SITE / f"content/{lang}/{kind}/_index.md"))
+        title = imeta.get("title") or idx.s("nav_" + kind)
+        lead = inline(imeta.get("summary") or idx.s(kind + "_lead"), idx)
+        items = []
+        for f, m, src in metas:
+            sub = ""
+            if kind == "commands":
+                # Every order on that page, linked, with its order glyph.
+                links = []
+                for mm in re.finditer(r"(?m)^## (.*?)\s*\{#([\w-]+)([^}]*)\}", src):
+                    attrs = dict(re.findall(r"(\w+)=([\w-]+)", mm.group(3)))
+                    ic = f'<canvas class="ordericon sm" width="18" height="18" data-order="{attrs["order"]}"></canvas>' if attrs.get("order") else '<span class="oi"></span>'
+                    off = f' <span class="badge">{idx.s("off_default")}</span>' if attrs.get("badge") == "off" else ""
+                    links.append(f'<a href="{f.stem[3:]}.html#{mm.group(2)}">{ic}{inline(mm.group(1), idx)}{off}</a>')
+                sub = f'<span class="gcmds">{"".join(links)}</span>'
+            items.append(f'<div class="gitem"><a class="gcover" href="{f.stem[3:]}.html" aria-label="{esc(m.get("title", ""))}"></a><span class="gn">{f.stem[:2]}</span>'
+                         f'<a class="gt" href="{f.stem[3:]}.html">{esc(m.get("title", f.stem))}</a><span class="gs">{inline(m.get("summary", ""), idx)}</span>{sub}</div>')
         body = f"""
 <div class="wrap">
-  <div class="pagehead"><h1>{idx.s('nav_guides')}</h1><p class="lead">{idx.s('guides_lead')}</p></div>
-  <div class="glist">{items}</div>
+  <div class="pagehead"><h1>{esc(title)}</h1><p class="lead">{lead}</p></div>
+  <div class="glist{' cmds' if kind == 'commands' else ''}">{''.join(items)}</div>
 </div>"""
-        self.write(idx.path, self.layout(idx, idx.s("nav_guides"), body, "guides"))
+        if kind == "commands":
+            body += self.anchor_redirect(idx)
+        self.write(idx.path, self.layout(idx, title, body, kind))
         for k, (f, meta, src) in enumerate(metas):
-            p = Page(self, lang, f"{lang}/guides/{f.stem[3:]}.html")
+            p = Page(self, lang, f"{lang}/{kind}/{f.stem[3:]}.html")
             src = re.sub(r"\]\((\d\d)-([\w-]+)\.html", r"](\2.html", src)
             html_, heads = markdown(src, p)
             toc = "".join(f'<a href="#{hid}" class="l{lvl}">{inline(t, p)}</a>' for lvl, hid, t, _ in heads if lvl == 2)
@@ -981,16 +998,36 @@ location.replace('{base}'+l+'/'{'' if not not_found else ''});}})();
             next_l = f'<a href="{metas[k + 1][0].stem[3:]}.html">{esc(metas[k + 1][1].get("title", ""))} →</a>' if k + 1 < len(metas) else "<span></span>"
             body = f"""
 <div class="wrap withside">
-  <aside class="side"><div class="sidein"><h4>{p.s('nav_guides')}</h4>{side}{('<h4>' + p.s('on_this_page') + '</h4>' + toc) if toc else ''}</div></aside>
-  <article class="doc">
-    <div class="crumbs"><a href="./">{p.s('nav_guides')}</a> / <span>{f.stem[:2]}</span></div>
+  <aside class="side"><div class="sidein"><h4>{esc(title)}</h4>{side}{('<h4>' + p.s('on_this_page') + '</h4>' + toc) if toc else ''}</div></aside>
+  <article class="doc {kind}">
+    <div class="crumbs"><a href="./">{esc(title)}</a> / <span>{f.stem[:2]}</span></div>
     <div class="pagehead"><h1>{esc(meta.get('title', ''))}</h1><p class="lead">{inline(meta.get('summary', ''), p)}</p></div>
     {untranslated}
     {html_}
     <nav class="prevnext">{prev_l}{next_l}</nav>
   </article>
 </div>"""
-            self.write(p.path, self.layout(p, meta.get("title", ""), body, "guides", desc=meta.get("summary", "")))
+            self.write(p.path, self.layout(p, meta.get("title", ""), body, kind, desc=meta.get("summary", "")))
+
+    def command_pages(self, lang):
+        if not hasattr(self, "_cmd_pages"):
+            self._cmd_pages = {}
+        if lang not in self._cmd_pages:
+            self._cmd_pages[lang] = self._command_pages(lang)
+        return self._cmd_pages[lang]
+
+    def _command_pages(self, lang):
+        """Order anchor -> page of the commands section it is on ('ground-fire' -> 'combat.html')."""
+        out = {}
+        for f in self.doc_files(lang, "commands"):
+            for hid in re.findall(r"(?m)^## .*?\{#([\w-]+)", read(f)):
+                out[hid] = f.stem[3:] + ".html"
+        return out
+
+    def anchor_redirect(self, p):
+        """Old links (commands.html#ground-fire, commands/#ground-fire) land on the right page."""
+        m = json.dumps(self.command_pages(p.lang))
+        return f"<script>(function(){{var m={m},h=location.hash.slice(1);if(m[h])location.replace(m[h]+'#'+h);}})();</script>"
 
     def mechanics(self, lang):
         p = Page(self, lang, f"{lang}/mechanics.html")

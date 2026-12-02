@@ -378,7 +378,9 @@
       "64-bit Windows or Linux (x86_64).",
       "A GPU with Vulkan, DirectX 12 or OpenGL. If the 3D view stays black, pick another graphics API in **Settings**."
     ],
-    "role_bomber": "Bomber"
+    "role_bomber": "Bomber",
+    "off_default": "Off by default",
+    "commands_lead": ""
   },
   "uk": {
     "lang_short": "УКР",
@@ -759,6 +761,7 @@
       "64-бітна Windows або Linux (x86_64).",
       "Відеокарта з Vulkan, DirectX 12 або OpenGL. Якщо 3D-вигляд лишається чорним, виберіть інший графічний API в **Налаштуваннях**."
     ],
-    "role_bomber": "Бомбардувальник"
+    "role_bomber": "Бомбардувальник",
+    "off_default": "Типово вимкнено"
   }
 }

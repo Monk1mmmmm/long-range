@@ -22,7 +22,7 @@ function drawIcons(root = document) {
     c.getContext("2d").drawImage(unitIcon(c.dataset.shape, glyphs, +c.dataset.tier, px, ICON_TINT, c.dataset.tier === "0"), 0, 0);
   }
   for (const c of $$("canvas.ordericon", root)) {
-    const px = Math.round(28 * dpr());
+    const px = Math.round((c.classList.contains("sm") ? 18 : 28) * dpr());
     c.width = c.height = px;
     c.getContext("2d").drawImage(orderIcon(c.dataset.order, px), 0, 0);
   }

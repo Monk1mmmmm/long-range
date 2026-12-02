@@ -7,7 +7,7 @@ summary: Craters, terraforming, wrecks, ruins, rubble mounds, reclaim, revive, t
 Shells dig craters where they hit the ground. The deeper the damage, the deeper the crater, within a limit (never more than 2 below the original ground). Small hits under 35 damage leave nothing. Craters are real terrain. They change where tanks can drive and what hides behind what. This is a rule switch and is on in the default data.
 
 ## Terraforming
-
+ {#terraforming badge=off}
 Engineers can reshape the ground. In the default data **terraforming is off**. The host can switch it on in a preset (see the [modding guide](12-modding-and-maps.html)). When it is on:
 
 - Select an engineer and press the **Terraform** button.
