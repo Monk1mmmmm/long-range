@@ -661,14 +661,20 @@ impl MapData {
         Vec3::new(-dx, 2.0 * e, -dz).normalize()
     }
 
+    /// Steepness of a cell: its highest corner minus its lowest, per world unit (above 0.85 it is blocked).
+    pub fn cell_slope(&self, x: usize, y: usize) -> f32 {
+        let hs = [self.vertex(x, y), self.vertex(x + 1, y), self.vertex(x, y + 1), self.vertex(x + 1, y + 1)];
+        let (mn, mx) = (hs.iter().cloned().fold(f32::MAX, f32::min), hs.iter().cloned().fold(f32::MIN, f32::max));
+        (mx - mn) / CELL
+    }
+
     /// Passability of a cell: 1 = too steep; `OCC_DEEP` = under water (any depth: amphibious units
     /// float over it); 0 = free.
     fn cell_blocked(&self, x: usize, y: usize) -> u8 {
         let hs = [self.vertex(x, y), self.vertex(x + 1, y), self.vertex(x, y + 1), self.vertex(x + 1, y + 1)];
-        let (mn, mx) = (hs.iter().cloned().fold(f32::MAX, f32::min), hs.iter().cloned().fold(f32::MIN, f32::max));
         let avg = (hs[0] + hs[1] + hs[2] + hs[3]) * 0.25;
         let water = self.water_cell(x, y);
-        if (mx - mn) / CELL > 0.85 {
+        if self.cell_slope(x, y) > 0.85 {
             1
         } else if avg < water - 0.3 {
             OCC_DEEP

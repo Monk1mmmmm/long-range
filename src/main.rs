@@ -3863,6 +3863,7 @@ fn combattest() {
             let (mut app, map) = flat_world(192);
             let world = app.world_mut();
             world.resource_mut::<Game>().rubble_blocks = on;
+            world.resource_mut::<Defs>().rules.rubble_climb = 0.0; // flat ground: only 0 makes it block
             let tank = spawn(world, &map, "overtaker", 0, v2(120.0, 99.0), 0.0);
             let crony = defs.id("crony").unwrap();
             let mut game = world.resource::<Game>().clone();
