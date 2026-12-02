@@ -1635,13 +1635,12 @@ fn think(
             },
             Some(Order::ReviveArea { pos: c, radius }) => {
                 // The nearest wreck in the circle that can come back (a building needs its plot free).
-                let best = wrecks
-                    .0
-                    .iter()
-                    .filter(|w| revivable(w, game.tick) && w.1.dist(c) <= radius && w.2 > 0.0 && !effects.revived.iter().any(|r| r.0 == w.0))
-                    .filter(|w| !defs.get(w.3).is_structure() || can_place(&defs, &map, &nav.occ, w.3, w.1))
-                    .min_by(|a, b| a.1.dist(pos).partial_cmp(&b.1.dist(pos)).unwrap_or(std::cmp::Ordering::Equal))
-                    .copied();
+                let mut best: Option<WreckRow> = None;
+                wrecks.near(c, radius, |w| {
+                    if revivable(w, game.tick) && w.1.dist(c) <= radius && w.2 > 0.0 && !effects.revived.iter().any(|r| r.0 == w.0) && (!defs.get(w.3).is_structure() || can_place(&defs, &map, &nav.occ, w.3, w.1)) && best.map_or(true, |o| w.1.dist(pos) < o.1.dist(pos)) {
+                        best = Some(*w);
+                    }
+                });
                 // An unfinished revival of ours in the circle: worth a detour of up to `TEAMWORK`
                 // to help with it rather than starting another one.
                 let mut site: Option<(f32, u32)> = None;
@@ -1960,14 +1959,13 @@ fn think(
                 let score = |tid: u32, tp: V2| pos.dist(tp) - if busy.binary_search(&tid).is_ok() { TEAMWORK } else { 0.0 };
                 let feature_r = |fid: u32| features.get(fid).and_then(|f| defs.rules.features.get(f.def as usize)).map_or(0.5, |d| d.radius());
                 let mut cands: Vec<(u32, V2, f32)> = vec![];
-                cands.extend(
-                    wrecks
-                        .0
-                        .iter()
-                        .filter(|w| w.1.dist(c) <= radius && w.2 > 0.0)
-                        .min_by(|a, b| score(a.0, a.1).partial_cmp(&score(b.0, b.1)).unwrap_or(std::cmp::Ordering::Equal))
-                        .map(|w| (w.0, w.1, 0.5)),
-                );
+                let mut near_w: Option<WreckRow> = None;
+                wrecks.near(c, radius, |w| {
+                    if w.1.dist(c) <= radius && w.2 > 0.0 && near_w.map_or(true, |o| score(w.0, w.1) < score(o.0, o.1)) {
+                        near_w = Some(*w);
+                    }
+                });
+                cands.extend(near_w.map(|w| (w.0, w.1, 0.5)));
                 if df.can_assist() || df.is_scavenger() {
                     cands.extend(features.nearest(c, radius, pos).map(|(fid, fp)| (fid, fp, feature_r(fid))));
                     for &fid in busy.iter().filter(|f| is_feature(**f)) {
