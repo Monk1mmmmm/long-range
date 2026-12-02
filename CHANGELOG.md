@@ -3,6 +3,20 @@
 Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 (`scripts/release.sh` / `scripts/release.ps1` pick it up automatically).
 
+## v0.18.5
+
+Performance
+- Wreck list uses a spatial grid: cover spots, line of fire, shell cover and reclaim lookups no longer scan thousands of wrecks per unit; reclaim/revive area orders use it too.
+- Blocked units search for a firing spot only on their once-a-second slot (removes a late-game tick spike).
+- Terrain LOD setting: far ground is shaded cheaper. Render scale setting: 3D view at a share of the window size, interface stays sharp. Low shadows use 2 cascades.
+
+Fixes
+- Ruins: smaller triangle cap and ruin cache limit (out of memory when zooming on wrecks); fallen ruin pieces lie flat; ultra sills skip shutters.
+- Rubble mounds are lower and capped, thin buildings leave far less, ground is charred.
+- Rubble chip panic fixed.
+- Menus, settings windows and editor panel scroll when the screen is too short; pause button fits its text.
+- Distance blur focuses a little closer.
+
 ## v0.18.4
 
 Ferry points

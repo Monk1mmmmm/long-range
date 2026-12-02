@@ -950,6 +950,7 @@ fn model_detail_sync(settings: Res<crate::settings::Settings>, map: Option<Res<M
 
 /// Depth-of-field blur of what is far beyond the point looked at (`Settings::distance_blur`): the focus sits a
 /// little in front of the camera's target, so the far ground and the horizon soften while the action stays sharp.
+/// Bevy blurs by |depth - focus|, so nearer-than-focus is blurred too; a closer focus only shrinks that (a far-only blur needs a shader fork).
 /// Off when the slider is 0 or the camera is far up (strategic zoom).
 fn blur_sync(mut commands: Commands, settings: Res<crate::settings::Settings>, view: Res<ViewState>, cams: Query<(Entity, Has<bevy::post_process::dof::DepthOfField>), With<MainCamera>>) {
     use bevy::post_process::dof::{DepthOfField, DepthOfFieldMode};
@@ -962,7 +963,7 @@ fn blur_sync(mut commands: Commands, settings: Res<crate::settings::Settings>, v
             }
             continue;
         }
-        let focus = (view.cam_dist * 0.85).max(5.0);
+        let focus = (view.cam_dist * 0.7).max(5.0);
         commands.entity(e).insert(DepthOfField {
             mode: DepthOfFieldMode::Gaussian,
             focal_distance: focus,
