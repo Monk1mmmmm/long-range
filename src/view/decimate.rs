@@ -17,6 +17,10 @@ const MIN_TRIS: usize = 60;
 const CELLS: f32 = 12.0;
 /// UV cells per unit of texture coordinate.
 const UV_CELLS: f32 = 24.0;
+/// A face's depth axis is cut this many times finer than its other two (keeps trim off the wall).
+const DEPTH_SPLIT: f32 = 6.0;
+/// Vertices lower than this share of the part's size above its lowest point are never merged with higher ones.
+const FLOOR: f32 = 0.01;
 /// The simplified mesh is only used when it has at most this share of the triangles.
 const WORTH: f32 = 0.7;
 
@@ -30,7 +34,8 @@ fn facing(n: [f32; 3]) -> i32 {
 // **Far meshes** (`view/decimate.rs`, `models::LodMesh` / `model_lod_swap`): every model part (units and buildings) with at
 // least 60 triangles gets simplified mesh made once per model by vertex clustering (12 cells along part's longest side;
 // vertices merge only within UV cell and facing, so seams and hard edges stay and same texture/material fits). Parts show
-// it beyond `clamp(30 x radius, 60, 260)` camera distance (7 % hysteresis); kept only when at most 70 % of triangles remain.
+// it (depth along a face cut 6x finer, lowest vertex row kept apart: trim does not drift off walls, buildings do not lift off the ground)
+// beyond `clamp(30 x radius, 60, 260)` camera distance (7 % hysteresis); kept only when at most 70 % of triangles remain.
 // Hand-made `mesh_low` models of civilian buildings are still building-detail setting's, not distance LOD.
 // `cargo test --lib far_meshes_are_valid` prints saving over all models.
 /// A coarser copy of `mesh` (triangle list with positions, normals and UVs), or `None` when it is small
@@ -72,14 +77,17 @@ pub fn simplify(mesh: &Mesh) -> Option<Mesh> {
     let mut count: Vec<f32> = vec![];
     for v in 0..pos.len() {
         let p = Vec3::from_array(pos[v]);
-        let key = [
-            ((p.x - lo.x) / cell).floor() as i32,
-            ((p.y - lo.y) / cell).floor() as i32,
-            ((p.z - lo.z) / cell).floor() as i32,
-            (uv[v][0] * UV_CELLS).floor() as i32,
-            (uv[v][1] * UV_CELLS).floor() as i32,
-            facing(nrm[v]),
-        ];
+        let face = facing(nrm[v]);
+        // Depth along the face's own axis is cut finer, so sills, panes and trim never merge with the wall they
+        // stand on (they would be dragged out of or into it), and the lowest row of vertices is a cell row of
+        // its own: a wall's bottom edge stays on the ground instead of being averaged up with the trim above it.
+        let axis = (face / 2) as usize;
+        let c = |a: usize| {
+            let step = if a == axis { cell / DEPTH_SPLIT } else { cell };
+            ((p[a] - lo[a]) / step).floor() as i32
+        };
+        let y = if p.y - lo.y < FLOOR * size { -1 } else { c(1) };
+        let key = [c(0), y, c(2), (uv[v][0] * UV_CELLS).floor() as i32, (uv[v][1] * UV_CELLS).floor() as i32, face];
         let id = *ids.entry(key).or_insert_with(|| {
             sp.push(Vec3::ZERO);
             sn.push(Vec3::ZERO);
