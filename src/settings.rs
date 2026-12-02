@@ -595,8 +595,16 @@ pub const UI_SCALE: (f32, f32) = (0.5, 2.0);
 
 /// Puts `Settings::ui_scale` on the window's egui context (egui zoom: every size in points grows,
 /// the HUD's own painting included). Runs in the egui pass of the game and of the editor.
-pub fn apply_ui_scale(settings: Res<Settings>, mut contexts: bevy_egui::EguiContexts) -> Result {
+pub fn apply_ui_scale(settings: Res<Settings>, mut contexts: bevy_egui::EguiContexts, windows: Query<&Window, With<PrimaryWindow>>, mut logged: Local<(u32, u32, f32)>) -> Result {
     let ctx = contexts.ctx_mut()?;
+    // Diagnostics for "interface size differs between backends": logged whenever one of the numbers changes.
+    if let Ok(w) = windows.single() {
+        let now = (w.physical_width(), w.physical_height(), ctx.pixels_per_point());
+        if *logged != now {
+            *logged = now;
+            info!("ui scale: window {}x{} physical, window scale_factor {}, egui pixels_per_point {} (zoom {}), ui_scale setting {}, backend {}", now.0, now.1, w.scale_factor(), now.2, ctx.zoom_factor(), settings.ui_scale, settings.effective_backend());
+        }
+    }
     let want = settings.ui_scale.clamp(UI_SCALE.0, UI_SCALE.1);
     if (ctx.zoom_factor() - want).abs() > 1e-3 {
         ctx.set_zoom_factor(want);
