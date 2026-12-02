@@ -699,6 +699,11 @@ impl RuinPlan {
         // Ragged edge: high-frequency noise on top of the style's profile.
         let jag = vnoise(q.x / self.big * 38.0, q.z / self.big * 38.0 + q.y / self.big * 7.0, self.seed ^ 3) - 0.5;
         let nz = vnoise(f.x * 4.0, f.z * 4.0, self.seed);
+        if self.tall {
+            // A tower breaks at one height all round (a sheared top would leave parts floating).
+            let h = [0.0, 0.5, 0.95, 0.3, 0.8, 0.55, 0.4, 0.05][self.style as usize % 8];
+            return self.lo.y + self.ext.y * (0.2 + 0.5 * h + 0.05 * jag).clamp(0.12, 0.8);
+        }
         let frac = match self.style {
             // Flat and low.
             0 => 0.22 + 0.25 * nz,
@@ -720,8 +725,6 @@ impl RuinPlan {
             // Burnt down to a stump.
             _ => 0.16 + 0.2 * nz,
         } + 0.09 * jag * 2.0;
-        // A tower keeps a stump of at least a fifth; the rest of the range is squeezed above it.
-        let frac = if self.tall { 0.2 + 0.72 * frac } else { frac };
         self.lo.y + self.ext.y * frac.clamp(0.1, 1.0)
     }
 }
@@ -750,8 +753,21 @@ fn split_tri(t: Tri, gt: &Mat4, max: f32, depth: u32, out: &mut Vec<Tri>) {
 /// holes (nothing is squashed or bent: what is above the break is simply gone), and vertex colours char it,
 /// darkest round the holes and along the break. `gt` is the part's matrix into model space. None: the part
 /// cannot be ruined (shown as it is); Some(None): nothing of it is left.
-fn ruin_mesh(src: &Mesh, gt: &Mat4, plan: &RuinPlan) -> Option<Option<Mesh>> {
+fn ruin_mesh(src: &Mesh, gt: &Mat4, plan: &RuinPlan) -> Option<Cut> {
     let (pos, nrm, uv, idx) = mesh_data(src)?;
+    if plan.tall {
+        // A part hanging up on the tower (a rotor) that is above the break goes with the top.
+        let (mut plo, mut phi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
+        for q in &pos {
+            let w = gt.transform_point3(Vec3::from_array(*q));
+            plo = plo.min(w);
+            phi = phi.max(w);
+        }
+        let c = (plo + phi) * 0.5;
+        if plo.y > plan.lo.y + 0.15 * plan.ext.y && c.y > plan.cut(c) {
+            return Some(Cut::default());
+        }
+    }
     let max = (if plan.tall { plan.ext.x.max(plan.ext.z) * 2.0 * 0.04 } else { plan.big * 0.04 }).max(plan.big / 30.0);
     let mut tris: Vec<Tri> = vec![];
     for scale in [1.0, 2.0, 4.0] {
@@ -765,7 +781,7 @@ fn ruin_mesh(src: &Mesh, gt: &Mat4, plan: &RuinPlan) -> Option<Option<Mesh>> {
             break;
         }
     }
-    let (mut op, mut on, mut ou, mut oc) = (vec![], vec![], vec![], vec![]);
+    let mut cut = Cut::default();
     let seed = plan.seed;
     for t in &tris {
         let w = [gt.transform_point3(t.0[0]), gt.transform_point3(t.0[1]), gt.transform_point3(t.0[2])];
@@ -793,24 +809,146 @@ fn ruin_mesh(src: &Mesh, gt: &Mat4, plan: &RuinPlan) -> Option<Option<Mesh>> {
             // Ash at the foot.
             s *= 0.8 + 0.2 * ((q.y - plan.lo.y) / (plan.ext.y * 0.25)).clamp(0.0, 1.0);
             let s = s.max(0.06);
-            op.push(t.0[k].to_array());
-            on.push(t.1[k].to_array());
-            ou.push(t.2[k].to_array());
-            oc.push([s, s * 0.93, s * 0.86, 1.0]);
+            cut.pos.push(t.0[k].to_array());
+            cut.nrm.push(t.1[k].to_array());
+            cut.uv.push(t.2[k].to_array());
+            cut.col.push([s, s * 0.93, s * 0.86, 1.0]);
+            cut.world.push(q);
         }
     }
-    if op.is_empty() {
-        return Some(None);
+    Some(cut)
+}
+
+/// One part's triangles left after `ruin_mesh` (three corners each, nothing shared), in part space, and the
+/// corners' places in model space.
+#[derive(Default)]
+struct Cut {
+    pos: Vec<[f32; 3]>,
+    nrm: Vec<[f32; 3]>,
+    uv: Vec<[f32; 2]>,
+    col: Vec<[f32; 4]>,
+    world: Vec<Vec3>,
+}
+
+impl Cut {
+    fn mesh(&self) -> Option<Mesh> {
+        if self.pos.is_empty() {
+            return None;
+        }
+        let (pos, nrm, uv, col) = (self.pos.clone(), self.nrm.clone(), self.uv.clone(), self.col.clone());
+        let n = pos.len() as u32;
+        Some(
+            Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default())
+                .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, pos)
+                .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, nrm)
+                .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, uv)
+                .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, col)
+                .with_inserted_indices(Indices::U32((0..n).collect())),
+        )
     }
-    let n = op.len() as u32;
-    Some(Some(
-        Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default())
-            .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, op)
-            .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, on)
-            .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, ou)
-            .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, oc)
-            .with_inserted_indices(Indices::U32((0..n).collect())),
-    ))
+}
+
+/// Pieces of the cuts left hanging in the air (not joined, across parts too, through corners closer than a
+/// small distance to anything near the ground) fall: each comes to rest on the ground as a tumbled chunk of
+/// rubble a little way out from where it hung. `gts` take each part into model space.
+fn settle(cuts: &mut [Cut], gts: &[Mat4], plan: &RuinPlan) {
+    let g = plan.big / 50.0;
+    let mut parent: Vec<u32> = vec![];
+    let mut base: Vec<usize> = vec![];
+    for c in cuts.iter() {
+        base.push(parent.len());
+        let start = parent.len();
+        parent.extend((0..c.world.len() / 3).map(|i| (start + i) as u32));
+    }
+    fn find(p: &mut [u32], mut a: u32) -> u32 {
+        while p[a as usize] != a {
+            p[a as usize] = p[p[a as usize] as usize];
+            a = p[a as usize];
+        }
+        a
+    }
+    let mut cells: HashMap<(i32, i32, i32), u32> = HashMap::new();
+    let mut grounded: Vec<bool> = vec![false; parent.len()];
+    let floor = plan.lo.y + 0.08 * plan.ext.y;
+    for (ci, c) in cuts.iter().enumerate() {
+        for (i, q) in c.world.iter().enumerate() {
+            let t = (base[ci] + i / 3) as u32;
+            if q.y < floor {
+                grounded[t as usize] = true;
+            }
+            // Into the eight cells within half a cell: corners closer than that share one.
+            let (x, y, z) = ((q.x / g - 0.5).floor() as i32, (q.y / g - 0.5).floor() as i32, (q.z / g - 0.5).floor() as i32);
+            for d in 0..8 {
+                let key = (x + (d & 1), y + ((d >> 1) & 1), z + ((d >> 2) & 1));
+                match cells.get(&key) {
+                    Some(&o) => {
+                        let (a, b) = (find(&mut parent, o), find(&mut parent, t));
+                        if a != b {
+                            parent[a as usize] = b;
+                        }
+                    }
+                    None => {
+                        cells.insert(key, t);
+                    }
+                }
+            }
+        }
+    }
+    let mut ground_roots = vec![false; parent.len()];
+    for t in 0..parent.len() {
+        if grounded[t] {
+            let r = find(&mut parent, t as u32);
+            ground_roots[r as usize] = true;
+        }
+    }
+    // Where each hanging piece lies after its fall.
+    let mut loose: HashMap<u32, (Vec3, Vec3)> = HashMap::new();
+    for (ci, c) in cuts.iter().enumerate() {
+        for (i, q) in c.world.iter().enumerate() {
+            let r = find(&mut parent, (base[ci] + i / 3) as u32);
+            if !ground_roots[r as usize] {
+                let e = loose.entry(r).or_insert((*q, *q));
+                e.0 = e.0.min(*q);
+                e.1 = e.1.max(*q);
+            }
+        }
+    }
+    if loose.is_empty() {
+        return;
+    }
+    let ground = plan.lo.y.max(0.0);
+    let mid = plan.lo + plan.ext * 0.5;
+    let fall: HashMap<u32, (Vec3, Quat, Vec3)> = loose
+        .iter()
+        .map(|(&root, &(mn, mx))| {
+            let k = |n: i32| lattice(root as i32, n, plan.seed ^ 0xB1);
+            let c = (mn + mx) * 0.5;
+            let axis = Vec3::new(k(1) - 0.5, 0.0, k(2) - 0.5).try_normalize().unwrap_or(Vec3::X);
+            let rot = Quat::from_axis_angle(axis, 0.35 + k(3)) * Quat::from_rotation_y(k(4) * std::f32::consts::TAU);
+            let mut low = f32::MAX;
+            for d in 0..8 {
+                let corner = Vec3::new(if d & 1 == 0 { mn.x } else { mx.x }, if d & 2 == 0 { mn.y } else { mx.y }, if d & 4 == 0 { mn.z } else { mx.z });
+                low = low.min((c + rot * (corner - c)).y);
+            }
+            // A little out from the middle, more the higher it fell from; a touch sunk in.
+            let dir = Vec3::new(c.x - mid.x, 0.0, c.z - mid.z).try_normalize().unwrap_or(Vec3::new(k(5) - 0.5, 0.0, k(6) - 0.5).try_normalize().unwrap_or(Vec3::X));
+            let out = dir * ((c.y - ground).max(0.0) * 0.1).min(plan.big * 0.1);
+            let sink = 0.1 * (mx.y - mn.y).min(plan.big * 0.1);
+            (root, (c, rot, Vec3::new(out.x, ground - sink - low, out.z)))
+        })
+        .collect();
+    for (ci, c) in cuts.iter_mut().enumerate() {
+        let inv = gts[ci].inverse();
+        for i in 0..c.world.len() {
+            let r = find(&mut parent, (base[ci] + i / 3) as u32);
+            let Some((centre, rot, shift)) = fall.get(&r) else { continue };
+            let w = *centre + *rot * (c.world[i] - *centre) + *shift;
+            let n = (*rot * gts[ci].transform_vector3(Vec3::from_array(c.nrm[i])).normalize_or_zero()).normalize_or_zero();
+            c.world[i] = w;
+            c.pos[i] = inv.transform_point3(w).to_array();
+            c.nrm[i] = inv.transform_vector3(n).normalize_or_zero().to_array();
+        }
+    }
 }
 
 /// Reads a mesh's positions, normals, uvs and indices.
@@ -1434,14 +1572,16 @@ pub fn spawn_ruin(commands: &mut Commands, cache: &mut ModelCache, defs: &Defs, 
             vec![Ruined::Whole; model.parts.len()]
         } else {
             let plan = RuinPlan::new(lo, hi, style, style * 977 + def as u32 * 131 + 1);
-            model
-                .parts
-                .iter()
-                .zip(&gts)
-                .map(|(p, gt)| match p.mesh.as_ref().and_then(|h| meshes.get(h)).and_then(|m| ruin_mesh(m, gt, &plan)) {
-                    Some(Some(m)) => Ruined::Mesh(meshes.add(m)),
-                    Some(None) => Ruined::Gone,
-                    None => Ruined::Whole,
+            let cuts: Vec<Option<Cut>> = model.parts.iter().zip(&gts).map(|(p, gt)| p.mesh.as_ref().and_then(|h| meshes.get(h)).and_then(|m| ruin_mesh(m, gt, &plan))).collect();
+            let whole: Vec<bool> = cuts.iter().map(|c| c.is_none()).collect();
+            let mut cuts: Vec<Cut> = cuts.into_iter().map(|c| c.unwrap_or_default()).collect();
+            settle(&mut cuts, &gts, &plan);
+            cuts.iter()
+                .zip(whole)
+                .map(|(c, whole)| match (whole, c.mesh()) {
+                    (true, _) => Ruined::Whole,
+                    (false, Some(m)) => Ruined::Mesh(meshes.add(m)),
+                    (false, None) => Ruined::Gone,
                 })
                 .collect()
         };
@@ -2068,10 +2208,9 @@ mod ruin_tests {
                 let mut tris = 0;
                 for (q, gt) in parts.iter().zip(&gts) {
                     let Some(m) = q.mesh.as_ref().and_then(|h| meshes.get(h)) else { continue };
-                    if let Some(Some(r)) = ruin_mesh(m, gt, &plan) {
-                        let (pos, ..) = mesh_data(&r).unwrap();
-                        assert!(pos.iter().all(|p| p.iter().all(|x| x.is_finite())));
-                        tris += pos.len() / 3;
+                    if let Some(c) = ruin_mesh(m, gt, &plan) {
+                        assert!(c.pos.iter().all(|p| p.iter().all(|x| x.is_finite())));
+                        tris += c.pos.len() / 3;
                     }
                 }
                 println!("{name} style {style}: {tris} triangles");
@@ -2083,5 +2222,61 @@ mod ruin_tests {
             tested += 1;
         }
         assert!(tested > 0);
+    }
+}
+
+#[cfg(test)]
+mod ruin_dump {
+    use super::*;
+
+    /// With `LR_RUIN_DUMP=dir`: writes every ruin style of a few buildings (and the intact model) as text, one
+    /// triangle corner per line (`x y z r g b`), for a preview render. Does nothing otherwise.
+    #[test]
+    fn dump_ruins() {
+        let Ok(dir) = std::env::var("LR_RUIN_DUMP") else { return };
+        let mut meshes = Assets::<Mesh>::default();
+        for name in std::env::var("LR_RUIN_MODELS").unwrap_or("windmill,civ_house1,hotel_low".into()).split(',') {
+            let (parts, _) = load_glb(&asset_root().join(format!("models/{name}.glb")), &mut meshes, false, true).unwrap();
+            let mut gts: Vec<Mat4> = vec![];
+            for q in &parts {
+                let l = q.local.to_matrix();
+                gts.push(match q.parent {
+                    Some(i) if i < gts.len() => gts[i] * l,
+                    _ => l,
+                });
+            }
+            let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
+            for (q, gt) in parts.iter().zip(&gts) {
+                let Some(m) = q.mesh.as_ref().and_then(|h| meshes.get(h)) else { continue };
+                for v in mesh_data(m).unwrap().0 {
+                    let w = gt.transform_point3(Vec3::from_array(v));
+                    lo = lo.min(w);
+                    hi = hi.max(w);
+                }
+            }
+            for style in 0..=RUIN_STYLES {
+                let mut out = String::new();
+                let plan = RuinPlan::new(lo, hi, style.min(RUIN_STYLES - 1), style * 977 + 1);
+                if style == RUIN_STYLES {
+                    for (q, gt) in parts.iter().zip(&gts) {
+                        let Some(m) = q.mesh.as_ref().and_then(|h| meshes.get(h)) else { continue };
+                        let (pos, _, _, idx) = mesh_data(m).unwrap();
+                        for i in idx {
+                            let w = gt.transform_point3(Vec3::from_array(pos[i as usize]));
+                            out += &format!("{} {} {} 0.75 0.72 0.68\n", w.x, w.y, w.z);
+                        }
+                    }
+                } else {
+                    let mut cuts: Vec<Cut> = parts.iter().zip(&gts).map(|(q, gt)| q.mesh.as_ref().and_then(|h| meshes.get(h)).and_then(|m| ruin_mesh(m, gt, &plan)).unwrap_or_default()).collect();
+                    settle(&mut cuts, &gts, &plan);
+                    for c in &cuts {
+                        for (w, col) in c.world.iter().zip(&c.col) {
+                            out += &format!("{} {} {} {} {} {}\n", w.x, w.y, w.z, col[0], col[1], col[2]);
+                        }
+                    }
+                }
+                std::fs::write(format!("{dir}/{name}_{style}.txt"), out).unwrap();
+            }
+        }
     }
 }
