@@ -597,6 +597,11 @@ fn roof_mask(parts: &[ModelPart], meshes: &Assets<Mesh>, albedo: &image::RgbaIma
 
 /// How many ruin shapes a destroyed building has (`ruin_plan`); a wreck's id picks one.
 pub const RUIN_STYLES: u32 = 8;
+/// Most triangles one ruin part may keep when its walls are split for shell holes (a ruin is a non-indexed
+/// copy of the model: 90 000 of them were ~8 MB each, and every building type x style x detail level is cached).
+const RUIN_MAX_TRIS: usize = 20_000;
+/// Ruins kept in `ModelCache.ruins`; past it the cache is emptied (ruins on the map keep their own handles).
+const RUIN_CACHE_MAX: usize = 40;
 
 /// What a ruin shows of one part of a model: the part as it is, nothing (broken off and gone), or its
 /// ruined mesh.
@@ -770,14 +775,14 @@ fn ruin_mesh(src: &Mesh, gt: &Mat4, plan: &RuinPlan) -> Option<Cut> {
     }
     let max = (if plan.tall { plan.ext.x.max(plan.ext.z) * 2.0 * 0.04 } else { plan.big * 0.04 }).max(plan.big / 30.0);
     let mut tris: Vec<Tri> = vec![];
-    for scale in [1.0, 2.0, 4.0] {
+    for scale in [1.0, 2.0, 4.0, 8.0] {
         tris.clear();
         for t in idx.chunks_exact(3) {
             let g = |k: usize| (Vec3::from_array(pos[t[k] as usize]), Vec3::from_array(nrm[t[k] as usize]), Vec2::from_array(uv[t[k] as usize]));
             let (a, b, c) = (g(0), g(1), g(2));
             split_tri(([a.0, b.0, c.0], [a.1, b.1, c.1], [a.2, b.2, c.2]), gt, max * scale, 5, &mut tris);
         }
-        if tris.len() <= 90_000 {
+        if tris.len() <= RUIN_MAX_TRIS {
             break;
         }
     }
@@ -1579,6 +1584,9 @@ pub fn spawn_ruin(commands: &mut Commands, cache: &mut ModelCache, defs: &Defs, 
     let style = seed % RUIN_STYLES;
     let key = (def, style as u8 | if cache.is_low(defs, def) { 0x80 } else { 0 });
     if !cache.ruins.contains_key(&key) {
+        if cache.ruins.len() >= RUIN_CACHE_MAX {
+            cache.ruins.clear();
+        }
         // Matrix of every part into model space, and the model's bounds there.
         let mut gts: Vec<Mat4> = Vec::with_capacity(model.parts.len());
         for p in &model.parts {
