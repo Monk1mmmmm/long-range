@@ -814,6 +814,46 @@ fn wreck_rot(map: &MapData, w: &Wreck) -> Quat {
     Quat::from_rotation_arc(Vec3::Y, map.normal(w.pos.x, w.pos.y)) * yaw_quat(w.yaw) * Quat::from_rotation_z(((w.id % 7) as f32 - 3.0) * 0.04)
 }
 
+/// How far (up or down) a wreck's model must be moved so that none of it hangs in the air and none of
+/// it is buried deeper than a little: `rot` (its slope tilt, askew collapse and, for a ruin, its lean)
+/// turns the model's flat underside, and the ground under each sampled point of the footprint (`half`
+/// = half its width and depth) is compared with where that point of the underside ended up. The
+/// highest point of the underside is put `WRECK_SOAK` into the ground, the rest sinks in as deep as the
+/// terrain's unevenness needs: a leaning ruin settles on its low corner instead of standing on a tip.
+fn ground_shift(map: &MapData, pos: V2, y: f32, rot: Quat, half: Vec2) -> f32 {
+    const WRECK_SOAK: f32 = 0.06;
+    let mut worst = f32::MIN;
+    for i in 0..5 {
+        for j in 0..5 {
+            let local = Vec3::new((i as f32 / 2.0 - 1.0) * half.x, 0.0, (j as f32 / 2.0 - 1.0) * half.y);
+            let o = rot * local;
+            let ground = map.height(pos.x + o.x, pos.y + o.z);
+            worst = worst.max(y + o.y - ground);
+        }
+    }
+    (-worst - WRECK_SOAK).clamp(-1.5, 0.6)
+}
+
+/// A wreck model's resting rotation: slope tilt, askew collapse and (for a ruin) its lean.
+fn wreck_pose(map: &MapData, w: &Wreck, ruin: bool) -> Quat {
+    let r = wreck_rot(map, w);
+    if ruin {
+        r * ruin_lean(w.id)
+    } else {
+        r
+    }
+}
+
+/// Half the footprint of a wreck's model (width, depth), in world units.
+fn wreck_half(d: &crate::data::UnitDef) -> Vec2 {
+    let (x, z) = (d.size[0] * 0.5, d.size[2] * 0.5);
+    if x > 0.1 && z > 0.1 {
+        Vec2::new(x, z)
+    } else {
+        Vec2::splat(d.radius().max(0.4))
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn wreck_visuals(
     mut commands: Commands,
@@ -847,9 +887,10 @@ fn wreck_visuals(
         // Collapsed and slightly askew.
         let squash = if ruin { 1.0 } else if d.is_structure() { 0.35 } else { 0.8 };
         let rot = wreck_rot(&map, w);
+        let shift = ground_shift(&map, w.pos, w.y, wreck_pose(&map, w, ruin), wreck_half(d));
         commands
             .entity(e)
-            .insert((WreckVisual, Transform::from_translation(w.pos.at(w.y)).with_rotation(rot).with_scale(Vec3::new(1.0, squash, 1.0)), Visibility::Visible))
+            .insert((WreckVisual, Transform::from_translation(w.pos.at(w.y + shift)).with_rotation(rot).with_scale(Vec3::new(1.0, squash, 1.0)), Visibility::Visible))
             .add_child(root);
     }
     // Blasts shove wrecks about (`sim::systems::push_wrecks`): follow the slide smoothly, jump
@@ -859,7 +900,13 @@ fn wreck_visuals(
         if w.piece > 0.0 {
             continue;
         }
-        let want = w.pos.at(w.y);
+        // Only a wreck that moved needs its grounding worked out again.
+        if (t.translation.x - w.pos.x).abs() < 1e-3 && (t.translation.z - w.pos.y).abs() < 1e-3 {
+            continue;
+        }
+        let dd = defs.get(w.def);
+        let ruin = dd.is_structure() && dd.model.mesh.is_some();
+        let want = w.pos.at(w.y + ground_shift(&map, w.pos, w.y, wreck_pose(&map, w, ruin), wreck_half(dd)));
         let d = t.translation.distance(want);
         if d < 1e-3 {
             continue;

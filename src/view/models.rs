@@ -207,7 +207,7 @@ pub struct ModelCache {
     far: HashMap<(DefId, bool), Vec<Option<Handle<Mesh>>>>,
     /// Per model (keyed like `models`): the skirt meshes of its parts (`skirt_meshes`).
     skirts: HashMap<(DefId, bool), Vec<(usize, Handle<Mesh>)>>,
-    rubble: Option<(Handle<Mesh>, Handle<Mesh>, Vec<Handle<StandardMaterial>>)>,
+    rubble: Option<(Handle<Mesh>, Handle<Mesh>, Vec<Handle<StandardMaterial>>, Vec<Handle<Mesh>>)>,
     flat: HashMap<(u32, u8), Handle<StandardMaterial>>,
     /// Glossy close-up versions of plain materials and the way back (`pair`, `set_close`).
     shiny: HashMap<AssetId<StandardMaterial>, Handle<StandardMaterial>>,
@@ -1539,6 +1539,14 @@ impl ModelCache {
     }
 }
 
+/// How far a ruin leans (a few degrees, a different way for every one): `spawn_ruin` and the grounding of
+/// ruins (`wreck_visuals`) both need it.
+pub fn ruin_lean(seed: u32) -> Quat {
+    let ang = lattice(seed as i32, 3, 91) * std::f32::consts::TAU;
+    let (lean_dir, lean) = (Vec3::new(ang.cos(), 0.0, ang.sin()), 0.03 + 0.05 * lattice(seed as i32, 4, 91));
+    Quat::from_axis_angle(lean_dir.cross(Vec3::Y).normalize_or_zero(), lean)
+}
+
 /// The ruin of a destroyed building: its model broken off to a ragged height (what was above is gone, nothing is
 /// squashed), shell holes blown through the walls and everything charred, leaning a little. One of
 /// `RUIN_STYLES` shapes picked by `seed`, each with its own kind of shell damage (`RuinPlan`).
@@ -1588,10 +1596,8 @@ pub fn spawn_ruin(commands: &mut Commands, cache: &mut ModelCache, defs: &Defs, 
         cache.ruins.insert(key, made);
     }
     let ruined = cache.ruins[&key].clone();
-    let ang = lattice(seed as i32, 3, 91) * std::f32::consts::TAU;
-    let (lean_dir, lean) = (Vec3::new(ang.cos(), 0.0, ang.sin()), 0.03 + 0.05 * lattice(seed as i32, 4, 91));
     let root = commands
-        .spawn((ModelRoot { def, building: false }, Transform { rotation: Quat::from_axis_angle(lean_dir.cross(Vec3::Y).normalize_or_zero(), lean), scale: Vec3::splat(model.scale), ..default() }, Visibility::Inherited))
+        .spawn((ModelRoot { def, building: false }, Transform { rotation: ruin_lean(seed), scale: Vec3::splat(model.scale), ..default() }, Visibility::Inherited))
         .id();
     let mut ents: Vec<Entity> = Vec::with_capacity(model.parts.len());
     for (pi, part) in model.parts.iter().enumerate() {
@@ -1617,13 +1623,13 @@ pub fn spawn_ruin(commands: &mut Commands, cache: &mut ModelCache, defs: &Defs, 
 /// Rubble round a ruin: broken blocks half sunk in the ground, burnt beams, and a patch of ash. In the
 /// wreck's own frame, `size` the building's footprint (world units).
 pub fn spawn_rubble(commands: &mut Commands, cache: &mut ModelCache, size: [f32; 3], seed: u32, meshes: &mut Assets<Mesh>, materials: &mut Assets<StandardMaterial>) -> Vec<Entity> {
-    let (block, disc, mats) = cache.rubble.get_or_insert_with(|| {
+    let (block, disc, mats, chunks) = cache.rubble.get_or_insert_with(|| {
         let mut list = vec![];
         for c in [[0.34, 0.32, 0.3], [0.26, 0.2, 0.17], [0.2, 0.19, 0.19], [0.08, 0.07, 0.06]] {
             list.push(materials.add(StandardMaterial { base_color: Color::srgb(c[0], c[1], c[2]), perceptual_roughness: 1.0, ..default() }));
         }
         list.push(materials.add(StandardMaterial { base_color: Color::srgba(0.03, 0.03, 0.03, 0.55), alpha_mode: AlphaMode::Blend, perceptual_roughness: 1.0, depth_bias: 1.0, ..default() }));
-        (meshes.add(Cuboid::new(1.0, 1.0, 1.0)), meshes.add(Cylinder::new(1.0, 0.02)), list)
+        (meshes.add(Cuboid::new(1.0, 1.0, 1.0)), meshes.add(Cylinder::new(1.0, 0.02)), list, super::debris::chunk_meshes().into_iter().map(|(m, _)| meshes.add(m)).collect())
     }).clone();
     let r = |k: u32| lattice(k as i32, 77, seed);
     let (hx, hz) = (size[0] * 0.5, size[2] * 0.5);
@@ -1637,9 +1643,11 @@ pub fn spawn_rubble(commands: &mut Commands, cache: &mut ModelCache, size: [f32;
     for k in 0..n {
         let s = (0.14 + 0.34 * r(k * 7 + 3).powi(2)) * scale;
         let (x, z) = ((r(k * 7 + 1) * 2.0 - 1.0) * hx * 1.2, (r(k * 7 + 2) * 2.0 - 1.0) * hz * 1.2);
-        let rot = Quat::from_euler(EulerRot::YXZ, r(k * 7 + 4) * 6.28, (r(k * 7 + 5) - 0.5) * 0.9, (r(k * 7 + 6) - 0.5) * 0.9);
         let stretch = Vec3::new(1.0 + r(k * 7 + 8), 0.5 + 0.6 * r(k * 7 + 9), 0.8 + 0.6 * r(k * 7 + 10));
-        put(commands, &block, &mats[(r(k * 7 + 11) * 3.0) as usize % 3], Transform::from_xyz(x, s * 0.2, z).with_rotation(rot).with_scale(stretch * s));
+        // Broken lumps, slabs and shards (flat bottoms, so they lie on the ground instead of standing on a corner).
+        let chunk = &chunks[(r(k * 7 + 12) * chunks.len() as f32) as usize % chunks.len()];
+        let rot = Quat::from_rotation_y(r(k * 7 + 4) * 6.28) * Quat::from_euler(EulerRot::XYZ, (r(k * 7 + 5) - 0.5) * 0.35, 0.0, (r(k * 7 + 6) - 0.5) * 0.35);
+        put(commands, chunk, &mats[(r(k * 7 + 11) * 3.0) as usize % 3], Transform::from_xyz(x, s * 0.12, z).with_rotation(rot).with_scale(stretch * s * 1.4));
     }
     // Burnt beams lying across it.
     for k in 0..(3 + n / 8) {

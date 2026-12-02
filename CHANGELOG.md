@@ -3,6 +3,17 @@
 Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 (`scripts/release.sh` / `scripts/release.ps1` pick it up automatically).
 
+## v0.18.3
+
+Rubble and ruins
+- Building, then ruin, then mound: a ruin shot down (rule `ruin_hp`) no longer just vanishes. It breaks down into a low mound of real terrain with a few big reclaimable pieces on it; land units drive over the mound, it blocks sight like a hill, and craters never dig it away. New rules `mound` (on/off, height, size, pieces; Wrecks section of the data form).
+- Debris looks like debris: broken lumps, cracked slabs and tapering shards instead of boxes, also in the rubble round a ruin.
+- Nothing floats any more: debris falls onto the real surface (slopes, mounds, craters) and rests with its lowest corner just in the ground; leaning ruins and wrecks settle on their low corner instead of standing on a tip.
+- Rubble blocks paths again at exactly `rubble_climb` slope and steeper (0 = everywhere).
+
+Fixes
+- The mesh buffers the renderer packs meshes into are capped to the memory the machine has free (renderer crashed with "Out of Memory" while growing one).
+
 ## v0.18.2
 
 AI
