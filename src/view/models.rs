@@ -1096,7 +1096,13 @@ fn detail_mesh(src: &Mesh, albedo: &image::RgbaImage, walls: &[u8], brightness: 
                     break;
                 }
                 let side = Vec3::new(span.x, 0.0, span.z).normalize_or_zero();
-                if side == Vec3::ZERO {
+                if side == Vec3::ZERO || span.y.abs() > 0.3 * wl {
+                    break;
+                }
+                // Real walls are big next to a window; shutters and other small boxes painted blue like glass
+                // have faces about the window's own size: no sill there.
+                let reach = t.iter().map(|&i| Vec3::from_array(orig[i as usize]).dot(side)).fold((f32::MAX, f32::MIN), |(a, b), d| (a.min(d), b.max(d)));
+                if reach.1 - reach.0 < wl * 2.0 {
                     break;
                 }
                 let (len, depth, hgt) = (wl * 1.3, wl * 0.2, wl * 0.11);
