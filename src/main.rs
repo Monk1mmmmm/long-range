@@ -2266,6 +2266,8 @@ fn menu_ui(world: &mut World) {
     let pic = ((right_w - 20.0).min(lobby_h * 0.6) * 0.45).max(160.0);
     let list_h = (lobby_h - pic - 100.0).max(300.0);
     egui::Area::new(egui::Id::new("menu")).anchor(egui::Align2::CENTER_TOP, [0.0, 20.0]).show(&ctx, |ui| {
+        // Scrolls when the screen is too short for the menu (large interface scale, small window).
+        egui::ScrollArea::vertical().max_height((screen.height() - 30.0).max(100.0)).auto_shrink([true, true]).show(ui, |ui| {
         ui.vertical_centered(|ui| {
             let lobby = matches!(app.screen, Screen::HostLobby(_) | Screen::ClientLobby(_) | Screen::Browse(_) | Screen::Replays(_));
             ui.set_max_width(if lobby { lobby_w } else { 560.0 });
@@ -2832,6 +2834,7 @@ fn menu_ui(world: &mut World) {
                 Screen::Game(_) | Screen::Presets(_) => {}
             }
         });
+        });
     });
     if let Screen::Presets(p) = &mut app.screen {
         if presets_ui(&ctx, p) {
@@ -2846,7 +2849,9 @@ fn menu_ui(world: &mut World) {
         let adapter = longrange::settings::adapter_line(world);
         let mut close = false;
         egui::Window::new("settings").title_bar(false).resizable(false).anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0]).show(&ctx, |ui| {
-            close = settings_ui(ui, &mut s, &started, &adapter, &errors, false);
+            egui::ScrollArea::vertical().max_height((screen.height() - 40.0).max(100.0)).auto_shrink([true, true]).show(ui, |ui| {
+                close = settings_ui(ui, &mut s, &started, &adapter, &errors, false);
+            });
         });
         if s != *world.resource::<Settings>() {
             world.insert_resource(s);

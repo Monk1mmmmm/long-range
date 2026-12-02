@@ -569,7 +569,7 @@ fn editor_ui(
     let mouse = ctx.pointer_latest_pos().unwrap_or(egui::Pos2::new(sw * 0.5, sh * 0.5));
     let mut full_rebuild = false;
 
-    egui::Window::new(tr!("map_editor.map_editor")).default_pos([10.0, 10.0]).default_width(250.0).show(&ctx, |ui| {
+    egui::Window::new(tr!("map_editor.map_editor")).default_pos([10.0, 10.0]).default_width(250.0).max_height((sh - 40.0).max(100.0)).scroll(true).show(&ctx, |ui| {
         ui.horizontal(|ui| {
             ui.label(tr!("common.name"));
             ui.text_edit_singleline(&mut ed.name);

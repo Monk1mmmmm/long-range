@@ -3907,7 +3907,10 @@ pub fn ui_system(mut p: UiParams) -> Result {
         let adapter = p.adapter.as_ref().map_or("unknown".to_string(), |a| format!("{} ({:?})", a.name, a.backend));
         let mut close = false;
         egui::Window::new("settings").title_bar(false).resizable(false).anchor(Align2::CENTER_CENTER, [0.0, 0.0]).show(&ctx, |ui| {
-            close = crate::settings::settings_ui(ui, &mut p.settings, &p.started.0, &adapter, &p.render_errors.0, true);
+            let h = (ctx.content_rect().height() - 40.0).max(100.0);
+            egui::ScrollArea::vertical().max_height(h).auto_shrink([true, true]).show(ui, |ui| {
+                close = crate::settings::settings_ui(ui, &mut p.settings, &p.started.0, &adapter, &p.render_errors.0, true);
+            });
         });
         if close || p.keys.just_pressed(KeyCode::Escape) {
             view.settings_open = false;
