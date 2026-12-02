@@ -3,6 +3,22 @@
 Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 (`scripts/release.sh` / `scripts/release.ps1` pick it up automatically).
 
+## v0.18.2
+
+AI
+- Flanking goes by way cost: the army rounds enemies, crowds and bridges instead of walking into them. Air ferries carry units over rivers, more transports are built, rubble is cleared earlier and full lifts are safer.
+
+Rubble and ruins
+- Destroyed buildings turn mostly into debris (70% of the wreck in up to 14 pieces); ruins are rebuilt ragged, charred and leaning, with 8 shapes showing shell damage, and pieces left hanging fall and lie as rubble.
+- Building ruins can be shot down: new rule `ruin_hp` (share of the building's hit points, default 0.15).
+- Units cross rubble on gentle ground: new rule `rubble_climb` (steepest cell slope where rubble still blocks).
+
+Graphics
+- Worn look for damaged units and buildings: dents, scorch, rust and scratches by health stage.
+
+Tests
+- `--selftest` reports crowding: ground units with a dozen others within 8 (mean, worst, whole game).
+
 ## v0.18.1
 
 Graphics
