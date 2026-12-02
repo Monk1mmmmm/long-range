@@ -1147,7 +1147,7 @@ fn think(
             let ws = weapons.as_deref()?;
             let m = mover.as_mut()?;
             let keep = m.cover.filter(|c| c.dist(pos) > 0.5 && c.dist(pos) < 30.0);
-            if keep.is_none() || (game.tick + id) % 10 == 0 {
+            if (game.tick + id) % 10 == 0 {
                 m.cover = firing_spot(&defs, &census, &features, &wrecks, &map, &nav, id, team, df, pos, ws, keep, game.weather);
             }
             m.cover.filter(|c| c.dist(pos) > 0.5)
