@@ -16,6 +16,8 @@ serde_json = { version = "1", features = ["preserve_order"] }
 bincode = "1.3"
 gltf = { version = "1.4", default-features = false, features = ["utils", "names"] }
 libm = "0.2"
+# Available memory (settings::mesh_allocator_limits). Same version Bevy uses.
+sysinfo = { version = "0.39", default-features = false, features = ["system"] }
 # Replays: the start block (map, data, state) is deflated.
 flate2 = "1"
 # In-game updater (update.rs): exe patches (zstd --patch-from) and git blob hashes of the assets.

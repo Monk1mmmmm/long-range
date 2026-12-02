@@ -3876,6 +3876,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha1_smol",
+ "sysinfo",
  "wgpu",
  "winit",
  "x11-dl",

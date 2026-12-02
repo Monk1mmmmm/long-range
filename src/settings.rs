@@ -407,6 +407,30 @@ fn log_file_layer(_: &mut App) -> Option<bevy::log::BoxedLayer> {
     Some(bevy::log::tracing_subscriber::fmt::layer().with_ansi(false).with_writer(std::sync::Mutex::new(file)).boxed())
 }
 
+/// Mesh slab sizes scaled to the memory this machine has free.
+///
+/// Bevy packs meshes into big shared buffers (slabs; up to 512 MiB each, grown by 1.5x). Growing copies
+/// into a new buffer while the old one still lives, so a large slab needs 2.5x its size at once: on
+/// integrated GPUs (video memory = system memory) that ended in `OutOfMemory` and every later
+/// draw failing on the lost buffer. Slabs are capped to a fraction of available memory (32-256 MiB),
+/// grow by 1.25x, and a mesh above half a slab gets a buffer of its own.
+fn mesh_allocator_limits() -> bevy::render::mesh::allocator::MeshAllocatorSettings {
+    use bevy::render::mesh::allocator::MeshAllocatorSettings;
+    const MIB: u64 = 1024 * 1024;
+    let mut sys = sysinfo::System::new();
+    sys.refresh_memory();
+    let available = match sys.available_memory() {
+        0 => 4096 * MIB, // unknown
+        n => n,
+    };
+    let mut s = MeshAllocatorSettings::default();
+    s.max_slab_size = (available / 32).clamp(32 * MIB, 256 * MIB);
+    s.large_threshold = s.max_slab_size / 2;
+    s.growth_factor = 1.25;
+    info!("Mesh slabs capped at {} MiB ({} MiB memory available)", s.max_slab_size / MIB, available / MIB);
+    s
+}
+
 /// Render errors seen so far (also appended to `render-errors.log`), for the settings window.
 #[derive(Resource, Default)]
 pub struct RenderErrors(pub Vec<String>);
@@ -422,6 +446,7 @@ pub fn tolerate_render_errors(app: &mut App) {
     use bevy::render::error_handler::{ErrorType, RenderErrorHandler, RenderErrorPolicy};
     app.init_resource::<RenderErrors>();
     if let Some(render_app) = app.get_sub_app_mut(bevy::render::RenderApp) {
+        render_app.insert_resource(mesh_allocator_limits());
         render_app.add_systems(bevy::render::Render, keep_surface.before(bevy::render::view::window::create_surfaces));
     }
     app.insert_resource(RenderErrorHandler(|error, main_world, render_world| {
