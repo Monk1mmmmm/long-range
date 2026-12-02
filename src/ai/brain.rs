@@ -300,6 +300,9 @@ pub struct Zone {
     /// Indices into `map.deposits`.
     pub deposits: Vec<usize>,
     pub adj: Vec<usize>,
+    /// For each neighbour in `adj`: the straight line to it crosses deep water (a river with a bridge
+    /// somewhere, or none): such a way is a chokepoint, crowded and easily blocked.
+    pub adj_wet: Vec<bool>,
     /// By land from our start.
     pub reachable: bool,
     /// Zones with the same number are connected by land (0 = on blocked ground).
@@ -327,6 +330,8 @@ pub struct Zone {
     pub enemy_static: f32,
     pub enemy_aa: f32,
     pub enemy_air: f32,
+    /// Ground units of other players standing here (any side): a crowd armies jam in (`costs` keeps away).
+    pub crowd: f32,
     /// What destroying the enemy's things here is worth.
     pub prize: f32,
     /// Centre of the known enemy presence.
@@ -554,6 +559,16 @@ enum Phase {
 // - snipe defence (`Brain.snipe_risk`: enemy aircraft seen, an enemy satellite uplink known, or
 // the game past 24000 ticks): more anti-air structures and fighters the more passive the profile,
 // and the commander is kept on a shorter leash near home and backs off sooner;
+// - flanking (`LR_AIOFF=flank`, requested: armies pushed into the crowded middle of a 10-player map past a lightly
+// held flank): targets are scored by the cost of the way there (`Brain::costs`: zone graph weighed by known enemy
+// strength, river crossings x1.4, choked zones x1.6, crowds of other players' units up to x3), not straight distance,
+// and the march's zone route uses the same costs;
+// - air ferry (`AirFerry`, `LR_AIOFF=airferry`, report `air ferries`): whenever the attack's way crosses a river
+// (`Choke.bridge`, looked for on wet maps from 5 min), up to 4 idle air transports fly an `Order::Ferry` loop over
+// the water 30-150 beside the bridge (`ferry_sites`: narrowest water, free banks, no crowd, no known AA or strong
+// enemy at the drop); the body's units on our bank (as many as a few trips clear) wait at the pick-up, the step is
+// held at the far bank's gather point until done or 6 min; ended when the drop gets hot. Wet maps keep 2-6
+// transports from 5 min (an air factory too), 3-8 while an attack wanted a ferry with none to fly it;
 // - `LR_AIOFF=landing,tries,...` (also infantry, works, carrier, crescent, focus, bounds, outgunned, outposts,
 // spread, lanes, walk, hop, engcap, hold, battery, siege, bypass, soft, tasks, press, plan, pile, harass, snipe,
 // uplink, flex) switches parts off for tests;
@@ -687,6 +702,13 @@ pub struct Brain {
     party_since: u32,
     /// Rubble that cuts the way to the enemy (bridges full of wrecks), see `update_choke`.
     choke: Choke,
+    /// The air ferry under way across the river beside a crowded or choked bridge, when the next
+    /// may start, when one was last wanted with no transport to fly it (more are built), and for
+    /// the report how many were set up.
+    ferry: Option<AirFerry>,
+    ferry_next: u32,
+    ferry_want: u32,
+    ferry_n: u32,
     /// Mass overflow, eased over about a minute so a single big spend or a short stall does not
     /// flip decisions tick to tick: `spend_m / income_m`, and storage fill (`eco`'s `piling`).
     use_ema: f32,
@@ -741,6 +763,84 @@ struct Choke {
     spots: Vec<(V2, bool)>,
     /// Dry ground just past the last rubble on the open way: where a ferry sets troops down.
     far: Option<V2>,
+    /// Where the way crosses water (the middle of the bridge or ford) and the way's heading there,
+    /// for an air ferry across the river beside it (`army`'s air ferry).
+    bridge: Option<(V2, V2)>,
+    /// The walking way over the straight distance from where the army is to its target.
+    detour: f32,
+    /// Where the way was looked for from and to.
+    from: V2,
+    to: V2,
+}
+
+/// An air ferry (`army`, `LR_AIOFF=airferry`): transports fly a short `Order::Ferry` loop over the river
+/// beside the bridge the attack would have to squeeze over, from `pick` on our bank to `drop` on the
+/// far one; the body's units on our side wait at `pick` and gather at `gather` once over, where the
+/// march's step is held meanwhile. For attacking zone `zone` until `until`.
+#[derive(Clone, Debug)]
+struct AirFerry {
+    zone: usize,
+    pick: V2,
+    drop: V2,
+    gather: V2,
+    /// The bridge (middle, heading) and the ferry line's own middle: which side of the river a unit is on.
+    bridge: (V2, V2),
+    mid: V2,
+    transports: Vec<u32>,
+    riders: Vec<u32>,
+    until: u32,
+}
+
+impl AirFerry {
+    /// Still on our side of the river (both crossing lines ahead of it).
+    fn behind(&self, q: V2) -> bool {
+        (q - self.bridge.0).dot(self.bridge.1) < -6.0 && (q - self.mid).dot(self.bridge.1) < -6.0
+    }
+}
+
+/// Where to ferry across the river beside the bridge at `mid` (way heading `dir`): a line parallel to
+/// the way, 30-150 to either side, over the narrowest water with free dry ground on both banks
+/// and no crowd at either end. (pick on our bank, drop on the far one, middle of the water), best first.
+fn ferry_sites(map: &MapData, occ: &[u8], census: &Census, mid: V2, dir: V2) -> Vec<(f32, V2, V2, V2)> {
+    let open = |q: V2| {
+        let (x, y) = map.cell_of(q);
+        map.inside(x, y) && matches!(occ[map.idx(x, y)], 0 | OCC_WORK)
+    };
+    let deep = |q: V2| {
+        let (x, y) = map.cell_of(q);
+        map.inside(x, y) && map.blocked[map.idx(x, y)] == OCC_DEEP
+    };
+    let crowd = |q: V2| census.list.iter().filter(|c| !c.structure && !c.air && !c.hosted && c.hp > 0.0 && c.pos.dist(q) < 15.0).count();
+    let side = dir.perp();
+    let mut out = vec![];
+    for k in 2..=10 {
+        for sgn in [-1.0f32, 1.0] {
+            let s = sgn * 15.0 * k as f32;
+            let c = mid + side * s;
+            // Along the line: the stretch of deep water nearest its middle.
+            let ts: Vec<f32> = (-50..=50).map(|i| i as f32 * CELL).collect();
+            let wet: Vec<bool> = ts.iter().map(|t| deep(c + dir * *t)).collect();
+            let Some(w) = (0..ts.len()).filter(|&i| wet[i]).min_by(|&x, &y| ts[x].abs().total_cmp(&ts[y].abs())) else { continue };
+            let (mut i0, mut i1) = (w, w);
+            while i0 > 0 && wet[i0 - 1] {
+                i0 -= 1;
+            }
+            while i1 + 1 < ts.len() && wet[i1 + 1] {
+                i1 += 1;
+            }
+            // Dry free ground a little way back from either shore.
+            let a = (1..=8).map(|j| ts[i0] - (j as f32 + 2.0) * CELL).map(|t| c + dir * t).find(|q| open(*q) && !deep(*q));
+            let q = (1..=8).map(|j| ts[i1] + (j as f32 + 2.0) * CELL).map(|t| c + dir * t).find(|q| open(*q) && !deep(*q));
+            let (Some(a), Some(q)) = (a, q) else { continue };
+            let gap = a.dist(q);
+            if gap > 110.0 || !map.on_map(a) || !map.on_map(q) || crowd(a) > 5 || crowd(q) > 3 {
+                continue;
+            }
+            out.push((gap + s.abs() * 0.4, a, q, c + dir * ((ts[i0] + ts[i1]) * 0.5)));
+        }
+    }
+    out.sort_by(|x, y| x.0.total_cmp(&y.0));
+    out
 }
 
 /// Infantry carried to buildings near the enemy or ahead of the attack (an airborne or
@@ -760,7 +860,7 @@ impl Brain {
         format!(
             "{:?} {:?} {:?} wave {} zones {}/{} raiders {} enemy known {:.0} peak {:.0} air {:.0} use {:.0}% fill {:.0}% facs {} assist {} | {}",
             self.strategy, self.plan, self.phase, self.wave, held, self.zones.len(), self.raiders.len(), known, self.enemy_peak, self.enemy_air_peak, self.use_ema * 100.0, self.fill_ema * 100.0, self.facs_n, self.assist_n, self.note
-        ) + &format!(" | revives {} trips {} housed {} abroad {} | focus {} storms {} works {} ({} stand) ferries {} | landings {} (air {} amphibious {} land {}) shelters {} hunts {} captures {} forward factories {} sieges {} salvos {} snipes {} tasks {} ({} out, took {}, beaten {}) attacks {} (won {} lost {} disasters {}) choke {}", self.stats[0], self.stats[1], self.stats[2], self.stats[3], self.acts[0], self.acts[1], self.acts[2], self.dug, self.acts[3], self.ops[0], self.ops[3], self.ops[4], self.ops[5], self.ops[1], self.ops[2], self.ops[6], self.fwd_facs, self.sieges, self.salvos, self.snipes, self.tasks_sent, self.tasks.iter().filter(|t| !t.units.is_empty()).count(), self.tasks_won, self.tasks_lost, self.atk[0], self.atk[1], self.atk[2], self.atk[3], if self.choke.clogged { self.choke.spots.len() } else { 0 })
+        ) + &format!(" | revives {} trips {} housed {} abroad {} | focus {} storms {} works {} ({} stand) ferries {} | landings {} (air {} amphibious {} land {}) shelters {} hunts {} captures {} forward factories {} sieges {} salvos {} snipes {} tasks {} ({} out, took {}, beaten {}) attacks {} (won {} lost {} disasters {}) choke {} air ferries {}", self.stats[0], self.stats[1], self.stats[2], self.stats[3], self.acts[0], self.acts[1], self.acts[2], self.dug, self.acts[3], self.ops[0], self.ops[3], self.ops[4], self.ops[5], self.ops[1], self.ops[2], self.ops[6], self.fwd_facs, self.sieges, self.salvos, self.snipes, self.tasks_sent, self.tasks.iter().filter(|t| !t.units.is_empty()).count(), self.tasks_won, self.tasks_lost, self.atk[0], self.atk[1], self.atk[2], self.atk[3], if self.choke.clogged { self.choke.spots.len() } else { 0 }, self.ferry_n)
     }
     pub fn zone_at(&self, p: V2) -> usize {
         let mut best = (f32::MAX, 0);
@@ -912,6 +1012,18 @@ impl Brain {
                 }
             }
         }
+        for z in zs.iter_mut() {
+            z.adj_wet = vec![false; z.adj.len()];
+        }
+        for i in 0..zs.len() {
+            for k in 0..zs[i].adj.len() {
+                let (a, q) = (zs[i].pos, zs[zs[i].adj[k]].pos);
+                zs[i].adj_wet[k] = (1..32).any(|t| {
+                    let (x, y) = map.cell_of(a + (q - a) * (t as f32 / 32.0));
+                    map.inside(x, y) && map.blocked[map.idx(x, y)] == OCC_DEEP
+                });
+            }
+        }
         self.zones = zs;
         self.dep_zone = map.deposits.iter().map(|d| self.zone_at(*d)).collect();
         self.home = self.zone_at(p.start);
@@ -966,8 +1078,15 @@ impl Brain {
             z.enemy_static = 0.0;
             z.enemy_aa = 0.0;
             z.enemy_air = 0.0;
+            z.crowd = 0.0;
             z.prize = 0.0;
             z.boss = false;
+        }
+        for c in &census.list {
+            if c.owner != me && !c.structure && !c.air && !c.hosted && c.hp > 0.0 && c.known_to(team) {
+                let zi = self.zone_at(c.pos);
+                self.zones[zi].crowd += 1.0;
+            }
         }
         for c in &census.list {
             if c.team != team || c.hosted {
@@ -1205,6 +1324,10 @@ impl Brain {
     fn pick_target_of(&self, cx: &Ctx, team: u8, from: V2, force: f32, pf: &Profile, big: bool) -> Option<usize> {
         let mut best: Option<(f32, usize)> = None;
         let mut any = false;
+        // How far away a zone is the way the army would go: round the enemy's strength, the crowded
+        // bridges and the choked roads (`costs`). A base behind a quiet forest beats one past the
+        // big fight in the middle of the map, which straight distance never saw.
+        let (reach, _) = if off("flank") { (vec![], vec![]) } else { self.costs(self.zone_at(from), force) };
         for (i, z) in self.zones.iter().enumerate() {
             let v = self.worth(cx, team, z);
             if v <= 0.0 || !z.reachable || (self.avoid.0 == i && cx.game.tick < self.avoid.1) {
@@ -1223,7 +1346,8 @@ impl Brain {
                 continue;
             }
             let v = if base && self.plan == Plan::Storm { v * 2.5 } else { v };
-            let score = v / (60.0 + from.dist(z.pos)) / (1.0 + def / force.max(1.0));
+            let way = reach.get(i).copied().filter(|d| *d < f32::MAX).unwrap_or(from.dist(z.pos)).max(from.dist(z.pos));
+            let score = v / (60.0 + way) / (1.0 + def / force.max(1.0));
             if best.map_or(true, |b| score > b.0) {
                 best = Some((score, i));
             }
@@ -1271,32 +1395,67 @@ impl Brain {
         }
     }
 
-    /// Zones to travel through from `a` to `b`, keeping away from defended ones (M28).
-    fn route(&self, a: usize, b: usize, force: f32) -> Vec<usize> {
+    /// Cost of travelling from zone `a` to every zone (Dijkstra over the zone graph), and the zone
+    /// each is reached from. Distance weighed by the known enemy strength on the way (turrets
+    /// double: they do not move off the road, so the way round them is better), river crossings
+    /// (bridges are chokepoints: armies of every side pile up on them) and roads choked with rubble.
+    /// The last zone's own defence is not counted here (`pick_target_of` weighs it on its own).
+    fn costs(&self, a: usize, force: f32) -> (Vec<f32>, Vec<usize>) {
         let n = self.zones.len();
         let mut dist = vec![f32::MAX; n];
+        let mut reach = vec![f32::MAX; n];
         let mut prev = vec![usize::MAX; n];
         let mut done = vec![false; n];
         dist[a] = 0.0;
+        reach[a] = 0.0;
+        // (Costs are never negative: their bit patterns sort as the numbers do.)
+        let mut heap = std::collections::BinaryHeap::new();
+        heap.push(std::cmp::Reverse((0u32, a)));
+        let choked: Vec<usize> = if self.choke.clogged { self.choke.spots.iter().map(|s| self.zone_at(s.0)).collect() } else { vec![] };
+        let flank = !off("flank");
         loop {
-            let Some(u) = (0..n).filter(|i| !done[*i] && dist[*i] < f32::MAX).min_by(|x, y| dist[*x].total_cmp(&dist[*y])) else { break };
-            if u == b {
-                break;
+            let Some(std::cmp::Reverse((_, u))) = heap.pop() else { break };
+            if done[u] {
+                continue;
             }
             done[u] = true;
-            for &v in &self.zones[u].adj {
+            for (k, &v) in self.zones[u].adj.iter().enumerate() {
                 let z = &self.zones[v];
-                if done[v] || (!z.reachable && v != b) {
+                if done[v] || !z.reachable {
                     continue;
                 }
-                // Turrets weigh double: they do not move off the road, so the way round them is better.
-                let risk = if v == b { 0.0 } else { (z.enemy + z.enemy_static * if off("bypass") { 1.0 } else { 2.0 }) / (force + 50.0) };
-                let d = dist[u] + self.zones[u].pos.dist(z.pos) * (1.0 + risk * 2.0);
+                let len = self.zones[u].pos.dist(z.pos);
+                let risk = (z.enemy + z.enemy_static * if off("bypass") { 1.0 } else { 2.0 }) / (force + 50.0);
+                let mut w = if flank { (1.0 + 3.0 * risk).min(12.0) } else { 1.0 + risk * 2.0 };
+                if flank {
+                    if self.zones[u].adj_wet.get(k).copied().unwrap_or(false) {
+                        w *= 1.4;
+                    }
+                    if choked.contains(&v) {
+                        w *= 1.6;
+                    }
+                    // Crowds (the armies of other players, friend or foe, packed into one place): a way round.
+                    w *= 1.0 + (z.crowd / 40.0).min(2.0);
+                }
+                let d = dist[u] + len * w;
                 if d < dist[v] {
                     dist[v] = d;
                     prev[v] = u;
+                    heap.push(std::cmp::Reverse((d.to_bits(), v)));
+                    // To arrive (attack) there, its own defence aside.
+                    reach[v] = dist[u] + len * if flank && self.zones[u].adj_wet.get(k).copied().unwrap_or(false) { 1.4 } else { 1.0 };
                 }
             }
+        }
+        (reach, prev)
+    }
+
+    /// Zones to travel through from `a` to `b`, keeping away from defended ones (M28), crowded
+    /// river crossings and choked roads (`costs`).
+    fn route(&self, a: usize, b: usize, force: f32) -> Vec<usize> {
+        let (_, prev) = self.costs(a, force);
+        if a == b {
+            return vec![a];
         }
         if prev[b] == usize::MAX {
             return vec![a, b];
@@ -1439,11 +1598,16 @@ fn update_choke(b: &mut Brain, cx: &Ctx, me: u8) {
     b.choke.crossing = false;
     b.choke.spots.clear();
     b.choke.far = None;
-    if off("choke") || !(!cx.nav.rubble.is_empty() || (b.wet && tick >= MIDGAME)) {
+    b.choke.bridge = None;
+    b.choke.detour = 1.0;
+    if off("choke") || !(!cx.nav.rubble.is_empty() || (b.wet && tick >= 3000)) {
         return;
     }
     let (map, p) = (cx.map, &cx.game.players[me as usize]);
     let (_, rally) = b.rally(map, p.start);
+    // An army out in the field meets the rubble between it and its target, not the rubble
+    // between the rally point and the target (the way it has already come, or never takes).
+    let rally = if matches!(b.phase, Phase::Attack(_)) && !b.body.is_empty() && !off("flank") { b.step } else { rally };
     let to = match b.phase {
         Phase::Attack(zi) => b.zones[zi].enemy_pos,
         _ => match cx.game.players.iter().filter(|o| hostile(p.team, o.team)).map(|o| o.start).min_by(|x, y| x.dist(rally).total_cmp(&y.dist(rally))) {
@@ -1485,6 +1649,16 @@ fn update_choke(b: &mut Brain, cx: &Ctx, me: u8) {
     // Water beside the way: a bridge or a ford. Troops set down on dry ground past the last of it.
     let wet_at = samples.iter().rposition(|q| near(*q, 3, &|o| o == OCC_DEEP));
     b.choke.crossing = wet_at.is_some();
+    if let (Some(i1), Some(i0)) = (wet_at, samples.iter().position(|q| near(*q, 3, &|o| o == OCC_DEEP))) {
+        let a = samples[i0.saturating_sub(4)];
+        let q = samples[(i1 + 4).min(samples.len() - 1)];
+        if (q - a).len2() > 1.0 {
+            b.choke.bridge = Some((samples[(i0 + i1) / 2], (q - a).norm()));
+        }
+    }
+    b.choke.detour = l_real / rally.dist(to).max(1.0);
+    b.choke.from = rally;
+    b.choke.to = to;
     let mut far = wet_at.and_then(|i| samples.iter().skip(i + 10).find(|q| !near(**q, 3, &|o| o == OCC_DEEP || o == OCC_RUBBLE)).copied());
     let mut spots: Vec<(V2, bool)> = vec![];
     let mut last = None;
@@ -1497,8 +1671,9 @@ fn update_choke(b: &mut Brain, cx: &Ctx, me: u8) {
             }
         }
     }
-    let severe = cut || l_real > l_open * 2.0 + 60.0;
-    if !spots.is_empty() && (severe || l_real > l_open * 1.15 + 10.0 || spots.len() >= 3) {
+    // (Lenient: a few heaps on a bridge already pile the army up behind them.)
+    let severe = cut || l_real > l_open * 1.6 + 40.0;
+    if !spots.is_empty() && (severe || l_real > l_open * 1.08 + 6.0 || spots.len() >= 2) {
         b.choke.severe = severe;
         b.choke.clogged = true;
         b.choke.spots = spots;
@@ -1683,7 +1858,7 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
     };
     let want_air = if island {
         (1 + (p.income_m / 15.0) as u32).min(3)
-    } else if mexes >= pf.air_at || b.enemy_air_peak > 0.0 {
+    } else if mexes >= pf.air_at || b.enemy_air_peak > 0.0 || (!off("airferry") && ((b.ferry_want > 0 && tick < b.ferry_want + 3000) || (b.wet && tick >= 3000))) {
         1 + (pf.air >= 0.5 && p.income_m > 16.0) as u32
     } else {
         0
@@ -1970,7 +2145,7 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
         }
         // A road choked with wrecks and no scavenger to clear it: any engineer nearby will do.
         if !is_com && b.choke.clogged && !mine.iter().any(|x| b.info[x.def as usize].role == Role::Scavenger) {
-            let spot = b.choke.spots.iter().filter(|s| s.0.dist(m.pos) < 160.0 && b.zones[b.zone_at(s.0)].safe()).min_by(|x, y| x.0.dist(m.pos).total_cmp(&y.0.dist(m.pos)));
+            let spot = b.choke.spots.iter().filter(|s| s.0.dist(m.pos) < 250.0 && b.zones[b.zone_at(s.0)].safe()).min_by(|x, y| x.0.dist(m.pos).total_cmp(&y.0.dist(m.pos)));
             if let Some(s) = spot {
                 pile = Some((s.0.dist(m.pos), s.0));
             }
@@ -2035,12 +2210,14 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
     let mut queued = [0.0f32; ROLES];
     let mut committed = 0.0;
     let harass = if off("harass") { 0.0 } else { pf.harass };
+    // An attack held up at a bridge wanted an air ferry lately (`army`): transports come first.
+    let ferry_hot = b.ferry_want > 0 && tick < b.ferry_want + 3000 && !off("airferry");
     for m in mine.iter().filter(|m| m.fq == Some(0) && !m.uc && !m.upg) {
         let df = defs.get(m.def);
         if let Some(up) = df.upgrade_id {
             let t = df.tier as f32;
             // Cut off by water with no transport in reach of this factory's tier: tech up for one.
-            let for_carrier = (island || far_deps) && is_fac(df, true) && !df.builds.iter().any(|x| b.info[*x as usize].role == Role::Transport) && defs.get(up).cost.mass < p.mass + p.income_m * 120.0;
+            let for_carrier = (island || far_deps || ferry_hot) && is_fac(df, true) && !df.builds.iter().any(|x| b.info[*x as usize].role == Role::Transport) && defs.get(up).cost.mass < p.mass + p.income_m * 120.0;
             if fac_up == 0 && for_carrier {
                 fac_up += 1;
                 out.push(Command::Upgrade { ids: vec![m.id] });
@@ -2078,9 +2255,21 @@ fn eco(b: &mut Brain, rng: &mut Rng, pf: &Profile, reclaim: bool, me: u8, cx: &C
             // Transports: to islands (engineers, the army) and for dropping raiders.
             let carriers = of(Role::Transport);
             let want_carriers = if island { 2 } else { (far_deps || pf.raiders >= 3 || (pf.landing >= 0.5 && foot_n >= 4)) as u32 };
+            // An attack stuck at a bridge with nothing to fly it over: a few for an air ferry.
+            // From mid-game on a river map, two are kept for ferries over it anyway.
+            let want_carriers = if off("airferry") {
+                want_carriers
+            } else if ferry_hot {
+                // Enough to clear a big army over in a few minutes: one per 12 units, 3 to 8.
+                want_carriers.max((3 + army_n / 12).min(8))
+            } else if b.wet && tick >= 3000 {
+                want_carriers.max((2 + army_n / 20).min(6))
+            } else {
+                want_carriers
+            };
             if !scouts.is_empty() && n_of(Role::Scout, true) < 1 + (pf.scouts > 2) as u32 {
                 pick = scouts.first().copied();
-            } else if !carriers.is_empty() && (may_spend || (far_deps && n_of(Role::Transport, true) == 0)) && n_of(Role::Transport, true) + (queued[Role::Transport as usize] > 0.0) as u32 * 9 < want_carriers {
+            } else if !carriers.is_empty() && (may_spend || ferry_hot || (far_deps && n_of(Role::Transport, true) == 0)) && n_of(Role::Transport, true) + (queued[Role::Transport as usize] > 0.0) as u32 * 9 < want_carriers {
                 pick = carriers.iter().max_by_key(|d| d.transport.as_ref().map_or(0, |t| t.capacity)).copied();
             } else if !fighters.is_empty() && have(Role::Fighter) < b.enemy_air_peak * (1.0 + 0.5 * (1.0 - pf.harass)) + if b.snipe_risk { 300.0 * (1.0 - pf.harass) } else { 0.0 } {
                 pick = weighted(rng, &fighters, tiered);
@@ -2962,7 +3151,9 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
     free.retain(|m| !matches!(m.order, Some(Order::Load(_))));
 
     let main = free;
-    b.body.retain(|id| main.iter().any(|m| m.id == *id));
+    // (Riding the air ferry, a unit stays in the body: it rejoins it on the far bank.)
+    let on_ferry = |id: &u32| b.ferry.as_ref().is_some_and(|f| f.riders.contains(id)) && census.get(*id).is_some_and(|c| c.hp > 0.0);
+    b.body.retain(|id| main.iter().any(|m| m.id == *id) || on_ferry(id));
     b.joiners.retain(|id| main.iter().any(|m| m.id == *id));
     let total: f32 = main.iter().map(|m| threat(m)).sum();
     let press = b.press();
@@ -3260,6 +3451,14 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
                 if hold {
                     b.note += &format!(" siege {:.0} for {}s", b.siege.wall, (tick - b.siege.since) / 10);
                 }
+                // Crossing by air ferry: the body gathers on the far bank, however long that takes.
+                if let Some(f) = b.ferry.as_ref().filter(|f| f.zone == zi) {
+                    b.step = f.gather;
+                    b.step_tick = tick;
+                    b.best.1 = tick;
+                    hold = true;
+                    b.note += &format!(" ferry {}", f.riders.len());
+                }
                 if off("bounds") {
                     b.step = dest;
                 } else if !hold && foes.is_empty() && left > 3.0 && (at_step || tick > b.step_tick + 300) {
@@ -3293,9 +3492,13 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
                     let mut rows: Vec<&Mine> = body.iter().filter(|m| !eyes(m) && !gun(m)).copied().collect();
                     rows.sort_by(|x, y| (b.info[x.def as usize].range, x.id).partial_cmp(&(b.info[y.def as usize].range, y.id)).unwrap());
                     let cols = (rows.len() as f32).sqrt().ceil().max(1.0) as usize * 2;
+                    // Waiting on the far bank for the air ferry (minutes, with loads landing among them):
+                    // open order, or the gather point becomes the very crowd the ferry went round.
+                    let (sx, sy) = if b.ferry.as_ref().is_some_and(|f| f.zone == zi) { (6.0, 6.0) } else { (3.0, 4.0) };
                     for (k, m) in rows.iter().enumerate() {
                         let (c, r) = ((k % cols) as f32 - (cols.min(rows.len()) as f32 - 1.0) * 0.5, (k / cols) as f32);
-                        let at = map.clamp(b.step + across * (c * 3.0) - ahead * (r * 4.0));
+                        let at = map.clamp(b.step + across * (c * sx) - ahead * (r * sy));
+                        let at = if sx > 3.0 { free_at(at) } else { at };
                         go(&mut orders, m, if push && b.info[m.def as usize].role == Role::Tank && !b.info[m.def as usize].infantry { Order::Move(at) } else { Order::AttackMove(at) });
                     }
                     let scouts: Vec<&Mine> = body.iter().filter(|m| eyes(m) && !gun(m)).copied().collect();
@@ -3305,14 +3508,16 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
                     }
                     // Wrecks of units on the road (blasts shove them aside) are shelled by the artillery and mortars that reach
                     // them from where it stands, a few per spot, but only while no enemy is about (a fight comes first), while scavengers are on their way.
-                    if b.choke.clogged && tick > b.choke.since + 200 {
-                        for (spot, _) in b.choke.spots.iter().filter(|s| s.1 && enemy_near(s.0, 90.0) <= 0.0 && b.zones[b.zone_at(s.0)].safe()).take(3) {
+                    // Tanks join in (their blasts shove wrecks too) where the guns are not enough.
+                    if b.choke.clogged && tick > b.choke.since + 60 {
+                        for (spot, _) in b.choke.spots.iter().filter(|s| s.1 && enemy_near(s.0, 90.0) <= 0.0).take(3) {
                             let mut guns: Vec<&Mine> = body.iter().filter(|m| {
                                 let i = &b.info[m.def as usize];
                                 let d = m.pos.dist(*spot);
-                                i.indirect && i.threat > 0.0 && d < i.range * 0.9 && d > 14.0
+                                i.threat > 0.0 && !i.infantry && d < i.range * 0.9 && d > 14.0 && (i.indirect || i.role == Role::Tank)
                             }).copied().collect();
-                            guns.truncate(4);
+                            guns.sort_by(|x, y| (!b.info[x.def as usize].indirect, x.pos.dist(*spot), x.id).partial_cmp(&(!b.info[y.def as usize].indirect, y.pos.dist(*spot), y.id)).unwrap());
+                            guns.truncate(6);
                             for m in guns {
                                 go(&mut orders, m, Order::AttackGround { pos: *spot, radius: 2.0 });
                             }
@@ -3569,7 +3774,8 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
     for m in live.iter().filter(|m| role(m) == Role::Scavenger && m.orders == 0) {
         let ok = |q: V2| b.zones[b.zone_at(q)].safe() && b.zones[b.zone_at(q)].comp == home_comp;
         // First the rubble that cuts the road to the enemy (nearest first; the list is renewed every 10 s).
-        let choked = b.choke.spots.iter().filter(|s| b.zones[b.zone_at(s.0)].safe()).min_by(|x, y| x.0.dist(m.pos).total_cmp(&y.0.dist(m.pos))).filter(|_| b.choke.clogged);
+        // (Behind our own army is good enough: that is where the road is choked.)
+        let choked = b.choke.spots.iter().filter(|s| { let z = &b.zones[b.zone_at(s.0)]; z.safe() || z.danger() <= z.ally + 60.0 }).min_by(|x, y| x.0.dist(m.pos).total_cmp(&y.0.dist(m.pos))).filter(|_| b.choke.clogged);
         if let Some(s) = choked {
             orders.insert(m.id, Order::ReclaimArea { pos: s.0, radius: 7.0 });
             b.stats[0] += 1;
@@ -3589,6 +3795,148 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
             }
             _ => go(&mut orders, m, Order::Move(rally)),
         }
+    }
+
+    // --- air ferry: the attack's way runs over a bridge that is choked with rubble, crowded (the
+    // armies of several players piling into one another on it: seen in 10-player games on rivers) or
+    // a long way round; the transports fly a short loop over the water beside it, away from the
+    // crowd, and the body's units on our side cross that way (`AirFerry`). The march holds its step
+    // on the far bank meanwhile.
+    let mut ferry_riders: Vec<u32> = vec![];
+    let mut fresh_riders: Vec<u32> = vec![];
+    if let Some(mut f) = b.ferry.take() {
+        f.transports.retain(|id| census.get(*id).map_or(false, |c| c.hp > 0.0));
+        f.riders.retain(|id| census.get(*id).map_or(false, |c| c.hp > 0.0) && (census.get(*id).map_or(false, |c| c.hosted) || mine.iter().any(|m| m.id == *id && matches!(m.order, Some(Order::Ferry { .. })))));
+        let left = live.iter().filter(|m| f.riders.contains(&m.id) && !m.hosted).count() + census.list.iter().filter(|c| c.hosted && f.riders.contains(&c.id)).count();
+        let over: f32 = land.iter().filter(|m| m.pos.dist(f.gather) < 40.0).map(|m| threat(m)).sum();
+        let hot = enemy_near(f.drop, 45.0) > over * 1.5 + 100.0 || b.zones[b.zone_at(f.drop)].enemy_aa > 0.0 || aa_on_route(b, f.pick, f.drop) > 0.0;
+        let end = f.transports.is_empty() || tick > f.until || b.phase != Phase::Attack(f.zone) || hot || (left == 0 && tick > f.until.saturating_sub(2700));
+        if end {
+            for id in &f.transports {
+                if census.get(*id).map_or(false, |c| !c.hosted) && !aboard.contains_key(id) {
+                    orders.insert(*id, Order::Move(rally));
+                }
+            }
+            b.ferry_next = tick + if hot { 1200 } else { 300 };
+        } else {
+            b.ferry = Some(f);
+        }
+    }
+    if let (true, Phase::Attack(zi), Some((bmid, bdir)), false) = (b.ferry.is_none(), b.phase, b.choke.bridge, off("airferry")) {
+        let jam = census.list.iter().filter(|c| !c.structure && !c.air && !c.hosted && c.hp > 0.0 && c.pos.dist(bmid) < 40.0).count();
+        // (Requested: any bridge on the way is worth flying over, crowded or not.)
+        let why = b.choke.crossing || b.choke.clogged || b.choke.detour > 1.6 || jam >= 14;
+        let behind = |q: V2| (q - bmid).dot(bdir) < -6.0;
+        let crossers: Vec<&Mine> = main_ids_for_ferry(&b.body, &b.joiners, &land).into_iter().filter(|m| behind(m.pos) && defs.get(m.def).cargo > 0 && Some(m.def) != defs.factions[p.faction as usize].commander).collect();
+        let near_force: f32 = crossers.iter().map(|m| threat(m)).sum();
+        if why && tick >= b.ferry_next && b.choke.from.dist(b.step) < 60.0 && crossers.len() >= 3 && !b.body.is_empty() {
+            let idle_air: Vec<&Mine> = live.iter().filter(|t| role(t) == Role::Transport && parked(t) && riders(t.id) == 0 && !on_op(t.id) && !orders.contains_key(&t.id)).copied().collect();
+            if idle_air.is_empty() {
+                b.ferry_want = tick;
+                b.ferry_next = tick + 150;
+            } else {
+                b.ferry_next = tick + 150;
+                let mc = crossers.iter().fold(v2(0.0, 0.0), |a, m| a + m.pos) * (1.0 / crossers.len() as f32);
+                let to = b.choke.to;
+                thread_local!(static FSCRATCH: std::cell::RefCell<PathScratch> = Default::default());
+                let walk_len = |from: V2, q: V2| -> Option<f32> {
+                    FSCRATCH.with(|sc| {
+                        let way = find_path(&cx.nav.occ, map.dims(), from, q, WAY_LAND, &mut sc.borrow_mut());
+                        let end = way.first().copied()?;
+                        (end.dist(q) < 8.0).then(|| way.iter().rev().fold((from, 0.0), |(at, sum), w| (*w, sum + at.dist(*w))).1)
+                    })
+                };
+                let mut site = None;
+                for (_, a, q, wmid) in ferry_sites(map, &cx.nav.occ, census, bmid, bdir).into_iter().take(6) {
+                    if enemy_near(q, 50.0) > near_force * 0.3 + 30.0 || b.zones[b.zone_at(q)].enemy_aa > 0.0 || b.zones[b.zone_at(a)].enemy_aa > 0.0 || aa_on_route(b, a, q) > 0.0 {
+                        continue;
+                    }
+                    // Our bank by a short walk, and the far bank on the way to the target (not an island).
+                    let ok_a = walk_len(mc, a).is_some_and(|l| l < mc.dist(a) * 1.5 + 30.0);
+                    let ok_q = ok_a && walk_len(q, to).is_some_and(|l| l < q.dist(to) * 1.4 + 40.0 && l < b.choke.detour * b.choke.from.dist(to));
+                    if ok_q {
+                        site = Some((a, q, wmid));
+                        break;
+                    }
+                }
+                if let Some((a, q, wmid)) = site {
+                    let gather = free_at(q + (to - q).norm() * 12.0);
+                    let cap: i32 = idle_air.iter().take(4).map(|t| defs.get(t.def).transport.as_ref().map_or(0, |c| c.capacity as i32)).sum();
+                    let ts: Vec<u32> = idle_air.iter().take(4).map(|t| t.id).collect();
+                    for id in &ts {
+                        orders.insert(*id, Order::Ferry { pos: a, pick: true });
+                        then.push((*id, Order::Ferry { pos: q, pick: false }));
+                    }
+                    // As many as the transports move in a few trips, nearest the pick-up first; the rest walk.
+                    let mut queue: Vec<&Mine> = crossers.iter().filter(|m| !busy(m) && m.pos.dist(a) < 200.0).copied().collect();
+                    queue.sort_by(|x, y| (x.pos.dist(a), x.id).partial_cmp(&(y.pos.dist(a), y.id)).unwrap());
+                    // (One load per transport waits at the pick-up at a time: a queue of dozens there was
+                    // the very crowd the ferry is for. The rest wait spread out behind it, below.)
+                    let mut room = cap;
+                    let riders: Vec<u32> = queue.iter().filter(|m| {
+                        let c = defs.get(m.def).cargo as i32;
+                        room -= c;
+                        room >= 0
+                    }).map(|m| m.id).collect();
+                    for id in &riders {
+                        orders.insert(*id, Order::Ferry { pos: a, pick: true });
+                        then.push((*id, Order::AttackMove(gather)));
+                        fresh_riders.push(*id);
+                    }
+                    b.ferry = Some(AirFerry { zone: zi, pick: a, drop: q, gather, bridge: (bmid, bdir), mid: wmid, transports: ts, riders, until: tick + 3600 });
+                    b.ferry_n += 1;
+                    b.step = gather;
+                    b.step_tick = tick;
+                }
+            }
+        }
+    }
+    if let Some(mut f) = b.ferry.take() {
+        // Units of the body that fell behind on our bank since (reinforcements, stragglers) join the queue.
+        // (No longer queue than the transports clear in a few trips.)
+        let cap: i32 = f.transports.iter().filter_map(|id| census.get(*id)).map(|c| defs.get(c.def).transport.as_ref().map_or(0, |t| t.capacity as i32)).sum();
+        let queued: i32 = f.riders.iter().filter_map(|id| census.get(*id)).filter(|c| !c.hosted).map(|c| defs.get(c.def).cargo as i32).sum();
+        let mut room = cap - queued;
+        let late: Vec<u32> = main_ids_for_ferry(&b.body, &b.joiners, &land)
+            .into_iter()
+            .filter(|m| f.behind(m.pos) && defs.get(m.def).cargo > 0 && !f.riders.contains(&m.id) && !busy(m) && m.pos.dist(f.pick) < 150.0 && Some(m.def) != defs.factions[p.faction as usize].commander)
+            .filter(|m| {
+                room -= defs.get(m.def).cargo as i32;
+                room >= 0
+            })
+            .map(|m| m.id)
+            .collect();
+        for id in late {
+            orders.insert(id, Order::Ferry { pos: f.pick, pick: true });
+            then.push((id, Order::AttackMove(f.gather)));
+            fresh_riders.push(id);
+            f.riders.push(id);
+        }
+        // Who is still to cross waits in open order a little way back from the pick-up.
+        let dir = f.bridge.1;
+        let stage = f.pick - dir * 28.0;
+        let mut wait: Vec<&Mine> = main_ids_for_ferry(&b.body, &b.joiners, &land).into_iter().filter(|m| f.behind(m.pos) && !f.riders.contains(&m.id) && !fresh_riders.contains(&m.id) && !busy(m) && m.pos.dist(f.pick) < 200.0).collect();
+        wait.sort_by(|x, y| (x.pos.dist(stage), x.id).partial_cmp(&(y.pos.dist(stage), y.id)).unwrap());
+        // (Each on a free spot of its own: snapping blocked spots to the nearest free cell piled
+        // forty tanks onto one.) Those without a spot keep their orders.
+        let cols = ((wait.len() as f32).sqrt().ceil() as usize + 2).max(3);
+        let mut spots: Vec<V2> = vec![];
+        for k in 0..cols * cols * 3 {
+            if spots.len() >= wait.len() {
+                break;
+            }
+            let (c, r) = ((k % cols) as f32 - (cols as f32 - 1.0) * 0.5, (k / cols) as f32);
+            let q = stage + dir.perp() * (c * 6.0) - dir * (r * 6.0);
+            let (x, y) = map.cell_of(q);
+            if map.inside(x, y) && cx.nav.occ[map.idx(x, y)] == 0 && map.blocked[map.idx(x, y)] == 0 {
+                spots.push(q);
+            }
+        }
+        for (m, q) in wait.iter().zip(spots) {
+            go(&mut orders, m, Order::AttackMove(q));
+        }
+        ferry_riders = f.riders.clone();
+        b.ferry = Some(f);
     }
 
     // --- air transports (M27's and RNG's transport logic, reduced to three jobs): an engineer
@@ -3845,9 +4193,14 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
             continue;
         };
         // Set down a little short of the goal, on the side they come from.
-        let drop = free_at(goal + (first.pos - goal).norm() * if air { 18.0 } else { 12.0 });
+        // (Air: well short of a goal near the enemy, where the march or the fight is: transports
+        // flown up to the front were shot down with everyone aboard.)
+        let mut drop = free_at(goal + (first.pos - goal).norm() * if air { 18.0 } else { 12.0 });
+        if air && enemy_near(drop, 70.0) > 0.0 {
+            drop = free_at(goal + (first.pos - goal).norm() * (goal.dist(first.pos) * 0.5).min(60.0));
+        }
         let risky = if air {
-            b.zones[b.zone_at(drop)].enemy_aa > 0.0 || enemy_near(drop, 40.0) > 0.0 || aa_on_route(b, first.pos, drop) > 0.0 || aa_on_route(b, t.pos, first.pos) > 0.0
+            b.zones[b.zone_at(drop)].enemy_aa > 0.0 || b.zones[b.zone_at(drop)].enemy_air > 0.0 || enemy_near(drop, 70.0) > 0.0 || aa_on_route(b, first.pos, drop) > 0.0 || aa_on_route(b, t.pos, first.pos) > 0.0 || drop.dist(first.pos) < far * 0.6
         } else {
             enemy_near(drop, 35.0) > cands.iter().map(|c| threat(c.0)).sum::<f32>() * 0.5
         };
@@ -3859,12 +4212,13 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
         let mut who: Vec<(u32, Order)> = vec![];
         for (m, q, o) in &cands {
             let c = defs.get(m.def).cargo as i32;
-            if c <= room && q.dist(goal) < 25.0 && m.pos.dist(first.pos) < 40.0 {
+            if c <= room && q.dist(goal) < 30.0 && m.pos.dist(first.pos) < 60.0 {
                 room -= c;
                 who.push((m.id, *o));
             }
         }
-        if cap - room < 2.max(cap / 2) {
+        // Full loads only (three quarters at least): a trip for one tank was a transport risked for little.
+        if cap - room < 2.max(cap * 3 / 4) {
             go(&mut orders, t, Order::Move(rally));
             continue;
         }
@@ -4032,6 +4386,13 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
         }
     }
 
+    // Units waiting for the air ferry keep waiting: the march, the garrisons and the rest would
+    // call them off every second.
+    for id in &ferry_riders {
+        if !fresh_riders.contains(id) && mine.iter().any(|m| m.id == *id && matches!(m.order, Some(Order::Ferry { .. }))) {
+            orders.remove(id);
+        }
+    }
     if !orders.is_empty() {
         out.push(Command::Orders { ids: orders.keys().copied().collect(), orders: orders.values().copied().collect(), queue: false });
     }
@@ -4040,6 +4401,11 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
             out.push(Command::Orders { ids: vec![id], orders: vec![o], queue: true });
         }
     }
+}
+
+/// The attacking body's units and the reinforcements following it, among `land`.
+fn main_ids_for_ferry<'a>(body: &[u32], joiners: &[u32], land: &[&'a Mine]) -> Vec<&'a Mine> {
+    land.iter().filter(|m| body.contains(&m.id) || joiners.contains(&m.id)).copied().collect()
 }
 
 /// Known enemy anti-air covering a straight flight from `a` to `q`.

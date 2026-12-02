@@ -3256,8 +3256,38 @@ fn selftest() {
     let mut alive = vec![true; n];
     // LR_EVERY=600 prints the report every that many ticks (default 3000: every five minutes).
     let every = std::env::var("LR_EVERY").ok().and_then(|s| s.parse::<u32>().ok()).unwrap_or(3000).max(1);
+    // Clutter: ground units with a dozen others (any side) within 8, sampled every 10 s; a jam of armies
+    // on a bridge or in a town shows here (report `crowded`: mean since the last report, and the worst sample).
+    let (mut crowd_sum, mut crowd_n, mut crowd_max) = (0u64, 0u64, 0u32);
+    let (mut crowd_all, mut crowd_all_n) = (0u64, 0u64);
     for t in 0..36000u32 {
         world.run_schedule(SimTick);
+        if t % 100 == 0 {
+            let census = world.resource::<Census>();
+            let mut grid: std::collections::BTreeMap<(i32, i32), Vec<V2>> = Default::default();
+            let ground: Vec<V2> = census.list.iter().filter(|c| !c.structure && !c.air && !c.hosted && c.hp > 0.0).map(|c| c.pos).collect();
+            for q in &ground {
+                grid.entry(((q.x / 8.0).floor() as i32, (q.y / 8.0).floor() as i32)).or_default().push(*q);
+            }
+            let mut crowded = 0u32;
+            for q in &ground {
+                let (gx, gy) = ((q.x / 8.0).floor() as i32, (q.y / 8.0).floor() as i32);
+                let mut k = 0;
+                for dy in -1..=1 {
+                    for dx in -1..=1 {
+                        if let Some(v) = grid.get(&(gx + dx, gy + dy)) {
+                            k += v.iter().filter(|o| o.dist(*q) < 8.0).count();
+                        }
+                    }
+                }
+                crowded += (k > 12) as u32;
+            }
+            crowd_sum += crowded as u64;
+            crowd_n += 1;
+            crowd_all += crowded as u64;
+            crowd_all_n += 1;
+            crowd_max = crowd_max.max(crowded);
+        }
         let game = world.resource::<Game>().clone();
         for (k, p) in game.players.iter().enumerate() {
             if !p.alive && alive[k] {
@@ -3268,7 +3298,8 @@ fn selftest() {
         if t % every == 0 || game.winner.is_some() {
             let snap = make_snapshot(world);
             let bytes = bincode::serialize(&snap).map(|b| b.len()).unwrap_or(0);
-            println!("t={:5}s units={} projectiles={} wrecks={} features touched={} fallen={} state={}B hash={:016x} wall={:?}", t / 10, snap.units.len(), snap.projectiles.len(), snap.wrecks.len(), snap.features.len(), snap.fallen.len(), bytes, state_hash(&snap), t0.elapsed());
+            println!("t={:5}s units={} projectiles={} wrecks={} features touched={} fallen={} state={}B hash={:016x} wall={:?} crowded {} (max {}, game {})", t / 10, snap.units.len(), snap.projectiles.len(), snap.wrecks.len(), snap.features.len(), snap.fallen.len(), bytes, state_hash(&snap), t0.elapsed(), crowd_sum / crowd_n.max(1), crowd_max, crowd_all / crowd_all_n.max(1));
+            (crowd_sum, crowd_n, crowd_max) = (0, 0, 0);
             // With LR_PROFILE=1: what the ticks since the last report cost (the lag late in a game).
             if let Some(mut p) = world.get_resource_mut::<longrange::sim::systems::SimProfile>() {
                 if p.ticks > 0 {
