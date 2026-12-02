@@ -108,6 +108,9 @@ fn wreck_cover() -> f32 {
 fn wreck_hp() -> f32 {
     2.0
 }
+fn ruin_hp() -> f32 {
+    0.15
+}
 fn cover_grace() -> f32 {
     2.5
 }
@@ -536,6 +539,11 @@ pub struct Rules {
     /// 0 = unit wrecks cannot be destroyed either.
     #[serde(default = "wreck_hp")]
     pub wreck_hp: f32,
+    /// Hit points of a building's ruin (its wreck), as a multiple of the building's own: shells and
+    /// blasts grind it down and it disappears with its mass. Debris pieces cannot be destroyed.
+    /// 0 = ruins cannot be destroyed.
+    #[serde(default = "ruin_hp")]
+    pub ruin_hp: f32,
     /// Share of a tree's (not a bush's) or rock's hit points one blast must do to throw the tree down
     /// or shatter the rock (0 = never). A felled tree lies as a charred log, a rock as rubble: low (no
     /// sight blocking, little cover), still reclaimable, destroyed by further hits.

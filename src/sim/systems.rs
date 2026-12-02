@@ -4228,10 +4228,10 @@ fn push_wrecks(pushes: &[(u32, Vec3)], q: &mut Query<(Entity, &mut Wreck)>, defs
     for (e, mut w) in q.iter_mut().sort_by_key::<&Wreck, _>(|w| w.id) {
         let Some(&(_, j, dmg)) = sum.iter().find(|s| s.0 == w.id) else { continue };
         let piece = w.piece > 0.0;
-        if w.mass <= 0.0 || w.falling || (!piece && defs.get(w.def).is_structure()) {
+        if w.mass <= 0.0 || w.falling {
             continue;
         }
-        // A unit's wreck can be shot to pieces (not buildings' wrecks or debris).
+        // A unit's wreck or a building's ruin can be shot to pieces (not debris).
         let max = Wreck::max_hp(defs, w.def, w.piece);
         if max > 0.0 {
             w.hurt += dmg;
@@ -4240,7 +4240,8 @@ fn push_wrecks(pushes: &[(u32, Vec3)], q: &mut Query<(Entity, &mut Wreck)>, defs
                 continue;
             }
         }
-        if defs.rules.rubble_push <= 0.0 {
+        // Ruins of buildings are ground down but never shoved.
+        if (!piece && defs.get(w.def).is_structure()) || defs.rules.rubble_push <= 0.0 {
             continue;
         }
         let dv = j * (defs.rules.rubble_push / w.mass.max(defs.rules.debris.min_mass.max(0.5)).sqrt());
