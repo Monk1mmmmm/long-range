@@ -7,7 +7,7 @@ summary: Carriers, aircraft, ferry routes, airdrops and factory lifts, plus the 
 Armored carriers move infantry and light vehicles at speed, and protect them on the way.
 
 - {{unit:apc}} (Tavria, T1): carries four land units. Fast and cheap. Proof against rifles and machine guns, not much more. Unarmed.
-- {{unit:apc_amph}} (Slavuta, T2): carries six. It is amphibious: it drives along the bottom of rivers and lakes up to 4 deep, out of reach of guns, slower there.
+- {{unit:apc_amph}} (Slavuta, T2): carries six. It is amphibious: it floats across rivers and lakes of any depth at full speed.
 - {{unit:apc_heavy}} (Zaporozhets, T2): carries eight under thick armor, with a roof machine gun. Slow.
 - {{unit:apc_heavy3}} (Hetman, T3): carries ten, with reactive armor and twin roof machine guns.
 

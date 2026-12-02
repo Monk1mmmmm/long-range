@@ -379,7 +379,7 @@ drops terrain at screen sides (edit `fov/near/far` in place).
 ## Not done yet / ideas
 
 - No music, air staging or shields. One playable faction (format supports more).
-- No friendly-fire by default (`rules.friendly_fire`).
+- Friendly fire is on by default (`rules.friendly_fire`): shots and blasts hurt own and allied units too.
 - **AI types** (`ai::AiKind`, per lobby slot): Simple (old), Overseer, Zones, Adaptive, Rusher, Turtle; all but Simple share `ai/brain.rs` and differ by `Profile`. The engine design (zones, bounds, counters, storming, scavengers, garrisons, lifts, landings, build spots, `LR_AIOFF`) is in the comment above `Brain`. Test a change with duels against `simple` on a few seeds (`LR_PLAYERS=2 LR_AI=zones,simple LR_SEED=n`); new types should win all.
 - Hostile side only holds positions; it has no AI.
 - AI does not terraform or flank on purpose beyond crescent. `Simple` type uses no scavengers,

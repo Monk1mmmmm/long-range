@@ -47,6 +47,8 @@ A shell with a blast radius deals its full damage to the unit it hits. Nearby un
 
 So armor protects against nearby blasts, while a squad of infantry bunched together is the perfect artillery target. Spread them with a right-drag line.
 
+Friendly fire is on: shells and blasts hurt your own and allied units as well. Do not shell an area your own troops stand in, and keep tanks out of the blast of your artillery's targets.
+
 ## Cover
 
 A shot that passes through a tree, rock or wreck loses part of its damage to it. The share is that object's cover value. Pines give 0.3, broadleaf trees 0.35, bushes 0.15 and rocks 0.65. A wreck gives 0.5. Cover is never used up, so it keeps absorbing.
