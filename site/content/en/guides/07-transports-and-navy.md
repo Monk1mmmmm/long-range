@@ -34,6 +34,17 @@ A ferry route is a loop between a pick-up beacon and a drop point. Select the tr
 
 This is the way to feed a front line over a river, without micromanaging each trip.
 
+### Ferry points
+
+A beacon works like SupCom's ferry point:
+
+- More transports join a route: right-click its beacon, or a transport already flying it. They copy the route and split the trips.
+- A factory can rally onto a beacon: select it and right-click the beacon. Everything it builds goes to the beacon and is ferried across; **Shift**-click further points to give the units somewhere to go after landing. Transports the factory builds join the route themselves, so queuing a few Storks at an air factory rallied to the beacon grows the ferry.
+
+{{demo:ferry-point}}
+
+Pair it with repeat production: a factory on repeat, rallied to a beacon, delivers a steady stream across the river.
+
 ## Air transports
 
 - {{unit:air_transport}} (Stork, T2): carries eight land units over cliffs and water. Unarmed. Stealth 1.

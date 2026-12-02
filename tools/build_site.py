@@ -35,7 +35,7 @@ REPO = os.environ.get("GITHUB_REPOSITORY", "Monk1mmmmm/long-range")
 LANGS = ["en", "uk"]
 DEMOS = [
     "line-spread", "attack-move", "patrol", "ground-fire", "area-shelling", "reclaim-area", "revive-area",
-    "load-unload", "terraform", "queue", "assist", "pump-area", "build-row", "ferry", "move-in-step",
+    "load-unload", "terraform", "queue", "assist", "pump-area", "build-row", "ferry", "ferry-point", "move-in-step",
     "fieldworks-line", "counter-battery", "radar-los", "armor-angle", "spotting",
 ]
 

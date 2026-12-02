@@ -900,6 +900,73 @@ const DEMOS = {
     yield* S.wait(1.5);
   },
 
+  *"ferry-point"(S) {
+    // A ferry already running over the river; a factory rallies to its beacon, a second transport joins.
+    S.waters.push([{ x: 330, y: 0 }, { x: 430, y: 0 }, { x: 450, y: 360 }, { x: 350, y: 360 }]);
+    const beacon = { x: 220, y: 150 }, drop = { x: 590, y: 170 };
+    const ring = { x: beacon.x, y: beacon.y, r: 14, color: css(TINT.carry, 0.9), dash: [3, 3] };
+    S.rings.push(ring);
+    const route = () => [{ x: drop.x, y: drop.y, kind: "ferry" }, { x: beacon.x, y: beacon.y, kind: "ferry" }];
+    const a = S.unit(beacon.x, beacon.y, "stork");
+    a.orders = route();
+    const fac = S.unit(90, 270, "factory");
+    const b = S.unit(110, 60, "stork");
+    const made = [];
+    const waiting = () => made.filter((u) => u.at && !u.hidden && !u.done);
+    // Out of the factory, one every few seconds, straight to the beacon.
+    let rallied = false;
+    S.spawn((function* () {
+      yield* S.until(() => rallied);
+      for (let i = 0; i < 6; i++) {
+        yield* S.wait(1.6);
+        const u = S.unit(fac.x + 26, fac.y - 6, "tank");
+        u.orders = [{ x: beacon.x, y: beacon.y, kind: "ferry" }];
+        made.push(u);
+        const k = made.length - 1;
+        S.spawn((function* () { yield* S.move(u, beacon.x - 34 + (k % 3) * 22, beacon.y + 30 + Math.floor(k / 3) % 2 * 22, 45); u.at = true; })());
+      }
+    })());
+    // A transport on the route: loads two waiting tanks, flies over, sets them down, comes back.
+    const shuttle = function* (t, side) {
+      for (;;) {
+        yield* S.move(t, beacon.x + side, beacon.y, 90);
+        yield* S.until(() => waiting().length > 0);
+        const load = waiting().slice(0, 2);
+        load.forEach((u) => (u.done = true));
+        for (const u of load) { yield* S.move(u, t.x, t.y, 50); u.hidden = true; }
+        t.cargo = "8/8";
+        yield* S.move(t, drop.x + side, drop.y, 90);
+        load.forEach((u, i) => { u.x = t.x; u.y = t.y; u.hidden = false; u.orders = []; S.spawn(S.move(u, 620 + i * 34, 110 + (made.indexOf(u) % 3) * 60, 35)); });
+        t.cargo = "0/8";
+      }
+    };
+    yield* S.wait(0.6);
+    S.select([fac]);
+    yield* S.wait(0.4);
+    S.mouse.kind = "ferry";
+    yield* S.cursorTo(beacon.x + 2, beacon.y + 2, 0.8);
+    S.click();
+    S.mouse.kind = null;
+    fac.orders = [{ x: beacon.x, y: beacon.y, kind: "ferry" }];
+    rallied = true;
+    S.spawn(shuttle(a, 0));
+    S.setCap(1);
+    yield* S.wait(3.2);
+    S.select([b]);
+    yield* S.wait(0.4);
+    S.mouse.kind = "ferry";
+    yield* S.cursorTo(beacon.x + 2, beacon.y - 2, 0.8);
+    S.click();
+    S.mouse.kind = null;
+    b.orders = route();
+    S.setCap(2);
+    S.spawn(shuttle(b, 12));
+    yield* S.wait(1.5);
+    S.select([a, b]);
+    yield* S.until(() => made.length === 6 && made.every((u) => u.done && !u.hidden));
+    yield* S.wait(2);
+  },
+
   *"move-in-step"(S) {
     const mk = () => [S.unit(90, 130, "scout"), S.unit(110, 175, "scout"), S.unit(80, 220, "arty"), S.unit(115, 260, "howitzer")];
     let us = mk();

@@ -57,6 +57,7 @@
     "demo_pump_area": "Pumps on every deposit in a circle",
     "demo_build_row": "A row of buildings",
     "demo_ferry": "Ferry route",
+    "demo_ferry_point": "Ferry point fed by a factory",
     "demo_move_in_step": "Moving in step",
     "demo_fieldworks_line": "Drawing a line of field works",
     "demo_counter_battery": "Counter-battery radar",
@@ -338,6 +339,11 @@
         "Send land units to the beacon (**F**, then click it): they wait there.",
         "The transport carries everyone waiting at the beacon to the drop point, again and again."
       ],
+      "ferry-point": [
+        "Select a factory and right-click a ferry beacon (or **F** and click it): the factory rallies there, and every unit it builds walks to the beacon and waits.",
+        "To add a transport to the route, right-click the beacon or a transport flying it (or **F** and click the beacon). It takes the same route.",
+        "Both transports now shuttle everything the factory sends. A transport built by a factory rallied to the beacon joins the route by itself."
+      ],
       "move-in-step": [
         "A plain move: every unit goes at its own top speed, so the fast ones arrive alone.",
         "Hold **Ctrl** while right-clicking: the group moves in step, at the pace of its slowest unit."
@@ -440,6 +446,7 @@
     "demo_pump_area": "Насоси на всіх родовищах у колі",
     "demo_build_row": "Ряд будівель",
     "demo_ferry": "Поромний маршрут",
+    "demo_ferry_point": "Поромна точка, яку живить завод",
     "demo_move_in_step": "Рух разом",
     "demo_fieldworks_line": "Лінія польових укріплень",
     "demo_counter_battery": "Контрбатарейний радар",
@@ -720,6 +727,11 @@
         "Виділіть транспорт, натисніть **F** і клацніть, де висадити вантаж. Там, де стоїть транспорт, з'являється маяк.",
         "Відправте наземні одиниці до маяка (**F**, потім клацання на нього): вони чекатимуть там.",
         "Транспорт перевозить усіх, хто чекає біля маяка, до точки висадки, раз у раз."
+      ],
+      "ferry-point": [
+        "Виділіть завод і клацніть правою на маяк порома (або **F** і клацання на ньому): завод збирає війська там, і кожна збудована одиниця йде до маяка й чекає.",
+        "Щоб додати транспорт до маршруту, клацніть правою на маяк або на транспорт, що його обслуговує (або **F** і клацання на маяк). Він бере той самий маршрут.",
+        "Тепер обидва транспорти перевозять усе, що надсилає завод. Транспорт, збудований заводом зі збором біля маяка, сам приєднується до маршруту."
       ],
       "move-in-step": [
         "Звичайний рух: кожна одиниця йде своєю найбільшою швидкістю, тож швидкі приходять самі.",
