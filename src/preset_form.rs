@@ -124,14 +124,6 @@ pub const RULE_WRECKS: &[Field] = &[
     num("wreck_cover", tx!("preset_rules.wrecks_wreck_cover"), 0.5, 1.0, tx!("preset_rules.wrecks_wreck_cover_tip")),
     num("wreck_hp", tx!("preset_rules.wrecks_wreck_hp"), 2.0, 100.0, tx!("preset_rules.wrecks_wreck_hp_tip")),
     num("tree_fall", tx!("preset_rules.wrecks_tree_fall"), 0.25, 10.0, tx!("preset_rules.wrecks_tree_fall_tip")),
-    yes("ruin.enabled", tx!("preset_rules.wrecks_ruin_enabled"), tx!("preset_rules.wrecks_ruin_enabled_tip")),
-    num("ruin.hp", tx!("preset_rules.wrecks_ruin_hp"), 1.0, 100.0, tx!("preset_rules.wrecks_ruin_hp_tip")),
-    num("ruin.stage_share", tx!("preset_rules.wrecks_ruin_stage_share"), 0.5, 1.0, tx!("preset_rules.wrecks_ruin_stage_share_tip")),
-    f("ruin.pieces", tx!("preset_rules.wrecks_ruin_pieces"), Kind::Int(10, 0, 100), tx!("preset_rules.wrecks_ruin_pieces_tip")),
-    num("ruin.break_share", tx!("preset_rules.wrecks_ruin_break_share"), 0.3, 1.0, tx!("preset_rules.wrecks_ruin_break_share_tip")),
-    num("ruin.mound", tx!("preset_rules.wrecks_ruin_mound"), 0.45, 5.0, tx!("preset_rules.wrecks_ruin_mound_tip")),
-    num("ruin.mound_reach", tx!("preset_rules.wrecks_ruin_mound_reach"), 1.3, 10.0, tx!("preset_rules.wrecks_ruin_mound_reach_tip")),
-    f("ruin.heap_pieces", tx!("preset_rules.wrecks_ruin_heap_pieces"), Kind::Int(4, 0, 50), tx!("preset_rules.wrecks_ruin_heap_pieces_tip")),
 ];
 
 pub const RULE_COVER: &[Field] = &[

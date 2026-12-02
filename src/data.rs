@@ -186,47 +186,6 @@ impl Default for DebrisRules {
     }
 }
 
-// **Ruins break down** (`rules.ruin`): a destroyed building's ruin (`Wreck` with `piece <= 0`, stage 0) takes
-// further hurt from blasts and shots through cover like a unit's wreck (`sim::systems::push_wrecks`), but
-// is never moved by it. At `stage_share` of its hit points (`hp` x the building's own) it collapses further
-// (stage 1: lower, more broken, `view::wreck_visuals`) and throws off `pieces` big pieces of debris
-// (`break_share` of the mass still in it, bursting like a destruction does). At the full hit points the ruin
-// is cleared for good: `heap_pieces` BIG reclaimable pieces (`Wreck::heap`), holding most of what mass is
-// left (so engineers reclaim it in a few trips), are laid on a low mound raised into the real terrain
-// (`mound` x the building's height, radius `mound_reach` x its footprint radius + 1; units drive over it and
-// it blocks sight like a hill, `sim::raise_mound`). The heap is the final stage: its pieces are never
-// destroyed by weapons (only reclaiming removes them, `Wreck::max_hp` is 0 for them like any debris), but
-// blasts and shots still shove and throw them about cheaply like any other debris (`push_wrecks`, heavier
-// ones less); wherever they end up they never block paths (`systems::rubble_cells` skips them) or sight
-// (`sight_block` skips them) - the mound itself does both, and stays exactly where it was raised: craters
-// never dig it away again (`Game.mounds`, `sim::dig_crater`); terraforming may still reshape it.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(default)]
-pub struct RuinRules {
-    /// Off: ruins stand forever, as before.
-    pub enabled: bool,
-    /// Hit points of a building's ruin before it is a heap, as a multiple of the building's own.
-    pub hp: f32,
-    /// Share of that hurt at which the ruin collapses to stage 1.
-    pub stage_share: f32,
-    /// Pieces of debris each break (stage 1, and the final one) throws off.
-    pub pieces: u32,
-    /// Share of the mass still in the ruin that each break throws off as debris.
-    pub break_share: f32,
-    /// Height of the final mound, as a multiple of the building's own height.
-    pub mound: f32,
-    /// Radius of the final mound, as a multiple of the building's footprint radius (+ 1).
-    pub mound_reach: f32,
-    /// Big reclaimable pieces laid on the mound at the end.
-    pub heap_pieces: u32,
-}
-
-impl Default for RuinRules {
-    fn default() -> Self {
-        RuinRules { enabled: true, hp: 1.0, stage_share: 0.5, pieces: 10, break_share: 0.3, mound: 0.45, mound_reach: 1.3, heap_pieces: 4 }
-    }
-}
-
 fn rubble_push() -> f32 {
     0.25
 }
@@ -441,9 +400,6 @@ pub struct Rules {
     /// Buildings dropping pieces of debris when hit hard or destroyed.
     #[serde(default)]
     pub debris: DebrisRules,
-    /// Ruins of destroyed buildings breaking down into rubble heaps under further fire.
-    #[serde(default)]
-    pub ruin: RuinRules,
     pub reclaim_rate: f32,
     pub repair_rate: f32,
     pub radar_fade_secs: f32,
@@ -654,7 +610,6 @@ impl Rules {
             (self.counter_battery, "counter-battery radar"),
             (self.ghosts_show_destroyed, "dimming remembered buildings destroyed out of sight"),
             (self.ai_reclaim, "AI reclaiming trees and rocks"),
-            (self.ruin.enabled, "ruins breaking down into rubble heaps under further fire"),
         ] {
             if !on {
                 out.push(name);

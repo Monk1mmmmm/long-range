@@ -1492,8 +1492,7 @@ fn update_choke(b: &mut Brain, cx: &Ctx, me: u8) {
         if near(*q, 1, &|o| o == OCC_RUBBLE) {
             last = Some(i);
             if !spots.iter().any(|s| s.0.dist(*q) < 6.0) && spots.len() < 8 {
-                // A building's ruin is worth shelling too while it can break down into a heap (`rules.ruin`).
-                let shove = cx.wrecks.0.iter().any(|w| w.1.dist(*q) < 6.0 && !(cx.defs.get(w.3).is_structure() && w.4 <= 0.0 && !cx.defs.rules.ruin.enabled));
+                let shove = cx.wrecks.0.iter().any(|w| w.1.dist(*q) < 6.0 && !(cx.defs.get(w.3).is_structure() && w.4 <= 0.0));
                 spots.push((*q, shove));
             }
         }
