@@ -189,6 +189,38 @@ impl Default for DebrisRules {
     }
 }
 
+// **Mounds** (`rules.mound`): a building's ruin (`Wreck`, `piece <= 0`) takes hurt from blasts and shots through
+// cover (`rules.ruin_hp` x the building's hit points, `sim::systems::push_wrecks`). When that is used up the
+// ruin is not simply gone: it breaks down for good (`sim::systems::ruins`) - building, then ruin, then mound.
+// A last burst of debris flies, and `heap_pieces` BIG reclaimable pieces (`Wreck::heap`) holding most of what
+// mass is left lie on a low dome of real terrain (`height` x the building's height, radius `reach` x its
+// footprint radius + 1; `sim::raise_mound`), which land units drive over and which blocks sight like a hill.
+// Heap pieces are debris like any other (weapons cannot destroy them, only reclaiming removes them, blasts
+// still shove and throw them) but never block paths or sight themselves: the mound does, and craters never
+// dig it away (`Game.mounds`, `sim::dig_crater`); terraforming may still reshape it.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct MoundRules {
+    /// Off: a ruin shot down is simply gone with its mass (as before).
+    pub enabled: bool,
+    /// Height of the mound, as a multiple of the building's own height.
+    pub height: f32,
+    /// Radius of the mound, as a multiple of the building's footprint radius (+ 1).
+    pub reach: f32,
+    /// Big reclaimable pieces lying on the mound.
+    pub heap_pieces: u32,
+    /// Share of the ruin's mass thrown off as loose debris in the last collapse.
+    pub burst_share: f32,
+    /// Pieces of debris that last collapse throws.
+    pub burst_pieces: u32,
+}
+
+impl Default for MoundRules {
+    fn default() -> Self {
+        MoundRules { enabled: true, height: 0.45, reach: 1.3, heap_pieces: 4, burst_share: 0.3, burst_pieces: 10 }
+    }
+}
+
 fn rubble_climb() -> f32 {
     0.3
 }
@@ -411,6 +443,9 @@ pub struct Rules {
     /// Buildings dropping pieces of debris when hit hard or destroyed.
     #[serde(default)]
     pub debris: DebrisRules,
+    /// A building's ruin that has been shot down ends as a rubble mound (`MoundRules`).
+    #[serde(default)]
+    pub mound: MoundRules,
     pub reclaim_rate: f32,
     pub repair_rate: f32,
     pub radar_fade_secs: f32,
@@ -626,6 +661,7 @@ impl Rules {
             (self.counter_battery, "counter-battery radar"),
             (self.ghosts_show_destroyed, "dimming remembered buildings destroyed out of sight"),
             (self.ai_reclaim, "AI reclaiming trees and rocks"),
+            (self.mound.enabled, "ruins shot down leaving rubble mounds"),
         ] {
             if !on {
                 out.push(name);

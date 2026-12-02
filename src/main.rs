@@ -3924,6 +3924,61 @@ fn combattest() {
         println!("== Rubble blocks paths: off - drove over a wreck: {}, there after {:?} ticks; on - drove over one: {}, there after {:?} ticks", res[0].0, res[0].1, res[1].0, res[1].1);
         assert!(res[0].0 && res[0].1.is_some() && !res[1].0 && res[1].1.is_some(), "rubble blocks paths");
     }
+    // 7d3. Ruin to mound (`rules.mound`): a house's ruin hurt (as shelling would hurt it) up to its hit
+    // points breaks down for good into big heap pieces on a raised mound of real terrain; it no longer
+    // blocks paths, and a tank then drives over the spot. With the rule off no mound is raised.
+    {
+        let mut res = vec![];
+        for on in [true, false] {
+            let (mut app, map) = flat_world(192);
+            let world = app.world_mut();
+            world.resource_mut::<Defs>().rules.mound.enabled = on;
+            let house = defs.id("khata").expect("khata");
+            let hd = defs.get(house);
+            let (house_mass, house_height) = (hd.cost.mass, hd.height());
+            let spot = v2(140.0, 100.0);
+            let mut game = world.resource::<Game>().clone();
+            let wid = {
+                let mut commands = world.commands();
+                let id = game.alloc();
+                spawn_wreck(&mut commands, Wreck { id, def: house, mass: house_mass * defs.rules.wreck_mass_fraction, pos: spot, y: map.h(spot), yaw: 0.0, ..Default::default() });
+                id
+            };
+            world.insert_resource(game);
+            let tank = spawn(world, &map, "overtaker", 0, v2(140.0, 60.0), 1.57);
+            world.flush();
+            order(world, vec![tank], Order::Move(v2(140.0, 140.0)));
+            let max_hp = Wreck::max_hp(&defs, house, 0.0);
+            let mut gone = None::<u32>;
+            let mut mound_h = 0.0f32;
+            let mut crossed = false;
+            for t in 0..500u32 {
+                if t == 1 {
+                    if let Some(mut w) = world.query::<&mut Wreck>().iter_mut(world).find(|w| w.id == wid) {
+                        w.hurt = max_hp;
+                    }
+                }
+                world.run_schedule(SimTick);
+                if t >= 1 && gone.is_none() && !world.query::<&Wreck>().iter(world).any(|w| w.id == wid) {
+                    gone = Some(t + 1);
+                    mound_h = world.resource::<Game>().mounds.iter().find(|m| m.0.dist(spot) < 1.0).map_or(0.0, |m| m.2);
+                }
+                if let Some((_, b)) = world.query::<(&Unit, &Body)>().iter(world).find(|(u, _)| u.id == tank) {
+                    crossed |= b.pos.dist(spot) < 6.0;
+                }
+            }
+            let pieces = world.query::<&Wreck>().iter(world).filter(|w| w.heap).count();
+            let (cx, cy) = map.cell_of(spot);
+            let blocks = world.resource::<Nav>().occ[map.idx(cx, cy)] == longrange::map::OCC_RUBBLE;
+            let raised = world.resource::<MapData>().h(spot) - map.h(spot);
+            println!("== Ruin to mound (rule {}): ruin gone after {gone:?} ticks, {pieces} heap pieces, mound height {mound_h:.2} (house height {house_height:.2}), ground raised {raised:.2}, still blocks paths: {blocks}, land unit drove over the spot: {crossed}", if on { "on" } else { "off" });
+            res.push((gone.is_some(), pieces, mound_h, raised, blocks, crossed));
+        }
+        let (on, off) = (res[0], res[1]);
+        assert!(on.0 && on.1 > 0 && on.2 > 0.0 && on.3 > 0.0 && !on.4 && on.5, "ruin to mound");
+        // (hurt is set by hand, so with the rule off nothing removes the ruin here: it only has to raise nothing.)
+        assert!(off.1 == 0 && off.2 == 0.0 && off.3 == 0.0, "no mound with the rule off");
+    }
     // 7e. Debris: hard hits on a finished enemy factory break pieces off, which drop next to its
     // walls; a rollback while they fall brings them back in the air. Destroyed, it spills more
     // around its wreck, and wreck plus debris are worth exactly its wreck value. An engineer then
