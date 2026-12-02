@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Resource, Clone, Serialize, Deserialize, PartialEq, Debug)]
 #[serde(default)]
 pub struct Settings {
-    /// Graphics API: "auto", "vulkan" or "gl". Applied at start-up.
+    /// Graphics API: "auto", "dx12", "vulkan" or "gl". Applied at start-up.
     pub backend: String,
     /// 0 = off, 1 = low, 2 = high.
     pub shadows: u8,
@@ -171,17 +171,15 @@ impl Settings {
     }
     /// The backend that will actually be requested, after environment overrides and "auto".
     pub fn effective_backend(&self) -> String {
-        let mut b = std::env::var("LR_BACKEND").unwrap_or_else(|_| self.backend.clone()).to_lowercase();
-        // DirectX 12 was dropped (no DXC shader compiler is built in any more): an old saved choice means "auto".
-        if b == "dx12" {
-            b = "auto".into();
-        }
+        let b = std::env::var("LR_BACKEND").unwrap_or_else(|_| self.backend.clone()).to_lowercase();
         if b != "auto" && !b.is_empty() {
             return b;
         }
         if cfg!(windows) {
-            // Windows: Vulkan (DirectX 12 was dropped). Old Intel drivers that crash with it can pick OpenGL.
-            "vulkan".into()
+            // Under Wine, DX12 goes through vkd3d, where wgpu's format queries panic; Vulkan works there.
+            let wine = ["WINELOADER", "WINEDLLDIR0", "WINEDATADIR", "WINEUSERNAME", "WINEPREFIX"].iter().any(|k| std::env::var_os(k).is_some());
+            // Native Windows: DX12, because old Intel Vulkan drivers (igvk64.dll) crash at start-up.
+            if wine { "vulkan" } else { "dx12" }.into()
         } else if wsl_gpu() {
             // WSL: Vulkan there is llvmpipe (software), OpenGL reaches the GPU (see `linux_gl`).
             "gl".into()
@@ -193,21 +191,37 @@ impl Settings {
 
 /// Renderer setup shared by the game and the editor.
 ///
-/// Bevy's full pipeline, GPU occlusion culling included. MSAA is off by default (Windows defaults to Vulkan);
-/// both can be changed in the settings window.
+/// Bevy's full pipeline, GPU occlusion culling included. Old integrated GPUs (Intel HD 5xx and
+/// similar) crash at start-up with Vulkan, so Windows defaults to DirectX 12 (with the DXC shader
+/// compiler built in), and MSAA is off by default. Both can be changed in the settings window.
 pub fn render_plugin(s: &Settings) -> bevy::render::RenderPlugin {
     use bevy::render::settings::{Backends, RenderCreation, WgpuSettings};
     let mut w = WgpuSettings::default();
     match s.effective_backend().as_str() {
         "vulkan" => w.backends = Some(Backends::VULKAN),
+        "dx12" => w.backends = Some(Backends::DX12),
         "gl" | "opengl" => w.backends = Some(Backends::GL),
         "metal" => w.backends = Some(Backends::METAL),
         // "auto": whatever wgpu prefers (WGPU_BACKEND is honoured by `WgpuSettings::default`).
         _ => {}
     }
     // Pipeline statistics queries: nothing needs them, but Bevy's render diagnostics (`--bench`,
-    // LR_PROFILE=1) use them when present, and they are the least tested query kind on drivers.
+    // LR_PROFILE=1) use them when present, and they are the least tested query kind on DX12 drivers.
     w.disabled_features = Some(w.disabled_features.unwrap_or_default() | bevy::render::settings::WgpuFeatures::PIPELINE_STATISTICS_QUERY);
+    // DX12 shader compiler. MSVC builds have DXC linked in (Bevy selects it). Other Windows builds
+    // (MinGW cross build) look for dxcompiler.dll next to the executable: Bevy only checks the
+    // current directory, and falls back to FXC, with which the 3D view stays black.
+    if cfg!(all(windows, not(target_env = "msvc"))) && std::env::var_os("WGPU_DX12_COMPILER").is_none() {
+        use bevy::render::settings::Dx12Compiler;
+        let dll = std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.join("dxcompiler.dll"))).filter(|p| p.is_file());
+        w.dx12_shader_compiler = match dll {
+            Some(p) => Dx12Compiler::DynamicDxc { dxc_path: p.to_string_lossy().into_owned() },
+            None => {
+                eprintln!("dxcompiler.dll not found next to the executable: DirectX 12 uses the old FXC shader compiler");
+                Dx12Compiler::Fxc
+            }
+        };
+    }
     // OpenGL has one context guarded by a lock: pipelines compiled on Bevy's background threads
     // time out waiting for it ("Could not lock adapter context") and take the program down.
     let gl = w.backends == Some(Backends::GL);
@@ -837,12 +851,16 @@ pub fn settings_ui(ui: &mut egui::Ui, s: &mut Settings, started_with: &Settings,
             egui::Grid::new("settings_graphics").num_columns(2).spacing([16.0, 8.0]).show(ui, |ui| {
                 ui.label(tr!("settings.graphics_api"));
                 let name = |b: &str| match b {
+                    "dx12" => "DirectX 12",
                     "vulkan" => "Vulkan",
                     "gl" => "OpenGL",
                     _ => tr!("settings.automatic"),
                 };
                 egui::ComboBox::from_id_salt("backend").selected_text(name(&s.backend)).show_ui(ui, |ui| {
-                    let options = vec!["auto", "vulkan", "gl"];
+                    let mut options = vec!["auto", "vulkan", "gl"];
+                    if cfg!(windows) {
+                        options.insert(1, "dx12");
+                    }
                     for b in options {
                         ui.selectable_value(&mut s.backend, b.to_string(), name(b));
                     }

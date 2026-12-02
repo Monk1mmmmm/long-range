@@ -120,9 +120,11 @@ pub const RULE_WRECKS: &[Field] = &[
     num("wreck_mass_fraction", tx!("preset_rules.wrecks_wreck_mass_fraction"), 0.6, 10.0, tx!("preset_rules.wrecks_wreck_mass_fraction_tip")),
     f("max_wrecks", tx!("preset_rules.wrecks_max_wrecks"), Kind::Int(0, 0, 100000), tx!("preset_rules.wrecks_max_wrecks_tip")),
     num("rubble_push", tx!("preset_rules.wrecks_rubble_push"), 0.25, 10.0, tx!("preset_rules.wrecks_rubble_push_tip")),
+    num("rubble_climb", tx!("preset_rules.wrecks_rubble_climb"), 0.3, 1.0, tx!("preset_rules.wrecks_rubble_climb_tip")),
     num("revive_cooldown", tx!("preset_rules.wrecks_revive_cooldown"), 60.0, 3600.0, tx!("preset_rules.wrecks_revive_cooldown_tip")),
     num("wreck_cover", tx!("preset_rules.wrecks_wreck_cover"), 0.5, 1.0, tx!("preset_rules.wrecks_wreck_cover_tip")),
     num("wreck_hp", tx!("preset_rules.wrecks_wreck_hp"), 2.0, 100.0, tx!("preset_rules.wrecks_wreck_hp_tip")),
+    num("ruin_hp", tx!("preset_rules.wrecks_ruin_hp"), 0.15, 100.0, tx!("preset_rules.wrecks_ruin_hp_tip")),
     num("tree_fall", tx!("preset_rules.wrecks_tree_fall"), 0.25, 10.0, tx!("preset_rules.wrecks_tree_fall_tip")),
 ];
 

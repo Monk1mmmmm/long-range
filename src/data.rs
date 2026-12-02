@@ -108,6 +108,9 @@ fn wreck_cover() -> f32 {
 fn wreck_hp() -> f32 {
     2.0
 }
+fn ruin_hp() -> f32 {
+    0.15
+}
 fn cover_grace() -> f32 {
     2.5
 }
@@ -182,10 +185,13 @@ pub struct DebrisRules {
 
 impl Default for DebrisRules {
     fn default() -> Self {
-        DebrisRules { enabled: true, min_hit: 0.08, hit_share: 0.5, max_shed: 0.5, death_share: 0.3, death_pieces: 6, hit_pieces: 4, min_mass: 1.5, max: 0, land_damage: 2.0, land_damage_max: 40.0, sight_size: 0.9 }
+        DebrisRules { enabled: true, min_hit: 0.08, hit_share: 0.5, max_shed: 0.5, death_share: 0.7, death_pieces: 14, hit_pieces: 4, min_mass: 1.5, max: 0, land_damage: 2.0, land_damage_max: 40.0, sight_size: 0.9 }
     }
 }
 
+fn rubble_climb() -> f32 {
+    0.3
+}
 fn rubble_push() -> f32 {
     0.25
 }
@@ -394,6 +400,11 @@ pub struct Rules {
     /// damage, divided by the square root of the mass still in it. 0: they never move.
     #[serde(default = "rubble_push")]
     pub rubble_push: f32,
+    /// With "Rubble blocks paths" on, land units still cross rubble on ground gentler than this (rise per
+    /// world unit across a cell, same measure as the 0.85 limit of steep ground): only rubble on steeper
+    /// cells stops them. 0 = rubble always blocks.
+    #[serde(default = "rubble_climb")]
+    pub rubble_climb: f32,
     /// Seconds before the wreck of a revived unit (or of an unfinished revival site) can be revived again.
     #[serde(default = "revive_cooldown")]
     pub revive_cooldown: f32,
@@ -536,6 +547,11 @@ pub struct Rules {
     /// 0 = unit wrecks cannot be destroyed either.
     #[serde(default = "wreck_hp")]
     pub wreck_hp: f32,
+    /// Hit points of a building's ruin (its wreck), as a multiple of the building's own: shells and
+    /// blasts grind it down and it disappears with its mass. Debris pieces cannot be destroyed.
+    /// 0 = ruins cannot be destroyed.
+    #[serde(default = "ruin_hp")]
+    pub ruin_hp: f32,
     /// Share of a tree's (not a bush's) or rock's hit points one blast must do to throw the tree down
     /// or shatter the rock (0 = never). A felled tree lies as a charred log, a rock as rubble: low (no
     /// sight blocking, little cover), still reclaimable, destroyed by further hits.
