@@ -918,22 +918,39 @@ fn settle(cuts: &mut [Cut], gts: &[Mat4], plan: &RuinPlan) {
     }
     let ground = plan.lo.y.max(0.0);
     let mid = plan.lo + plan.ext * 0.5;
+    // A piece that came down lies nearly flat (a few degrees askew, turned any way round), on its real lowest
+    // vertex: a big slab never ends up propped on an edge or hanging over the ground.
+    let turn: HashMap<u32, Quat> = loose
+        .iter()
+        .map(|(&root, _)| {
+            let k = |n: i32| lattice(root as i32, n, plan.seed ^ 0xB1);
+            let axis = Vec3::new(k(1) - 0.5, 0.0, k(2) - 0.5).try_normalize().unwrap_or(Vec3::X);
+            (root, Quat::from_axis_angle(axis, 0.05 + 0.1 * k(3)) * Quat::from_rotation_y(k(4) * std::f32::consts::TAU))
+        })
+        .collect();
+    let mut lows: HashMap<u32, f32> = HashMap::new();
+    for (ci, c) in cuts.iter().enumerate() {
+        for (i, q) in c.world.iter().enumerate() {
+            let r = find(&mut parent, (base[ci] + i / 3) as u32);
+            if let (Some(&(mn, mx)), Some(rot)) = (loose.get(&r), turn.get(&r)) {
+                let centre = (mn + mx) * 0.5;
+                let y = (centre + *rot * (*q - centre)).y;
+                let e = lows.entry(r).or_insert(f32::MAX);
+                *e = e.min(y);
+            }
+        }
+    }
     let fall: HashMap<u32, (Vec3, Quat, Vec3)> = loose
         .iter()
         .map(|(&root, &(mn, mx))| {
             let k = |n: i32| lattice(root as i32, n, plan.seed ^ 0xB1);
             let c = (mn + mx) * 0.5;
-            let axis = Vec3::new(k(1) - 0.5, 0.0, k(2) - 0.5).try_normalize().unwrap_or(Vec3::X);
-            let rot = Quat::from_axis_angle(axis, 0.35 + k(3)) * Quat::from_rotation_y(k(4) * std::f32::consts::TAU);
-            let mut low = f32::MAX;
-            for d in 0..8 {
-                let corner = Vec3::new(if d & 1 == 0 { mn.x } else { mx.x }, if d & 2 == 0 { mn.y } else { mx.y }, if d & 4 == 0 { mn.z } else { mx.z });
-                low = low.min((c + rot * (corner - c)).y);
-            }
+            let rot = turn[&root];
+            let low = lows.get(&root).copied().unwrap_or(mn.y);
             // A little out from the middle, more the higher it fell from; a touch sunk in.
             let dir = Vec3::new(c.x - mid.x, 0.0, c.z - mid.z).try_normalize().unwrap_or(Vec3::new(k(5) - 0.5, 0.0, k(6) - 0.5).try_normalize().unwrap_or(Vec3::X));
             let out = dir * ((c.y - ground).max(0.0) * 0.1).min(plan.big * 0.1);
-            let sink = 0.1 * (mx.y - mn.y).min(plan.big * 0.1);
+            let sink = 0.03 * (mx.y - mn.y).min(plan.big * 0.1);
             (root, (c, rot, Vec3::new(out.x, ground - sink - low, out.z)))
         })
         .collect();
