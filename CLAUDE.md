@@ -290,6 +290,7 @@ drops terrain at screen sides (edit `fov/near/far` in place).
 | `src/i18n.rs`, `assets/lang/` | localisation: `tr!` / `tx!` / `tr`, language files, completeness test |
 | `src/preset_form.rs` | preset editor's form view: one `Field` (JSON path, label, kind + default, tooltip) per setting of rules.json, units, weapons; edits a `serde_json::Value`, unknown keys stay |
 | `src/editor.rs` | map editor and map generation CLI (`longrange --editor`) |
+| `site/`, `tools/build_site.py`, `.github/workflows/pages.yml` | GitHub Pages site (stdlib-only generator): unit wiki + mechanics from `assets/data`/`assets/lang`, guides/commands Markdown in `site/content/<lang>/`, site texts `site/content/strings.json`; `static/js/icons.js` ports `view/icons.rs` (keep in step), `demos.js` animated order diagrams, `viewer.js` three.js model viewer (team colour baked as `models.rs` does). Same look as `theme.rs`: flat, square, 1 px lines, no shadows |
 | `build.rs`, `res/` | Windows exe icon (`res/longrange.ico`, from mod's `modicon.jpg`) embedded with `embed-resource`; `settings::add_window_icon` puts it on the running window (winit sets none) |
 
 ## Game rules worth knowing

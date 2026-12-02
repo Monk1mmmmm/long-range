@@ -20,6 +20,8 @@ unwieldy tanks with long guns, slow turrets and long reloads, where scouting and
 
 ## Download and update
 
+Website with downloads, unit wiki, commands and guides: <https://monk1mmmmm.github.io/long-range/>
+
 Take the archive for your system from [Releases](https://github.com/Monk1mmmmm/long-range/releases/latest):
 `longrange-<version>-windows-x86_64.zip` or `longrange-<version>-linux-x86_64.tar.gz`. Unpack it and start
 `longrange` (`longrange.exe`). The `*.zst` files in a release are for the updater, not for you.
@@ -258,6 +260,19 @@ Needs Rust and `gh`; the Linux archive also needs WSL set up as in 2b, and is sk
 `release.ps1` **does not upload updater files**, so the in-game updater has no program to fetch from such a
 release. Publish with Actions instead, or add them afterwards as above (`exe_updates.sh` in Git Bash, which
 needs `zstd` and `unzip`).
+
+## Website
+
+`site/` and `tools/build_site.py` make the GitHub Pages site: the unit wiki and the mechanics page are generated
+from `assets/data` and `assets/lang`, the guides and the command reference are Markdown in `site/content/<lang>/`,
+interface texts in `site/content/strings.json`. Build and look at it locally:
+
+    python3 tools/build_site.py          # -> _site/ (--offline: no GitHub API call for the newest release)
+    python3 -m http.server -d _site 8000
+
+Workflow **Pages** (`.github/workflows/pages.yml`) publishes it on pushes to `main` that touch the site or the data,
+and after every Release run. A gameplay clip `site/clips/<demo id>.webm` (or `.mp4`) is shown next to that
+demo's animated diagram (ids: the `DEMOS` list in `tools/build_site.py`).
 
 ## Command line
 

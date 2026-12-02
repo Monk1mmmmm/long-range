@@ -28,7 +28,7 @@ Dragging a circle with **K** also sends infantry into free buildings inside it.
 
 ## Ferry routes
 
-A ferry route is a loop between a pick-up beacon and a drop point. Select the transports, press {{key:F}}, click where cargo should be set down, and Shift-click more points. Then send units to the beacon with a right-click on it: they wait there, the transports load them and carry them across, again and again. The units go on with their next orders when they land.
+A ferry route is a loop between a pick-up beacon and a drop point. Select the transports, press {{key:F}}, click where cargo should be set down, and Shift-click more points. Then select the units to carry, press {{key:F}} and click the beacon: they wait there, the transports load them and carry them across, again and again. The units go on with their next orders when they land.
 
 {{demo:ferry}}
 
@@ -47,7 +47,7 @@ Drop where the enemy has no anti-air. Stealth 1 means only T2 or better radar se
 
 ### Factory lifts
 
-Set a rally point on a Mk2 or Mk3 factory. Then order a transport to **assist** the factory (right-click the factory). The transport:
+Set a rally point on a factory (select it and right-click the map). Then order a transport to **assist** the factory (right-click the factory). The transport:
 
 1. Loads what comes out of the factory, waiting if a fitting unit is in production.
 2. Flies the rally route.

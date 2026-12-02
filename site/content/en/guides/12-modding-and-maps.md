@@ -82,7 +82,9 @@ Start positions are placed with the **Start** tool. A map has 2 to 10. Pick the 
 
 The editor can also write a generated map with towns, without opening a window:
 
-    longrange --editor --generate NAME CELLS SEED [PLAYERS]
+```
+longrange --editor --generate NAME CELLS SEED [PLAYERS]
+```
 
 Neutral units are never auto-targeted. Hostile buildings only hold their position and have no AI.
 

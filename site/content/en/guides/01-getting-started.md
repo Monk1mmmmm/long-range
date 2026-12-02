@@ -49,7 +49,7 @@ The bars over a unit are health (green), main gun reload (orange, blue when read
 ## Camera and help
 
 - Mouse wheel zooms.
-- Arrow keys, screen edges or middle-drag pan the view.
+- Arrow keys or middle-drag pan the view.
 - Click the minimap to jump.
 - Ctrl+0-9 sets a control group, 0-9 recalls it, and a double tap centres the camera on it.
 - {{key:F1}} shows the controls in game. {{key:F6}} toggles shadows, {{key:F11}} fullscreen, {{key:Esc}} opens the menu.

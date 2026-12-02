@@ -47,7 +47,7 @@ Mobile versions exist: {{unit:radar_car}} (120), {{unit:radar_car2}} (180) and {
 
 ### Stealth
 
-Units have a stealth level. A radar must be at least as good as the stealth level to see it.
+Units have a stealth level from 0 to 3. A radar finds a unit only if the radar's level is higher than the unit's stealth.
 
 - Stealth 1: T2 aircraft such as the {{unit:fighter_bomber}}, {{unit:gunship}} and {{unit:air_transport}}, and the {{unit:fast_transport}}. Only T2 or better radar finds them.
 - Stealth 2: T3 aircraft such as the {{unit:interceptor3}}. Only T3 radar finds them.
@@ -67,7 +67,7 @@ Enemy buildings you have seen stay on the map as ghosts, dimmed, until you look 
 
 ## Counter-battery
 
-While a mortar or howitzer shell is in flight inside an enemy's radar range, the gun that fired it shows up on that radar. Big guns can be found and shelled back. See the [artillery guide](04-artillery.html) and the [command reference](../commands.html#counter-battery).
+While a mortar or howitzer shell is in flight inside an enemy's radar range, the gun that fired it shows up on that radar. Big guns can be found and shelled back. See the [artillery guide](04-artillery.html).
 
 ## Tips
 

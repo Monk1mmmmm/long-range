@@ -4,7 +4,7 @@ summary: Scouts, fighters, bombers, gunships, suicide drones and cruise missiles
 ---
 ## Building air
 
-Air units come from an {{unit:air_factory}}. Upgrade it with {{key:U}} to reach tier 2 and 3 aircraft. Right-click sets the rally point on the Mk2 and Mk3. The units below are listed by tier.
+Air units come from an {{unit:air_factory}}. Upgrade it with {{key:U}} to reach tier 2 and 3 aircraft. With a factory selected, right-click the map to set its rally point. The units below are listed by tier.
 
 ## Scouts and fighters
 
