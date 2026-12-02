@@ -4174,6 +4174,71 @@ fn combattest() {
         println!("== Swift airdrop: {most} of 8 scooped up, {inside} landed in the circle and {in_house} walked into the house there (widest {spread:.1} of {radius}), first fall at tick {first_fall:?}, all down {secs:.1} s after, plane never slower than {slowest:.1}, highest rider {high:.1}");
         assert!(most == 8 && inside + in_house == 8 && in_house > 0 && spread > radius * 0.5 && slowest > 15.0 && (2.0..4.0).contains(&secs) && high > 4.0, "swift airdrop");
     }
+    ferry_tests(&defs);
+    // 10. Control points: the team that holds fewer points loses its score and then the game.
+    {
+        let (mut app, map) = flat_world(192);
+        let world = app.world_mut();
+        enable_control_points(world, 400.0);
+        let points: Vec<V2> = world.resource::<Game>().points.iter().map(|p| p.pos).collect();
+        spawn(world, &map, "crony", 0, points[0] + v2(2.0, 0.0), 0.0);
+        spawn(world, &map, "crony", 0, points[1] + v2(2.0, 0.0), 0.0);
+        spawn(world, &map, "crony", 1, points[2] + v2(-3.0, 0.0), 0.0);
+        world.flush();
+        let mut taken = None;
+        let mut won = None;
+        for t in 0..6000u32 {
+            world.run_schedule(SimTick);
+            let g = world.resource::<Game>();
+            if g.points[0].owner == 0 && taken.is_none() {
+                taken = Some(t);
+            }
+            if g.winner.is_some() {
+                won = Some((t, g.winner));
+                break;
+            }
+        }
+        let g = world.resource::<Game>();
+        println!("== Control points: {} on the map; point 1 taken after {taken:?} ticks; points left team 1: {:.0}, team 2: {:.0}; game ended: {won:?}", points.len(), g.scores[0], g.scores[1]);
+        assert!(points.len() >= 3 && taken.is_some() && won.map_or(false, |w| w.1 == Some(0)) && g.scores[0] > 0.0 && g.scores[1] <= 0.0, "control points");
+    }
+    air_tests(&defs);
+    infantry_tests(&defs);
+    fieldwork_tests(&defs);
+    binocular_tests(&defs);
+    scavenger_tests(&defs);
+    apc_tests(&defs);
+    new_unit_tests(&defs);
+}
+
+/// Ferry routes, transports joining them, factories rallied to a beacon, and factory lifts
+/// (`--combattest`, or alone with `LR_TEST=ferry`).
+fn ferry_tests(defs: &Defs) {
+    let faction = defs.playable_factions()[0] as u8;
+    let flat_world = |n: usize| -> (App, MapData) {
+        let mut app = headless(defs.clone());
+        let mut map = MapData::generate(n, 4242, 2);
+        map.heights.iter_mut().for_each(|h| *h = 2.0);
+        map.rebuild_blocked();
+        let setup: Vec<PlayerSetup> = (0..2).map(|i| PlayerSetup { name: format!("P{i}"), team: i as u8, is_ai: false, slot: i, color: i as u8, faction }).collect();
+        setup_game(app.world_mut(), map.clone(), &setup);
+        for p in app.world_mut().resource_mut::<Game>().players.iter_mut() {
+            p.energy = 100000.0;
+            p.max_energy = 100000.0;
+        }
+        (app, map)
+    };
+    let spawn = |world: &mut World, map: &MapData, name: &str, owner: u8, pos: V2, yaw: f32| -> u32 {
+        let defs = world.resource::<Defs>().clone();
+        let mut game = world.resource::<Game>().clone();
+        let id = {
+            let mut commands = world.commands();
+            spawn_unit(&mut commands, &defs, &mut game, map, defs.id(name).expect("unit"), owner, pos, yaw, true, 0)
+        };
+        world.insert_resource(game);
+        id
+    };
+    let order = |world: &mut World, ids: Vec<u32>, o: Order| world.resource_mut::<CommandQueue>().0.push((0, Command::Orders { ids, orders: vec![o], queue: false }));
     // 9b. Ferry route: a transport shuttles between its beacon and the drop point until everybody
     // waiting at the beacon is across; they then go on with the orders queued behind the ferry.
     {
@@ -4247,40 +4312,60 @@ fn combattest() {
         println!("== Factory lift: rally {} orders, 4 tanks carried in {trips} trips (up to {most} at once, through the waypoint: {through}), all patrolling at the far end after {done:?} ticks", rally.len());
         assert!(rally.len() == 4 && done.is_some() && trips >= 2 && through, "factory lift");
     }
-    // 10. Control points: the team that holds fewer points loses its score and then the game.
+    // 9d. Ferry point fed by a factory: the land factory rallies to the beacon (then on to a spot past
+    // the drop point), a second transport joins the route by assisting the first, and a transport
+    // out of the air factory, rallied to the same beacon, joins it too. Every tank comes out, waits,
+    // is carried across and goes on.
     {
         let (mut app, map) = flat_world(192);
         let world = app.world_mut();
-        enable_control_points(world, 400.0);
-        let points: Vec<V2> = world.resource::<Game>().points.iter().map(|p| p.pos).collect();
-        spawn(world, &map, "crony", 0, points[0] + v2(2.0, 0.0), 0.0);
-        spawn(world, &map, "crony", 0, points[1] + v2(2.0, 0.0), 0.0);
-        spawn(world, &map, "crony", 1, points[2] + v2(-3.0, 0.0), 0.0);
+        let fac = spawn(world, &map, "land_factory", 0, v2(40.0, 60.0), 0.0);
+        let air = spawn(world, &map, "air_factory2", 0, v2(40.0, 100.0), 0.0);
+        let a = spawn(world, &map, "air_transport", 0, v2(70.0, 60.0), 0.0);
+        let b = spawn(world, &map, "air_transport", 0, v2(90.0, 30.0), 0.0);
         world.flush();
-        let mut taken = None;
-        let mut won = None;
-        for t in 0..6000u32 {
+        let (beacon, drop, on) = (v2(75.0, 75.0), v2(250.0, 250.0), v2(262.0, 236.0));
+        let push = |world: &mut World, ids: Vec<u32>, o: Order, queue: bool| world.resource_mut::<CommandQueue>().0.push((0, Command::Orders { ids, orders: vec![o], queue }));
+        push(world, vec![a], Order::Ferry { pos: beacon, pick: true }, false);
+        push(world, vec![a], Order::Ferry { pos: drop, pick: false }, true);
+        push(world, vec![fac], Order::Ferry { pos: beacon, pick: true }, false);
+        push(world, vec![fac], Order::Move(on), true);
+        push(world, vec![air], Order::Ferry { pos: beacon, pick: true }, false);
+        push(world, vec![b], Order::Assist(a), false);
+        let crony = defs.id("crony").unwrap();
+        let stork = defs.id("air_transport").unwrap();
+        world.resource_mut::<CommandQueue>().0.push((0, Command::Produce { factory: fac, def: crony, count: 6 }));
+        world.resource_mut::<CommandQueue>().0.push((0, Command::Produce { factory: air, def: stork, count: 1 }));
+        let mut carriers: Vec<u32> = vec![];
+        let mut done = None;
+        let mut joined_b = false;
+        for t in 0..12000u32 {
+            let p = &mut world.resource_mut::<Game>().players[0];
+            (p.mass, p.energy) = (p.max_mass, p.max_energy);
             world.run_schedule(SimTick);
-            let g = world.resource::<Game>();
-            if g.points[0].owner == 0 && taken.is_none() {
-                taken = Some(t);
+            for h in world.query::<&Hosted>().iter(world) {
+                if h.0 != fac && h.0 != air && !carriers.contains(&h.0) {
+                    carriers.push(h.0);
+                }
             }
-            if g.winner.is_some() {
-                won = Some((t, g.winner));
+            joined_b |= world.query::<(&Unit, &Orders)>().iter(world).any(|(u, o)| u.id == b && o.0.iter().any(|o| matches!(o, Order::Ferry { pick: false, .. })));
+            let mut q = world.query::<(&Unit, &Body, Has<Hosted>)>();
+            if q.iter(world).filter(|(u, b, h)| u.def == crony && !h && b.pos.dist(on) < 12.0).count() == 6 {
+                done = Some(t);
                 break;
             }
         }
-        let g = world.resource::<Game>();
-        println!("== Control points: {} on the map; point 1 taken after {taken:?} ticks; points left team 1: {:.0}, team 2: {:.0}; game ended: {won:?}", points.len(), g.scores[0], g.scores[1]);
-        assert!(points.len() >= 3 && taken.is_some() && won.map_or(false, |w| w.1 == Some(0)) && g.scores[0] > 0.0 && g.scores[1] <= 0.0, "control points");
+        // The Stork from the air factory may be built after the tanks are across: give it time.
+        for _ in 0..1500 {
+            world.run_schedule(SimTick);
+        }
+        let mut q = world.query::<(&Unit, &Orders)>();
+        let routes = q.iter(world).filter(|(u, o)| u.def == stork && o.0.iter().any(|o| matches!(o, Order::Ferry { pos, pick: true } if pos.dist(beacon) < 1.0))).count();
+        let rally = world.query::<(&Unit, &Factory)>().iter(world).find(|(u, _)| u.id == fac).map(|(_, f)| f.rally.clone()).unwrap();
+        carriers.sort_unstable();
+        println!("== Ferry point: factory rally {rally:?}; 6 tanks across and on after {done:?} ticks, carried by {} transports {carriers:?}; assisting transport joined: {joined_b}; transports on the route: {routes}", carriers.len());
+        assert!(done.is_some() && joined_b && routes == 3 && carriers.len() >= 2 && matches!(rally.first(), Some(Order::Ferry { pick: true, .. })), "ferry point");
     }
-    air_tests(&defs);
-    infantry_tests(&defs);
-    fieldwork_tests(&defs);
-    binocular_tests(&defs);
-    scavenger_tests(&defs);
-    apc_tests(&defs);
-    new_unit_tests(&defs);
 }
 
 /// Ships and the naval yard, drone operators, jammers, radar decoys, the cruise missile and the
@@ -6643,6 +6728,9 @@ fn main() {
         }
         if std::env::var("LR_TEST").as_deref() == Ok("scavenger") {
             return scavenger_tests(&load_defs());
+        }
+        if std::env::var("LR_TEST").as_deref() == Ok("ferry") {
+            return ferry_tests(&load_defs());
         }
         if std::env::var("LR_TEST").as_deref() == Ok("apc") {
             return apc_tests(&load_defs());

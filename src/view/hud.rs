@@ -178,8 +178,9 @@ enum Context {
     /// Infantry capture the building (lobby option), the rest of the selection attacks it.
     Seize { capture: Vec<u32>, attack: Vec<u32>, id: u32 },
     Load(Vec<u32>, u32),
-    /// A beacon of our ferry routes: the units go there and wait to be carried.
-    Ferry(Vec<u32>, V2),
+    /// A beacon of our ferry routes: `riders` go there and wait to be carried (factories rally there),
+    /// `ships` (transports) join the route of transport `host`.
+    Ferry { riders: Vec<u32>, ships: Vec<u32>, beacon: V2, host: Option<u32> },
     Assist(Vec<u32>, u32),
     /// `reclaim` take the wreck apart, `revive` bring it back (scavengers on a whole wreck).
     Wreck { reclaim: Vec<u32>, revive: Vec<u32>, id: u32 },
@@ -332,6 +333,20 @@ impl Frame<'_> {
     /// Our beacon under a click at `p`, if any.
     fn beacon_near(&self, me: u8, p: V2) -> Option<V2> {
         self.beacons(me).into_iter().filter(|b| b.dist(p) < 4.0).min_by(|a, b| a.dist(p).partial_cmp(&b.dist(p)).unwrap())
+    }
+    /// A transport of player `me` flying the route of beacon `b` (lowest id), leaving out `but`:
+    /// the one others join by assisting it.
+    fn beacon_ship(&self, me: u8, b: V2, but: &[u32]) -> Option<u32> {
+        self.infos
+            .values()
+            .filter(|u| u.owner == me && u.host == 0 && !but.contains(&u.id) && ferries(self.d(u.def)))
+            .filter(|u| u.orders.iter().any(|o| matches!(o, Order::Ferry { pos, pick: true } if pos.dist(b) < 4.0)) && u.orders.iter().any(|o| matches!(o, Order::Ferry { pick: false, .. })))
+            .map(|u| u.id)
+            .min()
+    }
+    /// Selected units that can wait at a beacon, and factories (they rally there).
+    fn ferry_riders(&self, units: &[&Info]) -> Vec<u32> {
+        units.iter().filter(|u| carriable(self.d(u.def)) || self.d(u.def).is_factory()).map(|u| u.id).collect()
     }
     fn selected<'b>(&'b self, view: &ViewState) -> Vec<&'b Info> {
         view.sel.iter().filter_map(|id| self.infos.get(id)).filter(|u| u.owner == view.me).collect()
@@ -750,10 +765,15 @@ impl Frame<'_> {
             }
         }
         // A ferry beacon: whatever can be carried goes there and waits.
+        // Factories rally there; transports join its route.
         if let Some(b) = self.beacon_near(view.me, ground) {
-            let riders: Vec<u32> = units.iter().filter(|u| carriable(self.d(u.def))).map(|u| u.id).collect();
-            if !riders.is_empty() {
-                return Context::Ferry(riders, b);
+            let riders = self.ferry_riders(&units);
+            let ships: Vec<u32> = units.iter().filter(|u| ferries(self.d(u.def))).map(|u| u.id).collect();
+            let host = self.beacon_ship(view.me, b, &ships);
+            let ships = if host.is_some() { ships } else { vec![] };
+            let riders: Vec<u32> = riders.into_iter().filter(|id| !ships.contains(id)).collect();
+            if !riders.is_empty() || !ships.is_empty() {
+                return Context::Ferry { riders, ships, beacon: b, host };
             }
         }
         // A wreck: engineers reclaim it, scavengers bring it back to life (debris, which cannot
@@ -1705,11 +1725,22 @@ pub fn ui_system(mut p: UiParams) -> Result {
                     }
                     Mode::Ferry => {
                         let sel = fr.selected(view);
-                        let ships: Vec<&Info> = sel.iter().copied().filter(|u| ferries(fr.d(u.def))).collect();
-                        let riders: Vec<u32> = sel.iter().filter(|u| carriable(fr.d(u.def))).map(|u| u.id).collect();
-                        // Units without a transport in the selection go to the beacon clicked on.
+                        let mut ships: Vec<&Info> = sel.iter().copied().filter(|u| ferries(fr.d(u.def))).collect();
+                        let mut riders: Vec<u32> = fr.ferry_riders(&sel);
+                        // Units without a transport in the selection go to the beacon clicked on
+                        // (factories rally there).
                         let mut beacon = fr.beacon_near(view.me, start);
+                        // Transports clicked onto another route's beacon join that route.
+                        let ship_ids: Vec<u32> = ships.iter().map(|u| u.id).collect();
+                        if let (Some(b), false, false) = (beacon, ships.is_empty(), shift) {
+                            if let Some(h) = fr.beacon_ship(view.me, b, &ship_ids) {
+                                out.push(Command::Orders { ids: ship_ids.clone(), orders: vec![Order::Assist(h)], queue: false });
+                                riders.retain(|id| !ship_ids.contains(id));
+                                ships.clear();
+                            }
+                        }
                         if !ships.is_empty() {
+                            riders.retain(|id| !ship_ids.contains(id));
                             let ids: Vec<u32> = ships.iter().map(|u| u.id).collect();
                             let route = |u: &Info| u.orders.iter().find_map(|o| if let Order::Ferry { pos, pick: true } = o { Some(*pos) } else { None });
                             match ships.iter().map(|u| route(u)).collect::<Option<Vec<V2>>>().filter(|_| shift) {
@@ -1905,7 +1936,14 @@ pub fn ui_system(mut p: UiParams) -> Result {
                         }
                     }
                     Context::Load(ids, id) => out.push(order(ids, Order::Load(id))),
-                    Context::Ferry(ids, b) => out.push(order(ids, Order::Ferry { pos: b, pick: true })),
+                    Context::Ferry { riders, ships, beacon, host } => {
+                        if !riders.is_empty() {
+                            out.push(order(riders, Order::Ferry { pos: beacon, pick: true }));
+                        }
+                        if let (Some(h), false) = (host, ships.is_empty()) {
+                            out.push(order(ships, Order::Assist(h)));
+                        }
+                    }
                     Context::Assist(ids, id) => out.push(order(ids, Order::Assist(id))),
                     Context::Wreck { reclaim, revive, id } => {
                         if !reclaim.is_empty() {
@@ -3500,8 +3538,16 @@ pub fn ui_system(mut p: UiParams) -> Result {
         if any_holder && action("unload", tr!("hud_orders.unload"), "K", view.mode == Mode::Unload) {
             new_mode = Some(Mode::Unload);
         }
-        let can_ferry = any_transport || (units.iter().any(|u| carriable(fr.d(u.def))) && !fr.beacons(view.me).is_empty());
-        if can_ferry && action("ferry", if any_transport { tr!("hud_orders.ferry") } else { tr!("hud_orders.ferry_wait") }, "F", view.mode == Mode::Ferry) {
+        let any_factory = units.iter().any(|u| fr.d(u.def).is_factory());
+        let can_ferry = any_transport || (!fr.ferry_riders(&units).is_empty() && !fr.beacons(view.me).is_empty());
+        let ferry_tip = if any_transport {
+            tr!("hud_orders.ferry")
+        } else if any_factory {
+            tr!("hud_orders.ferry_rally")
+        } else {
+            tr!("hud_orders.ferry_wait")
+        };
+        if can_ferry && action("ferry", ferry_tip, "F", view.mode == Mode::Ferry) {
             new_mode = Some(Mode::Ferry);
         }
         if can_reclaim && faf && action("assist", tr!("hud_orders.assist"), "I", view.mode == Mode::Assist) {
@@ -3652,7 +3698,7 @@ pub fn ui_system(mut p: UiParams) -> Result {
                 Context::AttackGround(_) => Some(CursorKind::Ground),
                 Context::Capture(..) | Context::Seize { .. } => Some(CursorKind::Capture),
                 Context::Load(..) => Some(CursorKind::Load),
-                Context::Ferry(..) => Some(CursorKind::Ferry),
+                Context::Ferry { .. } => Some(CursorKind::Ferry),
                 Context::Assist(..) => Some(CursorKind::Assist),
                 Context::Wreck { reclaim, .. } => Some(if reclaim.is_empty() { CursorKind::Revive } else { CursorKind::Reclaim }),
                 Context::Feature(..) => Some(CursorKind::Reclaim),
@@ -3722,6 +3768,7 @@ pub fn ui_system(mut p: UiParams) -> Result {
         Mode::Load => tr!("hud_orders.hint_board").to_string(),
         Mode::Unload => tr!("hud_orders.hint_unload").to_string(),
         Mode::Ferry if selected.iter().any(|u| ferries(fr.d(u.def))) => tr!("hud_orders.hint_ferry").to_string(),
+        Mode::Ferry if selected.iter().any(|u| fr.d(u.def).is_factory()) => tr!("hud_orders.hint_ferry_rally").to_string(),
         Mode::Ferry => tr!("hud_orders.hint_ferry_wait").to_string(),
         Mode::Place(d) if fr.d(d).needs_deposit => tr!("hud_orders.hint_build_deposit", unit_name(fr.d(d))),
         Mode::Place(d) if fr.d(d).is_fieldwork() => tr!("hud_orders.hint_build_fieldwork", unit_name(fr.d(d))),

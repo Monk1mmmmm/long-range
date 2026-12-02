@@ -353,8 +353,9 @@ fn apply_commands(
                             *radius = radius.clamp(0.0, 60.0);
                         }
                         Order::Load(_) if df.transport.is_none() && !carriable(df) => continue,
+                        // A factory given a beacon rallies there: its units wait for the ferry.
                         Order::Ferry { pos, pick } => {
-                            if !(ferries(df) || (*pick && carriable(df))) {
+                            if !(ferries(df) || (*pick && (carriable(df) || factory.is_some()))) {
                                 continue;
                             }
                             *pos = map.clamp(*pos);
@@ -1078,6 +1079,7 @@ fn think(
         cap as i32 - aboard - coming
     };
     let lifts = factory_lifts(&q, &census, &defs, &facs);
+    let routes = ferry_routes(&q, &defs);
     for (u, body, mut orders, mut mover, mut builder, mut weapons) in q.iter_mut().sort_by_key::<&Unit, _>(|u| u.id) {
         let df = defs.get(u.def);
         if df.is_factory() {
@@ -1092,6 +1094,18 @@ fn think(
             continue;
         }
         let (pos, id, owner) = (body.pos, u.id, u.owner);
+        // A transport joins a ferry route (`FerryRoute`): told to assist a transport flying one, or
+        // sent to a beacon alone (out of a factory rallied there).
+        if ferries(df) && !df.is_structure() {
+            let join = match orders.0.first() {
+                Some(Order::Assist(t)) => routes.iter().find(|r| r.id == *t && r.owner == owner),
+                Some(Order::Ferry { pos: b, pick: true }) if !orders.0.iter().any(|o| matches!(o, Order::Ferry { pick: false, .. })) => routes.iter().find(|r| r.id != id && r.owner == owner && r.beacon.dist(*b) <= FERRY_SAME),
+                _ => None,
+            };
+            if let Some(r) = join.filter(|r| r.id != id) {
+                orders.0.splice(0..1, r.route.iter().copied());
+            }
+        }
         let team = game.team_of(owner);
         let is_struct = df.is_structure();
         let plane = df.is_plane();
@@ -1807,10 +1821,14 @@ fn think(
                 }
             }
             Some(Order::Ferry { pos: c, .. }) => {
-                // Waiting for a ferry at its beacon; given up when no transport of ours serves it any more.
+                // Waiting for a ferry at its beacon. When no transport of ours serves it any more (or it
+                // cannot ride: aircraft out of a factory rallied to the beacon) it just goes there.
                 let served = census.list.iter().any(|t| t.owner == owner && t.beacon.is_some_and(|b| b.dist(c) <= FERRY_SAME));
-                if !served || is_struct {
+                if is_struct {
                     pop = true;
+                } else if !served || !carriable(df) {
+                    orders.0[0] = Order::Move(c);
+                    goal = Some(c);
                 } else if pos.dist(c) > 3.0 {
                     goal = Some(c);
                 }
@@ -2031,6 +2049,35 @@ struct Lift {
 /// Rally routes ending closer to the factory than this are walked.
 const LIFT_MIN: f32 = 25.0;
 
+/// A transport's ferry route, for others to join (`think`): its points from the beacon on.
+struct FerryRoute {
+    id: u32,
+    owner: u8,
+    beacon: V2,
+    route: Vec<Order>,
+}
+
+/// Every mobile transport's ferry route, by id. Built at the start of `think`.
+#[allow(clippy::type_complexity)]
+fn ferry_routes(q: &Query<(&Unit, &Body, &mut Orders, Option<&mut Mover>, Option<&mut Builder>, Option<&mut Weapons>), (Without<UnderConstruction>, Without<Hosted>)>, defs: &Defs) -> Vec<FerryRoute> {
+    let mut out: Vec<FerryRoute> = vec![];
+    for (u, _, o, ..) in q.iter() {
+        if !ferries(defs.get(u.def)) {
+            continue;
+        }
+        let mut route: Vec<Order> = o.0.iter().copied().filter(|o| matches!(o, Order::Ferry { .. })).collect();
+        let Some(k) = route.iter().position(|o| matches!(o, Order::Ferry { pick: true, .. })) else { continue };
+        if route.len() < 2 {
+            continue;
+        }
+        route.rotate_left(k);
+        let Order::Ferry { pos: beacon, .. } = route[0] else { continue };
+        out.push(FerryRoute { id: u.id, owner: u.owner, beacon, route });
+    }
+    out.sort_by_key(|r| r.id);
+    out
+}
+
 #[allow(clippy::type_complexity)]
 fn factory_lifts(q: &Query<(&Unit, &Body, &mut Orders, Option<&mut Mover>, Option<&mut Builder>, Option<&mut Weapons>), (Without<UnderConstruction>, Without<Hosted>)>, census: &Census, defs: &Defs, facs: &Query<&Factory>) -> Vec<Lift> {
     let mut lifts: Vec<Lift> = vec![];
@@ -2040,6 +2087,10 @@ fn factory_lifts(q: &Query<(&Unit, &Body, &mut Orders, Option<&mut Mover>, Optio
             continue;
         }
         let Some((fc, f)) = census.get(*fid).filter(|c| c.owner == u.owner && c.done).and_then(|c| facs.get(c.e).ok().map(|f| (c, f))) else { continue };
+        // Rallied to a ferry beacon: the ferry carries them.
+        if f.rally.iter().any(|o| matches!(o, Order::Ferry { .. })) {
+            continue;
+        }
         let pts: Vec<V2> = f.rally.iter().filter_map(order_point).collect();
         let Some(&first) = pts.first() else { continue };
         let n = f.rally.iter().take_while(|o| !matches!(o, Order::Patrol(_))).count();
@@ -3088,7 +3139,13 @@ fn separation(mut q: Query<(Entity, &Unit, &mut Body, &Mover), (Without<UnderCon
 // beacon, or F + click) wait at beacon (`Cen::ferry_wait`); transports there load them nearest first and leave
 // when full or when nobody who fits is waiting within `FERRY_PICK` or still coming within `FERRY_COMING`. A waiting
 // unit gives up when no own transport has that beacon (`Cen::beacon`; `apply_commands` refreshes both fields after
-// new orders). `--combattest` "Ferry" line: 6 tanks across in 3 trips, then on to their queued goal.
+// new orders) and walks to the beacon instead. More transports join a route (`think`, `ferry_routes`): a transport
+// told to `Assist` one flying it (HUD: right-click it, or right-click / F-click its beacon) takes a copy of its route
+// from the beacon on, and so does one sent to a beacon alone (a transport out of a factory rallied there). A factory's
+// rally orders may start with the beacon (`Ferry { pick: true }`, HUD: right-click or F-click a beacon with the factory
+// selected): units out of it wait there, aircraft that cannot ride fly there; `factory_lifts` leaves such a factory
+// alone. `--combattest` "Ferry" lines (`LR_TEST=ferry`): 6 tanks across in 3 trips, then on to their queued goal;
+// factory rallied to a beacon, second transport joining.
 /// Units riding in a transport (or waiting inside a factory) travel with it. They keep the rest of
 /// their orders for when they are set down; only an order to board the transport they are in is done.
 fn carry(census: Res<Census>, mut riders: Query<(&Hosted, &mut Body, &mut Orders)>, hosts: Query<&Body, Without<Hosted>>) {

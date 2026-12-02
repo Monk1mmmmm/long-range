@@ -219,8 +219,9 @@ pub struct Builder {
 pub struct Factory {
     pub queue: Vec<Job>,
     pub repeat: bool,
-    /// The orders every finished unit leaves with (Move / AttackMove / Patrol; Shift adds more): the
-    /// first one's point is the rally point. Empty = a spot just outside the exit.
+    /// The orders every finished unit leaves with (Move / AttackMove / Patrol, or a ferry beacon
+    /// `Ferry { pick: true }`; Shift adds more): the first one's point is the rally point. Empty = a
+    /// spot just outside the exit.
     pub rally: Vec<Order>,
     /// Unit currently under construction inside.
     pub building: u32,
@@ -255,10 +256,10 @@ impl Factory {
     }
 }
 
-/// The point of a move-type order.
+/// The point of a move-type order (a factory's rally orders are these; a ferry beacon too).
 pub fn order_point(o: &Order) -> Option<V2> {
     match o {
-        Order::Move(p) | Order::AttackMove(p) | Order::Patrol(p) => Some(*p),
+        Order::Move(p) | Order::AttackMove(p) | Order::Patrol(p) | Order::Ferry { pos: p, pick: true } => Some(*p),
         _ => None,
     }
 }
