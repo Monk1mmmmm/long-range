@@ -201,6 +201,30 @@ impl SurfaceView {
         self.burn_dirty = true;
     }
 
+    /// Chars a whole rubble mound: nearly black over the disc of radius `r`, a soft edge, no singed ring.
+    pub fn burn_mound(&mut self, p: Vec2, r: f32) {
+        let r = r.clamp(1.0, 14.0);
+        let k = BURN_PER_UNIT;
+        let (side, side_y) = (self.side.0 as i32, self.side.1 as i32);
+        let (x0, x1) = (((p.x - r) * k).floor() as i32, ((p.x + r) * k).ceil() as i32);
+        let (y0, y1) = (((p.y - r) * k).floor() as i32, ((p.y + r) * k).ceil() as i32);
+        for y in y0.max(0)..=y1.min(side_y - 1) {
+            for x in x0.max(0)..=x1.min(side - 1) {
+                let q = Vec2::new((x as f32 + 0.5) / k, (y as f32 + 0.5) / k);
+                let a = (q.y - p.y).atan2(q.x - p.x);
+                let lump = 1.0 + 0.12 * (a * 3.0 + p.x * 1.7).sin() + 0.08 * (a * 7.0 + p.y * 2.3).sin();
+                let d = q.distance(p) / (r * lump);
+                if d >= 1.0 {
+                    continue;
+                }
+                let f = (1.0 - d.powi(4)).powf(0.8) * 0.97;
+                let c = &mut self.burn[(y as usize * self.side.0 + x as usize) * 2];
+                *c = (*c as f32 + (255.0 - *c as f32) * f).min(255.0) as u8;
+            }
+        }
+        self.burn_dirty = true;
+    }
+
     /// Presses a track from `a` to `b` into the ground: a strip `half` wide on each side, `depth` (0-1)
     /// deep in the middle, softer at the edge. A deeper track already there stays.
     pub fn track(&mut self, a: Vec2, b: Vec2, half: f32, depth: f32) {

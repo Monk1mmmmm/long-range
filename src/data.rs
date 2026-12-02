@@ -203,8 +203,12 @@ impl Default for DebrisRules {
 pub struct MoundRules {
     /// Off: a ruin shot down is simply gone with its mass (as before).
     pub enabled: bool,
-    /// Height of the mound, as a multiple of the building's own height.
+    /// Height of the mound, as a multiple of the building's own height (times `UnitDef::bulk`).
     pub height: f32,
+    /// The mound never rises higher than this, whatever the building (world units).
+    pub max_height: f32,
+    /// Share of the ruin's mass that is left lying on the mound (times `UnitDef::bulk`; the rest is gone).
+    pub heap_share: f32,
     /// Radius of the mound, as a multiple of the building's footprint radius (+ 1).
     pub reach: f32,
     /// Big reclaimable pieces lying on the mound.
@@ -217,7 +221,7 @@ pub struct MoundRules {
 
 impl Default for MoundRules {
     fn default() -> Self {
-        MoundRules { enabled: true, height: 0.45, reach: 1.3, heap_pieces: 4, burst_share: 0.3, burst_pieces: 10 }
+        MoundRules { enabled: true, height: 0.25, max_height: 2.5, heap_share: 0.5, reach: 1.3, heap_pieces: 4, burst_share: 0.3, burst_pieces: 10 }
     }
 }
 
@@ -1315,6 +1319,14 @@ impl UnitDef {
     }
     pub fn height(&self) -> f32 {
         self.size[1]
+    }
+    /// How much of its bounding volume a building fills, 0.1-1: its footprint (mean side of the hit box) against its
+    /// height, to the power 1.5. Squat buildings are 1; a windmill (thin, 3.8 across for 9.7 high) about 0.25. Decides
+    /// how much rubble a ruin leaves (`rules.mound`, `sim::systems::ruins`).
+    pub fn bulk(&self) -> f32 {
+        let hb = self.hit_box();
+        let side = (hb[0].max(0.1) * hb[2].max(0.1)).sqrt();
+        (side / hb[1].max(0.1)).clamp(0.1, 1.0).powf(1.5)
     }
     /// The box shots and blasts hit: width, height, length (`hit_box`, else `size`).
     pub fn hit_box(&self) -> [f32; 3] {

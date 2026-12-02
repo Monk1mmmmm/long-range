@@ -4834,14 +4834,17 @@ fn ruins(q: Query<(Entity, &Wreck)>, defs: Res<Defs>, map: Res<MapData>, mut gam
         if !d.is_structure() || max <= 0.0 || w.hurt < max {
             continue;
         }
-        let height = (d.height() * mr.height).max(0.0);
+        let bulk = d.bulk();
+        let height = (d.height() * mr.height * bulk).clamp(0.0, mr.max_height.max(0.0));
         let radius = (d.radius() * mr.reach.max(0.0) + 1.0).max(height / 0.5);
         let body = Body { pos: w.pos, y: w.y, yaw: w.yaw, ..default() };
-        let burst = (w.mass * mr.burst_share.clamp(0.0, 0.9)).min(w.mass);
+        // What is left of the building lies on the mound: less of it for thin buildings (`UnitDef::bulk`).
+        let left = w.mass * mr.heap_share.clamp(0.0, 1.0) * bulk;
+        let burst = (left * mr.burst_share.clamp(0.0, 0.9)).min(left);
         if burst > 0.0 && mr.burst_pieces > 0 {
             drop_debris(&mut commands, &mut game, &mut rng.0, d, w.def, &body, burst, mr.burst_pieces, true);
         }
-        drop_heap(&mut commands, &mut game, &mut rng.0, &map, w.def, w.pos, mr.heap_pieces.max(1), (w.mass - burst).max(0.0), radius, height);
+        drop_heap(&mut commands, &mut game, &mut rng.0, &map, w.def, w.pos, mr.heap_pieces.max(1), (left - burst).max(0.0), radius, height);
         if height > 0.0 {
             effects.mounds.push((w.pos, radius, height));
         }
