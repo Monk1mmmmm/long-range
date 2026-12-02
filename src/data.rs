@@ -185,7 +185,7 @@ pub struct DebrisRules {
 
 impl Default for DebrisRules {
     fn default() -> Self {
-        DebrisRules { enabled: true, min_hit: 0.08, hit_share: 0.5, max_shed: 0.5, death_share: 0.3, death_pieces: 6, hit_pieces: 4, min_mass: 1.5, max: 0, land_damage: 2.0, land_damage_max: 40.0, sight_size: 0.9 }
+        DebrisRules { enabled: true, min_hit: 0.08, hit_share: 0.5, max_shed: 0.5, death_share: 0.7, death_pieces: 14, hit_pieces: 4, min_mass: 1.5, max: 0, land_damage: 2.0, land_damage_max: 40.0, sight_size: 0.9 }
     }
 }
 
