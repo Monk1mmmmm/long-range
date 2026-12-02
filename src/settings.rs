@@ -208,16 +208,11 @@ pub fn render_plugin(s: &Settings) -> bevy::render::RenderPlugin {
     // Pipeline statistics queries: nothing needs them, but Bevy's render diagnostics (`--bench`,
     // LR_PROFILE=1) use them when present, and they are the least tested query kind on DX12 drivers.
     w.disabled_features = Some(w.disabled_features.unwrap_or_default() | bevy::render::settings::WgpuFeatures::PIPELINE_STATISTICS_QUERY);
-    // Texture binding arrays hidden, so Bevy's materials fall back to one bind group each. Models showed
-    // other materials' textures (speckles in the ground's colours) on AMD Vulkan when the game started with
-    // ultra building detail (many materials made at once); gone without bindless. So: off for ultra at
-    // launch, or by hand with LR_NO_BINDLESS=1 (LR_NO_BINDLESS=0 forces it on).
-    let no_bindless = match std::env::var("LR_NO_BINDLESS").ok().as_deref() {
-        Some("0") => false,
-        Some(_) => true,
-        None => s.building_detail >= 3,
-    };
-    if no_bindless {
+    // LR_NO_BINDLESS=1: texture binding arrays hidden, so Bevy's materials fall back to one bind group each.
+    // Models showed other materials' textures (speckles in the ground's colours) on AMD Vulkan when the game
+    // started with ultra building detail: Bevy bug #26246, fixed here by vendor/bevy_pbr; this was the
+    // workaround and stays as a debug switch.
+    if std::env::var_os("LR_NO_BINDLESS").is_some_and(|v| v != "0") {
         use bevy::render::settings::WgpuFeatures as F;
         w.disabled_features = Some(w.disabled_features.unwrap_or_default() | F::TEXTURE_BINDING_ARRAY | F::SAMPLED_TEXTURE_AND_STORAGE_BUFFER_ARRAY_NON_UNIFORM_INDEXING);
     }

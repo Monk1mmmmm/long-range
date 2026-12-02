@@ -64,3 +64,9 @@ opt-level = 3
 opt-level = 3
 lto = "thin"
 codegen-units = 4
+
+# Bevy 0.20.1 plus the fix of bevyengine/bevy#26246 (bindless meshes drawn with other meshes' materials at
+# start-up, AMD Vulkan): vendor/bevy_pbr is the 0.20.1 crate with only that change (see the comment in
+# src/render/gpu_preprocess.rs). Remove this section and vendor/ once a Bevy release has the fix (0.20.2?).
+[patch.crates-io]
+bevy_pbr = { path = "vendor/bevy_pbr" }
