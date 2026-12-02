@@ -295,9 +295,10 @@ canvas.ordericon { width: 28px; height: 28px; flex: none; }
   .getit { grid-template-columns: 1fr; }
   .getr { border-left: 0; border-top: 1px solid var(--line); }
   .cards { grid-template-columns: repeat(2, 1fr); }
-  .ugrid { grid-template-columns: 1fr; }
+  .ugrid { grid-template-columns: minmax(0, 1fr); }
   .uleft { position: static; }
-  .withside { grid-template-columns: 1fr; gap: 0; }
+  .withside { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .withside.toc-only > .side { display: none; }
   .side { border-right: 0; border-bottom: 1px solid var(--line); }
   .sidein { position: static; max-height: none; padding: 16px 0; display: flex; flex-wrap: wrap; gap: 4px; }
   .sidein h4 { width: 100%; }

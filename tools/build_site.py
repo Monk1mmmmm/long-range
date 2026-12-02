@@ -143,6 +143,8 @@ def roles(u):
         r = GLYPH_ROLE.get(g)
         if g == "mass" and move_kind(u) != "none":
             r = "reclaim"
+        if g == "dot" and move_kind(u) in ("plane", "hover"):
+            r = "bomber"
         if r and r not in out:
             out.append(r)
     if u.get("fieldwork") and "fieldwork" not in out:
@@ -933,7 +935,7 @@ location.replace('{base}'+l+'/'{'' if not not_found else ''});}})();
         html_, heads = markdown(src, p)
         toc = "".join(f'<a href="#{hid}" class="l{lvl}">{inline(t, p)}</a>' for lvl, hid, t, _ in heads if lvl == 2)
         body = f"""
-<div class="wrap withside">
+<div class="wrap withside toc-only">
   <aside class="side"><div class="sidein"><h4>{p.s('on_this_page')}</h4>{toc}</div></aside>
   <article class="doc commands">
     <div class="pagehead"><h1>{esc(meta.get('title', p.s('nav_commands')))}</h1><p class="lead">{inline(meta.get('summary', ''), p)}</p></div>
@@ -1061,7 +1063,7 @@ location.replace('{base}'+l+'/'{'' if not not_found else ''});}})();
             weather += f'<tr><th>{esc(nm)}</th><td>{esc(ds)}</td><td class="small">{" · ".join(eff)}</td></tr>'
         sec = lambda t, hid: f'<h2 id="{hid}">{t}<a class="anchor" href="#{hid}">#</a></h2>'
         body = f"""
-<div class="wrap withside">
+<div class="wrap withside toc-only">
   <aside class="side"><div class="sidein"><h4>{s('on_this_page')}</h4>
     <a href="#armor">{s('mech_armor')}</a><a href="#damage-types">{s('mech_dt')}</a><a href="#angle">{s('mech_angle')}</a>
     <a href="#splash">{s('mech_splash')}</a><a href="#cover">{s('mech_cover')}</a><a href="#switches">{s('mech_switches')}</a>
@@ -1101,7 +1103,7 @@ location.replace('{base}'+l+'/'{'' if not not_found else ''});}})();
         toc = "".join(f'<a href="#{hid}">{esc(t)}</a>' for lvl, hid, t, _ in heads if lvl == 2)
         note = f'<p class="note">{p.s("changelog_en")}</p>' if lang != "en" else ""
         body = f"""
-<div class="wrap withside">
+<div class="wrap withside toc-only">
   <aside class="side"><div class="sidein"><h4>{p.s('versions')}</h4>{toc}</div></aside>
   <article class="doc changelog">
     <div class="pagehead"><h1>{p.s('nav_changelog')}</h1></div>
