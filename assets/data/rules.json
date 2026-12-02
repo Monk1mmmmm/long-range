@@ -113,11 +113,11 @@
       "SmallArms": 0.1
     },
     "Structure": {
-      "Normal": 0.6,
-      "Autocannon": 0.8,
-      "AP": 1.0,
-      "Explosive": 1.0,
-      "SmallArms": 0.6
+      "Normal": 0.9,
+      "Autocannon": 1.2,
+      "AP": 1.5,
+      "Explosive": 1.5,
+      "SmallArms": 0.9
     },
     "Commander": {
       "Normal": 0.5,
