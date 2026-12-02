@@ -13,6 +13,9 @@ Rubble and ruins
 
 Fixes
 - The mesh buffers the renderer packs meshes into are capped to the memory the machine has free (renderer crashed with "Out of Memory" while growing one).
+- Models showing speckles of other textures (ground colours) right after the game started, seen on AMD Vulkan with ultra building detail: Bevy bug #26246 (meshes drawn with other meshes' materials before the renderer's compute pipelines finish compiling), fixed with a patched `bevy_pbr` (`vendor/`) until a Bevy release has it.
+- Far (distance) meshes keep window sills and trim on their walls, and buildings no longer lift off the ground in the distance.
+- Debug switch `LR_NO_BINDLESS=1` turns off the renderer's bindless textures.
 
 ## v0.18.2
 
