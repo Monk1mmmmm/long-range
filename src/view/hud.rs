@@ -2812,9 +2812,13 @@ pub fn ui_system(mut p: UiParams) -> Result {
         hud.text(Pos2::new(clock.min.x - 110.0, 7.0), Align2::RIGHT_TOP, crate::i18n::weather_name(wx), font(14.0), rgba(170, 200, 235, 255));
     }
     {
-        let r = rect(clock.min.x - 100.0, 4.0, 86.0, TOP - 8.0);
-        let hov = r.contains(mouse) && !view.menu_open && !view.settings_open;
         let on = view.paused.is_some();
+        let word = if on { tr!("common.resume") } else { tr!("common.pause") };
+        // Wide enough for the word in any language (Ukrainian "Продовжити" overflowed a fixed 86).
+        let tw = hud.fonts_mut(|f| f.layout_no_wrap(word.to_string(), font(14.0), Color32::WHITE).size().x);
+        let bw = (tw + 38.0).max(86.0);
+        let r = rect(clock.min.x - 14.0 - bw, 4.0, bw, TOP - 8.0);
+        let hov = r.contains(mouse) && !view.menu_open && !view.settings_open;
         let fill = if on { rgba(150, 110, 30, 255) } else if hov { rgba(64, 76, 94, 255) } else { rgba(34, 40, 50, 255) };
         hud.rect_filled(r, 3.0, fill);
         hud.rect_stroke(r, 3.0, Stroke::new(1.0, if hov { Color32::WHITE } else { line_c }), StrokeKind::Inside);
@@ -2826,7 +2830,7 @@ pub fn ui_system(mut p: UiParams) -> Result {
             hud.rect_filled(rect(ix - 5.0, iy - 6.0, 3.5, 12.0), 0.0, Color32::WHITE);
             hud.rect_filled(rect(ix + 1.5, iy - 6.0, 3.5, 12.0), 0.0, Color32::WHITE);
         }
-        hud.text(Pos2::new(ix + 12.0, iy), Align2::LEFT_CENTER, if on { tr!("common.resume") } else { tr!("common.pause") }, font(14.0), Color32::WHITE);
+        hud.text(Pos2::new(ix + 12.0, iy), Align2::LEFT_CENTER, word, font(14.0), Color32::WHITE);
         if hov && lmb_down {
             view.pause_toggle = true;
         }
