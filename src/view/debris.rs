@@ -272,23 +272,31 @@ pub fn debris_visuals(
         if level == 0 {
             ec.insert(NotShadowCaster);
         }
-        // A mound piece (`rules.mound`): a static scatter of small chips round it, in the piece's own
-        // local space, so they stay put on it as it settles and are carried along if a later blast
-        // shoves or throws it like any other debris.
+        // A mound piece (`rules.mound`): a pile of slabs and lumps heaped round it, purely visual (never in the
+        // simulation: the pieces stay reclaimable and ridable as before). Children sit in the piece's local space
+        // (scaled with it), so they stay put on it as it settles and are carried along when a blast shoves or
+        // throws it. Pieces lean outward like debris tipped off a heap, and the heap is highest at the middle.
         if w.heap {
             let n: u32 = match settings.effects {
                 0 => 0,
-                1 => 4,
-                2 => 10,
-                _ => 16,
+                1 => 6,
+                2 => 14,
+                _ => 24,
             };
             for k in 0..n {
                 let a = hash(w.id, 20 + k) * std::f32::consts::TAU;
-                let r = 0.5 + hash(w.id, 40 + k) * 0.2;
-                let cs = 0.1 + hash(w.id, 60 + k) * 0.16;
-                let off = Vec3::new(a.cos() * r, (hash(w.id, 70 + k) - 0.3) * 0.3, a.sin() * r);
-                let rot = Quat::from_euler(EulerRot::YXZ, hash(w.id, 80 + k) * 6.28, (hash(w.id, 90 + k) - 0.5) * 0.6, (hash(w.id, 100 + k) - 0.5) * 0.6);
-                let mesh = assets.chunks[(w.id as usize + k as usize) % CHUNKS].clone();
+                let spread = hash(w.id, 40 + k).powf(0.7);
+                let r = 0.15 + spread * 0.75;
+                // Dome: highest near the middle, pieces sunk partly into the heap below.
+                let dome = (1.0 - spread).max(0.0) * 0.8;
+                let off = Vec3::new(a.cos() * r, dome * (0.6 + 0.4 * hash(w.id, 70 + k)) - 0.1, a.sin() * r);
+                // Tipped outward down the slope, with a random twist.
+                let slope = 0.25 + 0.5 * spread;
+                let rot = Quat::from_rotation_y(-a) * Quat::from_rotation_z(-slope) * Quat::from_rotation_y(hash(w.id, 80 + k) * 6.28);
+                let cs = 0.18 + hash(w.id, 60 + k) * 0.22;
+                // Slabs and shards (flat, broken) make up most of a pile; lumps the rest.
+                let kind = if hash(w.id, 100 + k) < 0.7 { LUMPS + (k as usize % SLABS) } else { k as usize % LUMPS };
+                let mesh = assets.chunks[kind % CHUNKS].clone();
                 let cmat = assets.mats[(w.id as usize + k as usize) % assets.mats.len()].clone();
                 let chip = commands.spawn((Mesh3d(mesh), MeshMaterial3d(cmat), Transform::from_translation(off).with_rotation(rot).with_scale(Vec3::splat(cs)), Visibility::Inherited, NotShadowCaster)).id();
                 commands.entity(e).add_child(chip);

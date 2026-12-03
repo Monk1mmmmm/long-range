@@ -3,6 +3,33 @@
 Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 (`scripts/release.sh` / `scripts/release.ps1` pick it up automatically).
 
+## v0.18.11
+
+Graphics
+- Mounds left by collapsed ruins look like the ruins: sooted concrete and brick, tinted by the ground under them, instead of a black disc of char. Chunks and running-bond brick show on the heap, and grass keeps off it.
+- Mounds have a visible pile of slabs and lumps heaped round their big pieces (high and ultra effects). Purely visual: units still drive over them and the pieces can still be reclaimed.
+
+## v0.18.10
+
+Fixes
+- Out of memory in long games on small graphics cards: unit textures no longer pile up per type/colour/wear (unused ones are freed after 60 s), GPU memory is taken in small 8-64 MiB blocks so freed memory is returned, model textures are at most 512 px under 3 GB of video memory and worn textures are skipped there. The GPU allocator is logged every 30 s (`LR_NOVRAMCAP=1` turns the cap off, `LR_VRAM_MB` overrides detection).
+- Ultra: vehicles (Commander, Crony...) no longer show speckles; their steel was partly read as glass mirror. Steel shine now fades in smoothly.
+- Ruins: the dark disc is no longer drawn under every destroyed building; the charred ground appears only when a ruin finally collapses into a mound, with a soft gradient edge.
+
+## v0.18.9
+
+Graphics memory
+- Video memory is read from the graphics card itself: DXGI on Windows, amdgpu sysfs or nvidia-smi on Linux. The registry is only a fallback. Cards whose registry entry was missing (AMD RX 5700 XT, GeForce GT 730) no longer skip the Ultra memory cap.
+- Video memory found for OpenGL adapters too (adapter names such as "GeForce GT 730/PCIe/SSE2").
+- Small video memory (under 3 GB): model textures at most 512 pixels a side, and no worn textures.
+- GPU memory is handed out in small blocks (8-64 MiB). Half-empty 256 MiB blocks no longer stay reserved.
+- Unit materials that no model uses any more are freed, and only after 60 s unused. Baked textures no longer pile up per unit type, colour and wear, which ran out of memory late in big games.
+- The GPU allocator is logged every 30 s with per-block usage.
+
+Fixes
+- Ruin meshes are reused while they are alive; normal maps are shared.
+- Mesh log no longer panics on meshes that exist only in the render world.
+
 ## v0.18.8
 
 Fixes
