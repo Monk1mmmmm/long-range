@@ -203,6 +203,9 @@ impl Settings {
 pub fn render_plugin(s: &Settings) -> bevy::render::RenderPlugin {
     use bevy::render::settings::{Backends, RenderCreation, WgpuSettings};
     let mut w = WgpuSettings::default();
+    // Small memory blocks (8-64 MiB instead of 128-256): a few long-lived textures left in a 256 MiB block kept it
+    // all reserved, so reserved video memory grew to twice what was in use over a long game (out of memory on 2 GB).
+    w.memory_hints = bevy::render::settings::MemoryHints::MemoryUsage;
     match s.effective_backend().as_str() {
         "vulkan" => w.backends = Some(Backends::VULKAN),
         "dx12" => w.backends = Some(Backends::DX12),

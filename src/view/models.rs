@@ -191,6 +191,8 @@ pub struct ModelCache {
     mats: HashMap<(DefId, u8, u8, u8), UnitMats>,
     /// Normal map of a unit type (by mip levels): the same for every owner colour and wear stage.
     normals: HashMap<(DefId, bool), Option<Handle<Image>>>,
+    /// Unit material sets found unused at the last `prune`: dropped if still unused at the next.
+    idle: std::collections::HashSet<(DefId, u8, u8, u8)>,
     /// `Settings::building_detail`, set every frame by `view::model_detail_sync`.
     pub detail: u8,
     /// Buildings with a low-poly version show it (building detail below high; set by `model_detail_sync`).
@@ -1320,6 +1322,8 @@ impl ModelCache {
         // Ultra: glass and metal are glossy and reflect the sky (`sky::env_light`).
         let shine = self.detail >= 3;
         let var = if shine { var | 0x40 } else { var };
+        // Too little video memory: no worn textures (one set per wear stage), damage shows on the HUD.
+        let wear = if crate::settings::vram_cap().is_some() { 0 } else { wear };
         if let Some(m) = self.mats.get(&(def, color, var, wear)) {
             return m.clone();
         }
@@ -1468,7 +1472,17 @@ impl ModelCache {
     pub fn prune(&mut self, used: &std::collections::HashSet<AssetId<StandardMaterial>>) {
         let (shiny, plain) = (&self.shiny, &self.plain);
         let live = |h: &Handle<StandardMaterial>| used.contains(&h.id()) || shiny.get(&h.id()).is_some_and(|s| used.contains(&s.id())) || plain.get(&h.id()).is_some_and(|p| used.contains(&p.id()));
-        self.mats.retain(|_, m| live(&m.normal) || live(&m.building));
+        // Dropped only when unused twice in a row: freeing and baking again leaves holes in video memory.
+        let idle = &mut self.idle;
+        self.mats.retain(|k, m| {
+            if live(&m.normal) || live(&m.building) {
+                idle.remove(k);
+                true
+            } else {
+                idle.insert(*k)
+            }
+        });
+        idle.retain(|k| self.mats.contains_key(k));
         self.flat.retain(|_, h| live(h));
         self.dim.retain(|_, h| used.contains(&h.id()));
         let mut keep: std::collections::HashSet<AssetId<StandardMaterial>> = used.clone();

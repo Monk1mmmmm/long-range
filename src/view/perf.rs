@@ -297,5 +297,8 @@ pub fn log_gpu_memory(device: bevy::ecs::system::Res<bevy::render::renderer::Ren
     let mut top: Vec<_> = by.into_iter().collect();
     top.sort_by(|a, b| b.1 .0.cmp(&a.1 .0).then(a.0.cmp(&b.0)));
     let top: Vec<String> = top.iter().take(5).map(|(n, (b, c))| format!("{n} x{c} {} MiB", b >> 20)).collect();
+    // Blocks as used/size MiB (a block kept by a few small allocations is wasted memory).
+    let blocks: Vec<String> = r.blocks.iter().map(|b| format!("{}/{}", r.allocations[b.allocations.clone()].iter().map(|a| a.size).sum::<u64>() >> 20, b.size >> 20)).collect();
+    info!("gpu blocks: {}", blocks.join(" "));
     info!("gpu memory: {} MiB in use, {} MiB reserved in {} blocks; biggest: {}", r.total_allocated_bytes >> 20, r.total_reserved_bytes >> 20, r.blocks.len(), top.join(", "));
 }

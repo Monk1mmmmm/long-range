@@ -1039,10 +1039,10 @@ impl Plugin for ViewPlugin {
     }
 }
 
-/// Every 10 s: unit materials (and their baked textures) no model uses any more are dropped (`ModelCache::prune`).
+/// Every 30 s: unit materials (and their baked textures) no model uses any more are dropped (`ModelCache::prune`).
 fn prune_unit_mats(time: Res<Time>, mut clock: Local<f32>, mut cache: ResMut<ModelCache>, parts: Query<&MeshMaterial3d<StandardMaterial>>) {
     *clock += time.delta_secs();
-    if *clock < 10.0 {
+    if *clock < 30.0 {
         return;
     }
     *clock = 0.0;
