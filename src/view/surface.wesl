@@ -244,6 +244,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         pbr_input.material.perceptual_roughness = mix(pbr_input.material.perceptual_roughness, 0.4, wet);
     }
 
+    // The ground as the map paints it (before any char), the base of a mound's rubble.
+    let ground_col = col;
+
     // Scorched ground: a crater-like decal, not a black disc. Red is char: darkest in the middle of a
     // blast, fading out smoothly (a gradient, the ground texture still showing through); green is the
     // earth the blast threw out and singed, a ring round it lighter than the char but still darker than
@@ -270,8 +273,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         pbr_input.material.perceptual_roughness = mix(pbr_input.material.perceptual_roughness, 1.0, max(core, ring));
     }
 
-    // Rubble mound (blue): a collapsed ruin's heap of broken stone and brick dust, grey-brown and
-    // flecked, with dark gaps between the pieces. Its own look, not char: the ground under it is untouched.
+    // Rubble mound (blue): the ruin of a destroyed building, the way `models::ruin_mat` burns a building's
+    // texture: concrete grey, sooted in blotches, with brick showing through, and dark gaps between the pieces.
+    // Tinted by the map's own ground, so desert rubble is tan, snow rubble pale, temperate rubble grey-brown.
     let rub = sc.b;
     if rub > 0.004 {
         var n1 = 0.5;
@@ -282,12 +286,13 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         }
         let r = saturate(rub * 1.5 + (n1 - 0.5) * 0.4 * (0.3 + rub));
         let cover = smoothstep(0.12, 0.7, r);
-        // Stone pieces (lighter) and brick dust (warmer) in a random mix; dark gaps where the fleck is low.
-        let stone = vec3<f32>(0.36, 0.34, 0.31) * (0.8 + 0.4 * n1);
-        let brick = vec3<f32>(0.40, 0.25, 0.17) * (0.8 + 0.4 * n2);
-        let piece = mix(stone, brick, smoothstep(0.45, 0.6, n2));
-        let gap = vec3<f32>(0.07, 0.06, 0.055);
-        let rubble = mix(gap, piece, smoothstep(0.35, 0.6, n2 * 0.6 + n1 * 0.4));
+        // Soot blotches, as `ruin_mat`: 0.3 + 0.7 * noise, broken up by finer noise.
+        let soot = 0.3 + 0.7 * n1 * (0.6 + 0.4 * n2);
+        let concrete = mix(ground_col * 0.6, vec3<f32>(0.46, 0.44, 0.42), 0.6);
+        let brick = vec3<f32>(0.42, 0.26, 0.18) * (0.8 + 0.4 * n2);
+        let chips = mix(concrete, brick, smoothstep(0.58, 0.72, n2) * 0.7);
+        let gap = vec3<f32>(0.06, 0.055, 0.05);
+        let rubble = mix(gap, chips * soot * (0.85 + 0.3 * n2), smoothstep(0.3, 0.55, n2 * 0.5 + n1 * 0.5));
         col = mix(col, rubble, cover * 0.95);
         pbr_input.material.perceptual_roughness = mix(pbr_input.material.perceptual_roughness, 0.97, cover);
     }
