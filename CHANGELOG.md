@@ -3,9 +3,10 @@
 Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 (`scripts/release.sh` / `scripts/release.ps1` pick it up automatically).
 
-## v0.18.7
+## v0.18.8
 
 Fixes
+- Graphics card memory is found on older NVIDIA drivers too (the registry stores it as spaced bytes; a GeForce GT 730 showed "unknown", so the Ultra cap did not apply and mesh memory ran out: "Out of Memory" crash).
 - Render scale 100%: the 3D view is drawn into an image like every other scale (on a GeForce GT 730 the 3D view stayed empty at exactly 100%, only the interface showed).
 - Main menu scroll area no longer stays cropped after the window is resized or the interface scale changes (menu cropped and scrollable although there was room).
 
