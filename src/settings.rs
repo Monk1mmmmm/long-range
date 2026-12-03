@@ -772,8 +772,11 @@ fn pick_vram(text: &str, name: &str) -> Option<u64> {
         } else if key == "HardwareInformation.qwMemorySize" || key == "HardwareInformation.MemorySize" {
             let v = match kind {
                 "REG_QWORD" | "REG_DWORD" => u64::from_str_radix(rest.trim_start_matches("0x"), 16).ok(),
-                // little-endian bytes as hex text
-                "REG_BINARY" => (0..rest.len() / 2).rev().try_fold(0u64, |a, i| Some(a.checked_mul(256)? + u64::from_str_radix(rest.get(i * 2..i * 2 + 2)?, 16).ok()?)),
+                // little-endian bytes as hex text, separated by spaces ("00 00 80 00 ...")
+                "REG_BINARY" => {
+                    let hex: String = rest.split_whitespace().collect();
+                    (0..hex.len() / 2).rev().try_fold(0u64, |a, i| Some(a.checked_mul(256)? + u64::from_str_radix(hex.get(i * 2..i * 2 + 2)?, 16).ok()?))
+                }
                 _ => None,
             };
             if let Some(v) = v {
@@ -1113,6 +1116,9 @@ mod tests {
         let t = "HKEY_LOCAL_MACHINE\\X\\0000\r\n    DriverDesc    REG_SZ    Intel(R) UHD Graphics\r\n    HardwareInformation.qwMemorySize    REG_QWORD    0x40000000\r\n\r\nHKEY_LOCAL_MACHINE\\X\\0001\r\n    DriverDesc    REG_SZ    NVIDIA GeForce GT 730\r\n    HardwareInformation.qwMemorySize    REG_BINARY    0000008000000000\r\n";
         assert_eq!(pick_vram(t, "NVIDIA GeForce GT 730/PCIe/SSE2"), Some(2048));
         assert_eq!(pick_vram(t, "Intel(R) UHD Graphics"), Some(1024));
+        // what `reg query` really prints: bytes separated by spaces (older NVIDIA drivers, REG_BINARY)
+        let real = "HKEY_LOCAL_MACHINE\\X\\0001\r\n    DriverDesc    REG_SZ    NVIDIA GeForce GT 730\r\n    HardwareInformation.MemorySize    REG_BINARY    00 00 00 80 00 00 00 00\r\n";
+        assert_eq!(pick_vram(real, "GeForce GT 730"), Some(2048));
     }
 
     /// A setting of the wrong type or an unknown one costs only itself.
