@@ -2,9 +2,9 @@
 //! and stretched over the window, so a weak GPU shades fewer pixels (its cost is mostly per pixel). The interface stays
 //! sharp: egui lives on its own camera (`UiCamera`) that always draws at the window's full size, on top.
 //!
-//! How: with a scale below 1 and a game running, the main camera gets an image of `scale x window` as its render
+//! How: with a game running, the main camera gets an image of `scale x window` as its render
 //! target (`render_scale_sync`), and `render_scale_paint` draws that image over the whole window as the bottom egui
-//! layer, with linear filtering. At scale 1 (or outside a game) the main camera draws to the window as it always did.
+//! layer, with linear filtering. Outside a game the main camera draws to the window.
 //! The HUD does its own projection from the window size, so the lower resolution changes nothing for picking and icons.
 use super::in_game;
 use super::terrain::MainCamera;
@@ -37,10 +37,12 @@ pub fn spawn_ui_camera(mut commands: Commands) {
     commands.spawn((Camera2d, Camera { order: 100, clear_color: ClearColorConfig::None, ..default() }, PrimaryEguiContext, UiCamera));
 }
 
-/// The scale in use: below 1 only while a game is shown.
+/// The scale in use: whenever a game is shown, 100% included. At 100% the 3D camera used to draw straight onto the
+/// window, sharing it with the interface camera; on a GeForce GT 730 (Windows, every backend) that showed nothing
+/// but the interface, while every scale below 100% (3D into an image) was fine. One full-size blit is cheap.
 pub fn wanted(settings: &Settings, in_game: bool) -> Option<f32> {
     let s = settings.render_scale.clamp(RENDER_SCALE.0, RENDER_SCALE.1);
-    (in_game && s < 0.99).then_some(s)
+    in_game.then_some(s)
 }
 
 #[allow(clippy::too_many_arguments)]
