@@ -18,10 +18,14 @@ use bevy::mesh::PrimitiveTopology;
 use bevy::prelude::*;
 
 /// Shapes of the chunks (medium and high effects): `LUMPS` rock-like lumps, then `SLABS` cracked slabs,
-/// then `SHARDS` tapering shards.
-pub const CHUNKS: usize = 10;
+/// then `BLOCKS` square-cut blocks (bricks, beams, chunks of wall), then `SHARDS` tapering shards.
+pub const CHUNKS: usize = 13;
 const LUMPS: usize = 4;
 const SLABS: usize = 3;
+const BLOCKS: usize = 3;
+/// Indices into `DebrisAssets::mats` of the brick-orange and pale-concrete materials (mound piles).
+const MAT_BRICK: usize = 4;
+const MAT_PALE: usize = 5;
 
 /// How far a resting piece sits in the ground, as a share of its height.
 const SOAK: f32 = 0.08;
@@ -56,6 +60,8 @@ impl DebrisAssets {
                 materials.add(mat(Color::srgb(0.33, 0.22, 0.15), 0.3)),
                 materials.add(mat(Color::srgb(0.16, 0.15, 0.15), 0.4)),
                 materials.add(mat(Color::srgb(0.46, 0.43, 0.39), 0.0)),
+                materials.add(mat(Color::srgb(0.66, 0.36, 0.16), 0.0)),
+                materials.add(mat(Color::srgb(0.6, 0.58, 0.55), 0.0)),
             ],
         }
     }
@@ -70,6 +76,8 @@ pub fn chunk_meshes() -> Vec<(Mesh, Vec<Vec3>)> {
                 lump(&mut rng)
             } else if k < LUMPS + SLABS {
                 slab(&mut rng)
+            } else if k < LUMPS + SLABS + BLOCKS {
+                block(&mut rng, k - LUMPS - SLABS)
             } else {
                 shard(&mut rng)
             };
@@ -128,6 +136,28 @@ fn slab(rng: &mut Rng) -> Vec<[Vec3; 3]> {
     // The bottom is smaller and offset: broken edges are bevelled, not square.
     let bottom: Vec<Vec3> = ring.iter().map(|&(x, z)| Vec3::new(x * rng.range(0.82, 0.98), -0.2, z * rng.range(0.82, 0.98))).collect();
     ring_solid(&top, &bottom, Vec3::new(rng.range(-0.04, 0.04), 0.24, rng.range(-0.04, 0.04)), Vec3::new(0.0, -0.2, 0.0))
+}
+
+/// A square-cut block with its corners jittered: `kind` 0 a brick, 1 a long beam, 2 a chunk of wall.
+fn block(rng: &mut Rng, kind: usize) -> Vec<[Vec3; 3]> {
+    let (sx, sy, sz) = match kind {
+        0 => (0.5, 0.26, 0.26),
+        1 => (1.0, 0.16, 0.3),
+        _ => (0.6, 0.5, 0.45),
+    };
+    let mut c = [Vec3::ZERO; 8];
+    for (i, p) in c.iter_mut().enumerate() {
+        let (x, y, z) = ((i & 1) as f32 - 0.5, ((i >> 1) & 1) as f32 - 0.5, ((i >> 2) & 1) as f32 - 0.5);
+        *p = Vec3::new(x * sx * rng.range(0.9, 1.05), y * sy * rng.range(0.9, 1.05), z * sz * rng.range(0.9, 1.05));
+    }
+    // Quads of the box (corner indices), each cut into two triangles.
+    let quads = [[0, 2, 6, 4], [1, 5, 7, 3], [0, 4, 5, 1], [2, 3, 7, 6], [0, 1, 3, 2], [4, 6, 7, 5]];
+    let mut out = vec![];
+    for q in quads {
+        out.push([c[q[0]], c[q[1]], c[q[2]]]);
+        out.push([c[q[0]], c[q[2]], c[q[3]]]);
+    }
+    out
 }
 
 /// A shard: a ragged base tapering to a smaller, shifted top, like a broken-off corner or beam end.
@@ -272,33 +302,43 @@ pub fn debris_visuals(
         if level == 0 {
             ec.insert(NotShadowCaster);
         }
-        // A mound piece (`rules.mound`): a pile of slabs and lumps heaped round it, purely visual (never in the
-        // simulation: the pieces stay reclaimable and ridable as before). Children sit in the piece's local space
-        // (scaled with it), so they stay put on it as it settles and are carried along when a blast shoves or
-        // throws it. Pieces lean outward like debris tipped off a heap, and the heap is highest at the middle.
+        // A mound piece (`rules.mound`): a pile of slabs, blocks and lumps heaped round it, purely visual (never
+        // in the simulation: the pieces stay reclaimable and ridable as before, and the pile sticks out over the
+        // heap without blocking anything). Children sit in the piece's local space (scaled with it), so they stay
+        // put on it as it settles and are carried along when a blast shoves or throws it. Highest near the middle,
+        // pieces tipped outward down the slope; most are slabs and orange brick, the rest grey concrete.
         if w.heap {
             let n: u32 = match settings.effects {
                 0 => 0,
-                1 => 6,
-                2 => 14,
-                _ => 24,
+                1 => 10,
+                2 => 20,
+                _ => 34,
             };
             for k in 0..n {
                 let a = hash(w.id, 20 + k) * std::f32::consts::TAU;
-                let spread = hash(w.id, 40 + k).powf(0.7);
-                let r = 0.15 + spread * 0.75;
-                // Dome: highest near the middle, pieces sunk partly into the heap below.
-                let dome = (1.0 - spread).max(0.0) * 0.8;
-                let off = Vec3::new(a.cos() * r, dome * (0.6 + 0.4 * hash(w.id, 70 + k)) - 0.1, a.sin() * r);
-                // Tipped outward down the slope, with a random twist.
-                let slope = 0.25 + 0.5 * spread;
-                let rot = Quat::from_rotation_y(-a) * Quat::from_rotation_z(-slope) * Quat::from_rotation_y(hash(w.id, 80 + k) * 6.28);
-                let cs = 0.18 + hash(w.id, 60 + k) * 0.22;
-                // Slabs and shards (flat, broken) make up most of a pile; lumps the rest.
-                let kind = if hash(w.id, 100 + k) < 0.7 { LUMPS + (k as usize % SLABS) } else { k as usize % LUMPS };
-                let mesh = assets.chunks[kind % CHUNKS].clone();
-                let cmat = assets.mats[(w.id as usize + k as usize) % assets.mats.len()].clone();
-                let chip = commands.spawn((Mesh3d(mesh), MeshMaterial3d(cmat), Transform::from_translation(off).with_rotation(rot).with_scale(Vec3::splat(cs)), Visibility::Inherited, NotShadowCaster)).id();
+                let spread = hash(w.id, 40 + k).powf(0.6);
+                let r = 0.1 + spread * 0.8;
+                let dome = (1.0 - spread) * 1.0 + (hash(w.id, 70 + k) - 0.3) * 0.6;
+                let off = Vec3::new(a.cos() * r, dome - 0.1, a.sin() * r);
+                let pick = hash(w.id, 100 + k);
+                let (kind, flat) = if pick < 0.35 {
+                    (LUMPS + (k as usize % SLABS), true)
+                } else if pick < 0.7 {
+                    (LUMPS + SLABS + (k as usize % BLOCKS), true)
+                } else if pick < 0.85 {
+                    (k as usize % LUMPS, false)
+                } else {
+                    (LUMPS + SLABS + BLOCKS + (k as usize % (CHUNKS - LUMPS - SLABS - BLOCKS)), false)
+                };
+                // Blocks are brick about half the time; slabs are pale concrete about as often.
+                let is_brick = kind >= LUMPS + SLABS && kind < LUMPS + SLABS + BLOCKS && hash(w.id, 120 + k) < 0.6;
+                let is_pale = kind < LUMPS + SLABS && kind >= LUMPS && hash(w.id, 130 + k) < 0.4;
+                let mat = if is_brick { MAT_BRICK } else if is_pale { MAT_PALE } else { (w.id as usize + k as usize) % MAT_BRICK };
+                // Slabs and blocks lean outward against the heap; lumps lie at any angle.
+                let slope = if flat { 0.3 + 0.6 * hash(w.id, 110 + k) } else { hash(w.id, 110 + k) * 0.8 };
+                let rot = Quat::from_rotation_y(-a) * Quat::from_rotation_z(-slope) * Quat::from_rotation_y(hash(w.id, 80 + k) * std::f32::consts::TAU);
+                let cs = 0.3 + hash(w.id, 60 + k) * 0.35;
+                let chip = commands.spawn((Mesh3d(assets.chunks[kind % CHUNKS].clone()), MeshMaterial3d(assets.mats[mat].clone()), Transform::from_translation(off).with_rotation(rot).with_scale(Vec3::splat(cs)), Visibility::Inherited, NotShadowCaster)).id();
                 commands.entity(e).add_child(chip);
             }
         }
