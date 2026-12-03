@@ -269,6 +269,33 @@ pub fn log_meshes(time: Res<Time>, meshes: Res<Assets<Mesh>>, mut clock: Local<f
         return;
     }
     *clock = 0.0;
-    let bytes: usize = meshes.iter().map(|(_, m)| m.get_vertex_buffer_size()).sum();
+    let bytes: usize = meshes.iter().filter(|(_, m)| m.asset_usage.contains(bevy::asset::RenderAssetUsages::MAIN_WORLD) && m.try_attribute_option(Mesh::ATTRIBUTE_POSITION).is_ok()).map(|(_, m)| m.get_vertex_buffer_size()).sum();
     info!("meshes: {} assets, {} MiB vertex data on the CPU side", meshes.len(), bytes >> 20);
+}
+
+/// Render world, always on: every 30 s a log line with what the GPU allocator holds (all allocations,
+/// the memory blocks reserved from the driver, and the five biggest kinds of allocation by name), so
+/// a crash log with "Out of Memory" shows what grew. Backends without a report (OpenGL) log nothing.
+pub fn log_gpu_memory(device: bevy::ecs::system::Res<bevy::render::renderer::RenderDevice>, mut last: bevy::ecs::system::Local<Option<std::time::Instant>>) {
+    let now = std::time::Instant::now();
+    match *last {
+        Some(t) if now.duration_since(t).as_secs() < 30 => return,
+        None => {
+            *last = Some(now);
+            return;
+        }
+        _ => {}
+    }
+    *last = Some(now);
+    let Some(r) = device.wgpu_device().generate_allocator_report() else { return };
+    let mut by: std::collections::HashMap<String, (u64, u32)> = Default::default();
+    for a in &r.allocations {
+        let e = by.entry(a.name.chars().take(48).collect()).or_default();
+        e.0 += a.size;
+        e.1 += 1;
+    }
+    let mut top: Vec<_> = by.into_iter().collect();
+    top.sort_by(|a, b| b.1 .0.cmp(&a.1 .0).then(a.0.cmp(&b.0)));
+    let top: Vec<String> = top.iter().take(5).map(|(n, (b, c))| format!("{n} x{c} {} MiB", b >> 20)).collect();
+    info!("gpu memory: {} MiB in use, {} MiB reserved in {} blocks; biggest: {}", r.total_allocated_bytes >> 20, r.total_reserved_bytes >> 20, r.blocks.len(), top.join(", "));
 }

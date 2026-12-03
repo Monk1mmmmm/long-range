@@ -1025,6 +1025,10 @@ impl Plugin for ViewPlugin {
                 .run_if(in_game),
         );
         app.add_systems(Update, perf::log_meshes.run_if(in_game));
+        app.add_systems(Update, prune_unit_mats.run_if(in_game));
+        if let Some(r) = app.get_sub_app_mut(bevy::render::RenderApp) {
+            r.add_systems(bevy::render::Render, perf::log_gpu_memory.in_set(bevy::render::RenderSystems::Cleanup));
+        }
         app.add_plugins(scale::plugin);
         app.add_systems(Update, sound::play_ui);
         app.add_systems(Update, sky::sky_sync.run_if(in_game));
@@ -1033,4 +1037,15 @@ impl Plugin for ViewPlugin {
         app.add_systems(Startup, cursor::take_over_from_egui);
         app.add_systems(PostUpdate, cursor::apply_cursor.after(bevy_egui::EguiPostUpdateSet::ProcessOutput));
     }
+}
+
+/// Every 10 s: unit materials (and their baked textures) no model uses any more are dropped (`ModelCache::prune`).
+fn prune_unit_mats(time: Res<Time>, mut clock: Local<f32>, mut cache: ResMut<ModelCache>, parts: Query<&MeshMaterial3d<StandardMaterial>>) {
+    *clock += time.delta_secs();
+    if *clock < 10.0 {
+        return;
+    }
+    *clock = 0.0;
+    let used: std::collections::HashSet<_> = parts.iter().map(|m| m.0.id()).collect();
+    cache.prune(&used);
 }
