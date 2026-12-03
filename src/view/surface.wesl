@@ -287,11 +287,11 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         let r = saturate(rub * 1.5 + (n1 - 0.5) * 0.4 * (0.3 + rub));
         let cover = smoothstep(0.12, 0.7, r);
         // Soot blotches, as `ruin_mat`: 0.3 + 0.7 * noise, broken up by finer noise.
-        let soot = 0.3 + 0.7 * n1 * (0.6 + 0.4 * n2);
-        let concrete = mix(ground_col * 0.6, vec3<f32>(0.46, 0.44, 0.42), 0.6);
-        let brick = vec3<f32>(0.42, 0.26, 0.18) * (0.8 + 0.4 * n2);
+        let soot = 0.18 + 0.82 * n1 * (0.5 + 0.5 * n2);
+        let concrete = mix(ground_col * 0.4, vec3<f32>(0.27, 0.26, 0.25), 0.6);
+        let brick = vec3<f32>(0.30, 0.18, 0.12) * (0.8 + 0.4 * n2);
         let chips = mix(concrete, brick, smoothstep(0.58, 0.72, n2) * 0.7);
-        let gap = vec3<f32>(0.06, 0.055, 0.05);
+        let gap = vec3<f32>(0.035, 0.032, 0.03);
         let rubble = mix(gap, chips * soot * (0.85 + 0.3 * n2), smoothstep(0.3, 0.55, n2 * 0.5 + n1 * 0.5));
         col = mix(col, rubble, cover * 0.95);
         pbr_input.material.perceptual_roughness = mix(pbr_input.material.perceptual_roughness, 0.97, cover);
