@@ -69,6 +69,11 @@ fn tile_scale(i: u32) -> f32 {
 // Texture slot `i` at world position `p` (rgb, height in alpha). A second, larger and turned
 // sample of the same texture modulates the first, which hides the tiling.
 // `detail` (0-1) is how much of the second sample shows; at 0 it is not fetched at all.
+// Cheap value hash of a 2D lattice point (rubble chunks and bricks; visual only).
+fn rhash(c: vec2<f32>) -> f32 {
+    return fract(sin(dot(c, vec2<f32>(127.1, 311.7))) * 43758.5453);
+}
+
 fn layer_sample(i: u32, p: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>, detail: f32) -> vec4<f32> {
     let s = 1.0 / max(tile_scale(i), 0.5);
     let a = textureSampleGrad(albedo, albedo_sampler, p * s, i, dx * s, dy * s);
@@ -273,9 +278,10 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         pbr_input.material.perceptual_roughness = mix(pbr_input.material.perceptual_roughness, 1.0, max(core, ring));
     }
 
-    // Rubble mound (blue): the ruin of a destroyed building, the way `models::ruin_mat` burns a building's
-    // texture: concrete grey, sooted in blotches, with brick showing through, and dark gaps between the pieces.
-    // Tinted by the map's own ground, so desert rubble is tan, snow rubble pale, temperate rubble grey-brown.
+    // Rubble mound (blue): the ruin of a destroyed building. Broken chunks of concrete (Voronoi cells, each
+    // its own tone, dark cracks between them) and brick pieces (a running bond with mortar), sooted in blotches
+    // as `models::ruin_mat` burns a building's texture. Tinted by the ground under it, so desert rubble is tan,
+    // snow rubble pale, temperate rubble grey-brown.
     let rub = sc.b;
     if rub > 0.004 {
         var n1 = 0.5;
@@ -286,13 +292,54 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         }
         let r = saturate(rub * 1.5 + (n1 - 0.5) * 0.4 * (0.3 + rub));
         let cover = smoothstep(0.12, 0.7, r);
-        // Soot blotches, as `ruin_mat`: 0.3 + 0.7 * noise, broken up by finer noise.
+
+        // Chunks: nearest and second-nearest jittered point of a cell grid (Voronoi). The gap between the two
+        // distances is the crack between two pieces.
+        let cq = p * 1.4;
+        let ci = floor(cq);
+        let cf = fract(cq);
+        var md = 9.0;
+        var ed = 9.0;
+        var mid = 0.0;
+        for (var yy = -1; yy <= 1; yy = yy + 1) {
+            for (var xx = -1; xx <= 1; xx = xx + 1) {
+                let o = vec2<f32>(f32(xx), f32(yy));
+                let cell = ci + o;
+                let jit = vec2<f32>(rhash(cell), rhash(cell + vec2<f32>(7.1, 3.3)));
+                let dd = distance(o + jit, cf);
+                if dd < md {
+                    ed = md;
+                    md = dd;
+                    mid = rhash(cell + vec2<f32>(1.7, 9.2));
+                } else if dd < ed {
+                    ed = dd;
+                }
+            }
+        }
+        let crack = smoothstep(0.0, 0.1, ed - md);
+
+        // Brick: a running bond (every other course offset by half a brick), mortar lines round each brick.
+        let bq = vec2<f32>(p.x * 1.6, p.y * 3.4);
+        let row = floor(bq.y);
+        let bx = fract(bq.x + 0.5 * (row - 2.0 * floor(row * 0.5)));
+        let by = fract(bq.y);
+        let bid = rhash(vec2<f32>(floor(bq.x + 0.5 * (row - 2.0 * floor(row * 0.5))), row));
+        let mortar = smoothstep(0.0, 0.07, min(bx, 1.0 - bx)) * smoothstep(0.0, 0.1, min(by, 1.0 - by));
+
+        // Which pieces are brick and which concrete: about half each, by the chunk's own number.
+        let brickness = smoothstep(0.42, 0.58, mid);
+        let concrete = ground_col * 0.4 * 0.4 + vec3<f32>(0.27, 0.26, 0.25) * 0.6;
+        let concrete_piece = concrete * (0.55 + 0.9 * mid) * (0.9 + 0.2 * n2);
+        let brick_col = vec3<f32>(0.30, 0.18, 0.12) * (0.7 + 0.6 * bid) * (0.85 + 0.3 * n2);
+        let mortar_col = vec3<f32>(0.14, 0.13, 0.12);
+        let brick_piece = mix(mortar_col, brick_col, mortar);
+        let piece = mix(concrete_piece, brick_piece, brickness);
+
+        // Soot blotches, as `ruin_mat`, and dark voids between pieces.
         let soot = 0.18 + 0.82 * n1 * (0.5 + 0.5 * n2);
-        let concrete = mix(ground_col * 0.4, vec3<f32>(0.27, 0.26, 0.25), 0.6);
-        let brick = vec3<f32>(0.30, 0.18, 0.12) * (0.8 + 0.4 * n2);
-        let chips = mix(concrete, brick, smoothstep(0.58, 0.72, n2) * 0.7);
-        let gap = vec3<f32>(0.035, 0.032, 0.03);
-        let rubble = mix(gap, chips * soot * (0.85 + 0.3 * n2), smoothstep(0.3, 0.55, n2 * 0.5 + n1 * 0.5));
+        let shaded = piece * soot * mix(0.25, 1.0, crack);
+        let void_col = vec3<f32>(0.035, 0.032, 0.03);
+        let rubble = mix(void_col, shaded, smoothstep(0.25, 0.5, n2 * 0.5 + n1 * 0.5 + 0.2 * (crack - 0.5)));
         col = mix(col, rubble, cover * 0.95);
         pbr_input.material.perceptual_roughness = mix(pbr_input.material.perceptual_roughness, 0.97, cover);
     }
