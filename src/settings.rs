@@ -371,6 +371,9 @@ mod linux_gl {
         if let Some(c) = w.constrained_limits.as_ref() {
             limits = limits.or_worse_values_from(c);
         }
+        // Bevy's SSAO compute shader cannot be translated to GLSL: it skips itself with fewer than 5 storage
+        // textures per stage (`render_plugin` asks for 4, but the adapter's own limits are used here).
+        limits.max_storage_textures_per_shader_stage = limits.max_storage_textures_per_shader_stage.min(4);
         let desc = wgpu::DeviceDescriptor {
             label: w.device_label.as_ref().map(AsRef::as_ref),
             required_features: features,
@@ -516,7 +519,14 @@ struct ReconfigureSurface(u32);
 /// is then lost and the game stopped drawing or went down. A minimised window shows nothing, so its
 /// swap chain simply keeps the size it had (restoring the window is then no resize either).
 /// If configuring fails anyway, it is tried again about once a second.
-fn keep_surface(mut commands: Commands, mut windows: Query<(Entity, &mut bevy::render::view::window::ExtractedWindow)>, mut last: Local<std::collections::HashMap<Entity, (u32, u32)>>, retry: Option<ResMut<ReconfigureSurface>>) {
+fn keep_surface(
+    mut commands: Commands,
+    mut windows: Query<(Entity, &mut bevy::render::view::window::ExtractedWindow)>,
+    mut last: Local<std::collections::HashMap<Entity, (u32, u32, u32)>>,
+    retry: Option<ResMut<ReconfigureSurface>>,
+    adapter: Option<Res<bevy::render::renderer::RenderAdapterInfo>>,
+) {
+    let gl = adapter.is_some_and(|a| a.backend == wgpu::Backend::Gl);
     let again = match retry {
         Some(mut r) => {
             r.0 += 1;
@@ -531,13 +541,25 @@ fn keep_surface(mut commands: Commands, mut windows: Query<(Entity, &mut bevy::r
     };
     for (e, mut w) in &mut windows {
         if w.physical_width <= 1 || w.physical_height <= 1 {
-            if let Some(&(width, height)) = last.get(&e) {
+            if let Some(&(width, height, _)) = last.get(&e) {
                 w.physical_width = width;
                 w.physical_height = height;
                 w.size_changed = false;
             }
         } else {
-            last.insert(e, (w.physical_width, w.physical_height));
+            // OpenGL: the window manager may resize the window right after it opens (the game asks for one
+            // size, a tiling or scaled desktop gives another). A swap chain configured while the X window
+            // still had its old size blits the picture shifted vertically (GL's origin is the bottom left):
+            // configure it once more when the size has been steady for a while.
+            let size = (w.physical_width, w.physical_height);
+            let frames = match last.get(&e) {
+                Some(&(width, height, n)) if (width, height) == size => n.saturating_add(1),
+                _ => 0,
+            };
+            if gl && frames == 30 {
+                w.size_changed = true;
+            }
+            last.insert(e, (size.0, size.1, frames));
         }
         if again {
             w.size_changed = true;

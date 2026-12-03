@@ -3,6 +3,13 @@
 Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 (`scripts/release.sh` / `scripts/release.ps1` pick it up automatically).
 
+## v0.18.6
+
+Fixes
+- Ground no longer fails on OpenGL graphics cards that allow only 16 textures per shader (older Intel laptops): road textures share one array, so the terrain shader needs 16 instead of 18 ("Too many bindings of type SampledTextures").
+- OpenGL on Linux: the ambient-occlusion shader that cannot compile there is no longer attempted (storage texture limit applied on this path too).
+- OpenGL: the window's swap chain is configured once more after its size has been steady for a moment, in case the desktop resized the window right after start-up (interface shifted up and down).
+
 ## v0.18.5
 
 Performance
