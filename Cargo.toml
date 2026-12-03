@@ -36,6 +36,8 @@ embed-resource = "3"
 # Windows: the window's title bar and taskbar icon (settings::add_window_icon). Same winit as Bevy's.
 [target.'cfg(windows)'.dependencies]
 winit = { version = "0.30", default-features = false }
+# Video memory of the GPU (settings::dxgi_vram_mb). Already in the lock file through Bevy.
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common"] }
 
 # Linux OpenGL: an X11 display for the renderer (settings::linux_gl). Same x11-dl as winit's.
 [target.'cfg(target_os = "linux")'.dependencies]

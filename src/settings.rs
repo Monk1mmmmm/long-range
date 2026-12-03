@@ -731,8 +731,38 @@ fn probe_vram(name: &str) {
     }
 }
 
+/// Video memory of the adapter `name` as DXGI reports it (every vendor, no registry parsing); the
+/// registry is only the fallback.
 #[cfg(windows)]
 fn windows_vram_mb(name: &str) -> Option<u64> {
+    dxgi_vram_mb(name).filter(|&m| m > 0).or_else(|| registry_vram_mb(name))
+}
+
+/// DXGI: the dedicated video memory of the adapter whose description matches `name`.
+#[cfg(windows)]
+fn dxgi_vram_mb(name: &str) -> Option<u64> {
+    use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIFactory1};
+    let want = name.trim().to_lowercase();
+    if want.is_empty() {
+        return None;
+    }
+    unsafe {
+        let factory: IDXGIFactory1 = CreateDXGIFactory1().ok()?;
+        for i in 0u32.. {
+            let Ok(adapter) = factory.EnumAdapters1(i) else { break };
+            let Ok(desc) = adapter.GetDesc1() else { continue };
+            let end = desc.Description.iter().position(|&c| c == 0).unwrap_or(desc.Description.len());
+            let d = String::from_utf16_lossy(&desc.Description[..end]).trim().to_lowercase();
+            if !d.is_empty() && (want.contains(&d) || d.contains(&want)) {
+                return Some(desc.DedicatedVideoMemory as u64 / (1024 * 1024));
+            }
+        }
+    }
+    None
+}
+
+#[cfg(windows)]
+fn registry_vram_mb(name: &str) -> Option<u64> {
     use std::os::windows::process::CommandExt;
     let out = std::process::Command::new("reg")
         .args(["query", r"HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11cd-be10-08002be10318}", "/s"])
