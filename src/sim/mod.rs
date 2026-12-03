@@ -608,6 +608,8 @@ pub const FX_DEBRIS: u8 = 3;
 /// A building fell or its ruin broke down into a mound (always next to an `FX_DEATH`, which draws the blast): the
 /// view throws loose chips from it (`view::rubble`, high effects). Never drawn by itself.
 pub const FX_COLLAPSE: u8 = 4;
+/// A ruin's last collapse: the mound is raised here (the view chars the ground under it). Only this, never a standing ruin.
+pub const FX_MOUND: u8 = 5;
 
 #[derive(Clone, Copy, Serialize, Deserialize, Debug)]
 pub struct Fx {

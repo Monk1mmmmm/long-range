@@ -209,7 +209,8 @@ impl SurfaceView {
                 if d >= 1.0 {
                     continue;
                 }
-                let f = (1.0 - d.powi(4)).powf(0.8) * 0.97;
+                // A gradient reaching the whole way out (no plateau with a rim): ragged edge from the shader's noise.
+                let f = (1.0 - d * d).powi(2) * 0.9;
                 let c = &mut self.burn[(y as usize * self.side.0 + x as usize) * 2];
                 *c = (*c as f32 + (255.0 - *c as f32) * f).min(255.0) as u8;
             }
