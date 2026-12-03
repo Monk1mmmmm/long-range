@@ -3,6 +3,12 @@
 Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 (`scripts/release.sh` / `scripts/release.ps1` pick it up automatically).
 
+## v0.18.11
+
+Graphics
+- Mounds left by collapsed ruins look like the ruins: sooted concrete and brick, tinted by the ground under them, instead of a black disc of char. Chunks and running-bond brick show on the heap, and grass keeps off it.
+- Mounds have a visible pile of slabs and lumps heaped round their big pieces (high and ultra effects). Purely visual: units still drive over them and the pieces can still be reclaimed.
+
 ## v0.18.10
 
 Fixes
