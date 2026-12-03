@@ -118,8 +118,9 @@ pub struct SurfaceView {
     masks: Handle<Image>,
     roads: Handle<Image>,
     scorch: Handle<Image>,
-    /// Scorch map on the CPU, two bytes per texel (0 = untouched): char (dark, strongest at the
-    /// centre of a blast) and churned earth (the ring round it: lighter than the char, darker than the ground).
+    /// Scorch map on the CPU, four bytes per texel (0 = untouched): char (dark, strongest at the
+    /// centre of a blast), churned earth (the ring round it: lighter than the char, darker than the ground)
+    /// and rubble cover of a mound (blue; the ground under it is not charred).
     burn: Vec<u8>,
     /// Counts the uploads of the scorch map (materials sampling it refresh their bind group then).
     pub burn_gen: u32,
@@ -150,14 +151,16 @@ pub struct SurfaceView {
 }
 
 impl SurfaceView {
-    /// The scorch map texture (char in red, singed churned earth in green).
+    /// The scorch map texture (char in red, singed churned earth in green, rubble mound cover in blue).
     pub fn scorch(&self) -> Handle<Image> {
         self.scorch.clone()
     }
     // rocks are kept off roads and sidewalks (`scatter_features`, `clear_features_on_roads`, `Road::reach`). **Scorch**: blasts and deaths near the
     // ground darken view-side map (`SurfaceView::burn` from `fx::spawn_fx`, also unseen ones), permanent, lost when the
-    // view restarts. Two channels: R char (darkest at centre, gradient), G singed ring round it (darker than
-    // ground, lighter than char); grass shader reads same texture. Editor: Ground section (layer list, kind, tile size, Auto paint by biome; Paint tool: left adds the
+    // view restarts. Channels: R char (darkest at centre, gradient), G singed ring round it (darker than
+    // ground, lighter than char); grass shader reads same texture. B: rubble of a collapsed ruin's mound (`burn_mound`):
+    // broken stone and brick dust, not char, so a mound reads as rubble and the ground round it stays as it is.
+    // Editor: Ground section (layer list, kind, tile size, Auto paint by biome; Paint tool: left adds the
     // selected layer, right removes it, on layer 0 it clears all layers above; Road tool: left adds points, right finishes
     // or deletes road under pointer). `--generate` towns get paving/gravel around buildings and asphalt roads.
     /// Darkens the ground around `p` after a blast of size `size` (about its radius).
@@ -183,7 +186,7 @@ impl SurfaceView {
                 let dc = d / 0.65;
                 let char_f = if dc < 1.0 { (1.0 - dc * dc).powf(1.5) * strength } else { 0.0 };
                 let ring_f = (-((d - 0.72) / 0.2).powi(2)).exp() * strength * 0.9 * (1.0 - d.powi(6));
-                let k = (y as usize * self.side.0 + x as usize) * 2;
+                let k = (y as usize * self.side.0 + x as usize) * 4;
                 for (j, f) in [(k, char_f), (k + 1, ring_f)] {
                     let c = &mut self.burn[j];
                     *c = (*c as f32 + (255.0 - *c as f32) * f).min(255.0) as u8;
@@ -193,7 +196,8 @@ impl SurfaceView {
         self.burn_dirty = true;
     }
 
-    /// Chars a whole rubble mound: nearly black over the disc of radius `r`, a soft edge, no singed ring.
+    /// Covers a rubble mound with rubble over the disc of radius `r` (blue channel: the shader shows broken
+    /// stone and brick dust there), a soft edge. Leaves the char and the singed ring alone.
     pub fn burn_mound(&mut self, p: Vec2, r: f32) {
         let r = r.clamp(1.0, 14.0);
         let k = BURN_PER_UNIT;
@@ -209,8 +213,9 @@ impl SurfaceView {
                 if d >= 1.0 {
                     continue;
                 }
-                let f = (1.0 - d.powi(4)).powf(0.8) * 0.97;
-                let c = &mut self.burn[(y as usize * self.side.0 + x as usize) * 2];
+                // A gradient reaching the whole way out (no plateau with a rim): ragged edge from the shader's noise.
+                let f = (1.0 - d * d).powi(2) * 0.9;
+                let c = &mut self.burn[(y as usize * self.side.0 + x as usize) * 4 + 2];
                 *c = (*c as f32 + (255.0 - *c as f32) * f).min(255.0) as u8;
             }
         }
@@ -382,7 +387,7 @@ fn track_image(side: (usize, usize), track: &[u8]) -> Image {
 }
 
 fn scorch_image(side: (usize, usize), burn: &[u8]) -> Image {
-    let mut img = Image::new(Extent3d { width: side.0 as u32, height: side.1 as u32, depth_or_array_layers: 1 }, TextureDimension::D2, burn.to_vec(), TextureFormat::Rg8Unorm, RenderAssetUsages::RENDER_WORLD);
+    let mut img = Image::new(Extent3d { width: side.0 as u32, height: side.1 as u32, depth_or_array_layers: 1 }, TextureDimension::D2, burn.to_vec(), TextureFormat::Rgba8Unorm, RenderAssetUsages::RENDER_WORLD);
     img.sampler = sampler(false, false);
     img
 }
@@ -390,7 +395,7 @@ fn scorch_image(side: (usize, usize), burn: &[u8]) -> Image {
 impl SurfaceView {
     fn new(map: &MapData, images: &mut Assets<Image>, mats: &mut Assets<SurfaceMaterial>, cache: &mut TextureCache) -> SurfaceView {
         let side = (((map.world_x() * BURN_PER_UNIT).round() as usize).max(1), ((map.world_z() * BURN_PER_UNIT).round() as usize).max(1));
-        let burn = vec![0u8; side.0 * side.1 * 2];
+        let burn = vec![0u8; side.0 * side.1 * 4];
         let albedo = images.add(albedo_image(map, cache));
         let masks = images.add(mask_image(map));
         let roads = images.add(road_image(map));
