@@ -51,8 +51,8 @@ fn vertex(vertex_in: Vertex) -> VertexOutput {
     // How much of the blade shows: distance thinning, camera height, scorch.
     let d = distance(wp.xz, params.focus.xy);
     var grow = saturate((density(d) * params.focus.z - rank) / 0.06);
-    let sc = textureSampleLevel(scorch, scorch_sampler, v.uv, 0.0).rg;
-    let burnt = max(sc.r, sc.g * 0.85);
+    let sc = textureSampleLevel(scorch, scorch_sampler, v.uv, 0.0).rgb;
+    let burnt = max(max(sc.r, sc.g * 0.85), sc.b * 0.9);
     grow = grow * (1.0 - smoothstep(0.1, 0.32, burnt));
     // Shrink towards the root and sink a little below the ground when gone, so a hidden blade is
     // never a sliver lying on the terrain.

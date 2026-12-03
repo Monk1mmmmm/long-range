@@ -249,7 +249,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // earth the blast threw out and singed, a ring round it lighter than the char but still darker than
     // the untouched ground. Noise from the ground's own height
     // texture breaks both edges into ragged flecks.
-    let sc = textureSampleLevel(scorch, scorch_sampler, uv, 0.0).rg * inside;
+    let sc = textureSampleLevel(scorch, scorch_sampler, uv, 0.0).rgb * inside;
     let s = sc.r;
     if s > 0.004 || sc.g > 0.004 {
         var n1 = 0.5;
@@ -268,6 +268,28 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         col = mix(col, dust, ring * 0.85);
         col = mix(col, charred, core * 0.94);
         pbr_input.material.perceptual_roughness = mix(pbr_input.material.perceptual_roughness, 1.0, max(core, ring));
+    }
+
+    // Rubble mound (blue): a collapsed ruin's heap of broken stone and brick dust, grey-brown and
+    // flecked, with dark gaps between the pieces. Its own look, not char: the ground under it is untouched.
+    let rub = sc.b;
+    if rub > 0.004 {
+        var n1 = 0.5;
+        var n2 = 0.5;
+        if near {
+            n1 = textureSampleGrad(albedo, albedo_sampler, p * 0.6 + vec2<f32>(0.53, 0.19), 0u, dx * 0.6, dy * 0.6).a;
+            n2 = textureSampleGrad(albedo, albedo_sampler, p * 2.4 + vec2<f32>(0.07, 0.61), 0u, dx * 2.4, dy * 2.4).a;
+        }
+        let r = saturate(rub * 1.5 + (n1 - 0.5) * 0.4 * (0.3 + rub));
+        let cover = smoothstep(0.12, 0.7, r);
+        // Stone pieces (lighter) and brick dust (warmer) in a random mix; dark gaps where the fleck is low.
+        let stone = vec3<f32>(0.36, 0.34, 0.31) * (0.8 + 0.4 * n1);
+        let brick = vec3<f32>(0.40, 0.25, 0.17) * (0.8 + 0.4 * n2);
+        let piece = mix(stone, brick, smoothstep(0.45, 0.6, n2));
+        let gap = vec3<f32>(0.07, 0.06, 0.055);
+        let rubble = mix(gap, piece, smoothstep(0.35, 0.6, n2 * 0.6 + n1 * 0.4));
+        col = mix(col, rubble, cover * 0.95);
+        pbr_input.material.perceptual_roughness = mix(pbr_input.material.perceptual_roughness, 0.97, cover);
     }
 
     // Weather. Rain darkens the ground and makes it shine; snow covers the flat ground (thinner on
