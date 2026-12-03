@@ -721,7 +721,7 @@ pub fn cap_to_vram(s: &mut Settings) {
 /// Finds the video memory of the adapter `name` (Windows: the display adapters in the registry; other
 /// systems report none, so no cap) and logs it.
 fn probe_vram(name: &str) {
-    let mb = if let Ok(v) = std::env::var("LR_VRAM_MB") { v.parse().ok() } else { windows_vram_mb(name) };
+    let mb = if let Ok(v) = std::env::var("LR_VRAM_MB") { v.parse().ok() } else { gpu_vram_mb(name) };
     match mb {
         Some(m) => {
             VRAM_MB.store(m, std::sync::atomic::Ordering::Relaxed);
@@ -733,6 +733,53 @@ fn probe_vram(name: &str) {
 
 /// Video memory of the adapter `name` as DXGI reports it (every vendor, no registry parsing); the
 /// registry is only the fallback.
+/// Video memory of the GPU `name` on this system, if the system tells us.
+fn gpu_vram_mb(name: &str) -> Option<u64> {
+    #[cfg(windows)]
+    {
+        windows_vram_mb(name)
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let _ = name; // Linux: the largest discrete card (amdgpu sysfs, then NVIDIA's nvidia-smi)
+        linux_vram_mb()
+    }
+    #[cfg(not(any(windows, target_os = "linux")))]
+    {
+        let _ = name;
+        None
+    }
+}
+
+/// Linux, native: the largest VRAM of an amdgpu card (sysfs), else of an NVIDIA card (nvidia-smi).
+/// WSL and integrated GPUs without such files report nothing.
+#[cfg(target_os = "linux")]
+fn linux_vram_mb() -> Option<u64> {
+    let amd = std::fs::read_dir("/sys/class/drm")
+        .ok()?
+        .flatten()
+        .filter_map(|e| std::fs::read_to_string(e.path().join("device/mem_info_vram_total")).ok())
+        .filter_map(|s| s.trim().parse::<u64>().ok())
+        .map(|bytes| bytes / (1024 * 1024))
+        .max();
+    amd.or_else(nvidia_vram_mb)
+}
+
+#[cfg(target_os = "linux")]
+fn nvidia_vram_mb() -> Option<u64> {
+    let out = std::process::Command::new("nvidia-smi")
+        .args(["--query-gpu=memory.total", "--format=csv,noheader,nounits"])
+        .output()
+        .ok()?;
+    pick_nvidia_vram(&String::from_utf8_lossy(&out.stdout))
+}
+
+/// From `nvidia-smi --format=csv,noheader,nounits` output (MB per GPU, one line each): the largest.
+#[cfg(any(target_os = "linux", test))]
+fn pick_nvidia_vram(text: &str) -> Option<u64> {
+    text.lines().filter_map(|l| l.trim().parse::<u64>().ok()).max()
+}
+
 #[cfg(windows)]
 fn windows_vram_mb(name: &str) -> Option<u64> {
     dxgi_vram_mb(name).filter(|&m| m > 0).or_else(|| registry_vram_mb(name))
@@ -1140,6 +1187,14 @@ pub struct StartSettings(pub Settings);
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn nvidia_smi_lines_pick_largest() {
+        assert_eq!(pick_nvidia_vram("8192\n"), Some(8192));
+        assert_eq!(pick_nvidia_vram("2048\r\n8192\r\n"), Some(8192));
+        assert_eq!(pick_nvidia_vram(""), None);
+        assert_eq!(pick_nvidia_vram("No devices were found\n"), None);
+    }
 
     #[test]
     fn vram_from_registry_text() {
