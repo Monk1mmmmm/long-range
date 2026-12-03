@@ -10,6 +10,20 @@ Fixes
 - Ultra: vehicles (Commander, Crony...) no longer show speckles; their steel was partly read as glass mirror. Steel shine now fades in smoothly.
 - Ruins: the dark disc is no longer drawn under every destroyed building; the charred ground appears only when a ruin finally collapses into a mound, with a soft gradient edge.
 
+## v0.18.9
+
+Graphics memory
+- Video memory is read from the graphics card itself: DXGI on Windows, amdgpu sysfs or nvidia-smi on Linux. The registry is only a fallback. Cards whose registry entry was missing (AMD RX 5700 XT, GeForce GT 730) no longer skip the Ultra memory cap.
+- Video memory found for OpenGL adapters too (adapter names such as "GeForce GT 730/PCIe/SSE2").
+- Small video memory (under 3 GB): model textures at most 512 pixels a side, and no worn textures.
+- GPU memory is handed out in small blocks (8-64 MiB). Half-empty 256 MiB blocks no longer stay reserved.
+- Unit materials that no model uses any more are freed, and only after 60 s unused. Baked textures no longer pile up per unit type, colour and wear, which ran out of memory late in big games.
+- The GPU allocator is logged every 30 s with per-block usage.
+
+Fixes
+- Ruin meshes are reused while they are alive; normal maps are shared.
+- Mesh log no longer panics on meshes that exist only in the render world.
+
 ## v0.18.8
 
 Fixes
