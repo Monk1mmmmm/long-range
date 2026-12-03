@@ -2265,9 +2265,14 @@ fn menu_ui(world: &mut World) {
     let right_w = lobby_w - 36.0 - left_w;
     let pic = ((right_w - 20.0).min(lobby_h * 0.6) * 0.45).max(160.0);
     let list_h = (lobby_h - pic - 100.0).max(300.0);
-    egui::Area::new(egui::Id::new("menu")).anchor(egui::Align2::CENTER_TOP, [0.0, 20.0]).show(&ctx, |ui| {
-        // Scrolls when the screen is too short for the menu (large interface scale, small window).
-        egui::ScrollArea::vertical().max_height((screen.height() - 30.0).max(100.0)).auto_shrink([true, true]).show(ui, |ui| {
+    // An area forced to the whole window's size: an Area's room is its own size from the last frame, so a
+    // scroll area inside it stayed as short as the window was in the first frames (menu cropped, scrollable) after
+    // the window or the interface scale changed. Scrolls when the screen is too short for the menu.
+    egui::Area::new(egui::Id::new("menu")).fixed_pos(screen.min).constrain(false).show(&ctx, |ui| {
+        ui.set_min_size(screen.size());
+        ui.set_max_size(screen.size());
+        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+            ui.add_space(20.0);
         ui.vertical_centered(|ui| {
             let lobby = matches!(app.screen, Screen::HostLobby(_) | Screen::ClientLobby(_) | Screen::Browse(_) | Screen::Replays(_));
             ui.set_max_width(if lobby { lobby_w } else { 560.0 });
