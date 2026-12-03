@@ -189,6 +189,10 @@ pub struct ModelCache {
     models: HashMap<(DefId, bool), Model>,
     /// Per type, owner colour, variant and wear stage (`WEAR_STAGES`).
     mats: HashMap<(DefId, u8, u8, u8), UnitMats>,
+    /// Normal map of a unit type (by mip levels): the same for every owner colour and wear stage.
+    normals: HashMap<(DefId, bool), Option<Handle<Image>>>,
+    /// Unit material sets found unused at the last `prune`: dropped if still unused at the next.
+    idle: std::collections::HashSet<(DefId, u8, u8, u8)>,
     /// `Settings::building_detail`, set every frame by `view::model_detail_sync`.
     pub detail: u8,
     /// Buildings with a low-poly version show it (building detail below high; set by `model_detail_sync`).
@@ -196,6 +200,9 @@ pub struct ModelCache {
     /// Seed of the building about to be spawned (its unit id): at high detail it picks the variant.
     pub variant: u32,
     ruins: HashMap<(DefId, u8), Vec<Ruined>>,
+    /// Every ruin shape still alive on the map, by weak handles: a shape dropped from `ruins` is found again here
+    /// instead of being made a second time (copies piled up in video memory while ruins held the old ones).
+    ruins_alive: HashMap<(DefId, u8), Vec<Option<Option<AssetId<Mesh>>>>>,
     ruin_mats: HashMap<(DefId, bool), Handle<StandardMaterial>>,
     /// The map's theme (`set_theme`).
     pub theme: Theme,
@@ -357,8 +364,17 @@ fn read_anim(a: gltf::Animation, kind: AnimKind, blob: &[u8], parts: &[ModelPart
     Some(Arc::new(anim))
 }
 
+/// Model textures, at most 512 texels a side on cards with too little video memory for Ultra
+/// (`settings::vram_cap`): a quarter of the memory, the difference hard to see at RTS zoom.
 fn read_rgba(rel: &str) -> Option<image::RgbaImage> {
-    image::open(asset_root().join(rel)).ok().map(|i| i.into_rgba8())
+    let img = image::open(asset_root().join(rel)).ok()?.into_rgba8();
+    const SMALL: u32 = 512;
+    if crate::settings::vram_cap().is_some() && img.width().max(img.height()) > SMALL {
+        let k = SMALL as f32 / img.width().max(img.height()) as f32;
+        let (w, h) = (((img.width() as f32 * k) as u32).max(1), ((img.height() as f32 * k) as u32).max(1));
+        return Some(image::imageops::resize(&img, w, h, image::imageops::FilterType::Triangle));
+    }
+    Some(img)
 }
 
 fn to_image(img: &image::RgbaImage, srgb: bool) -> Image {
@@ -1154,8 +1170,10 @@ impl ModelCache {
             self.theme = Theme::load(name);
             self.theme_name = Some(name.to_string());
             self.mats.clear();
+            self.normals.clear();
             self.ruin_mats.clear();
             self.ruins.clear();
+            self.ruins_alive.clear();
             self.detailed.clear();
         }
     }
@@ -1304,6 +1322,8 @@ impl ModelCache {
         // Ultra: glass and metal are glossy and reflect the sky (`sky::env_light`).
         let shine = self.detail >= 3;
         let var = if shine { var | 0x40 } else { var };
+        // Too little video memory: no worn textures (one set per wear stage), damage shows on the HUD.
+        let wear = if crate::settings::vram_cap().is_some() { 0 } else { wear };
         if let Some(m) = self.mats.get(&(def, color, var, wear)) {
             return m.clone();
         }
@@ -1413,7 +1433,11 @@ impl ModelCache {
             }
             tex = Some(images.add(if high { to_image_mips(&albedo, true) } else { to_image(&albedo, true) }));
         }
-        let normal = md.normal.as_deref().filter(|_| !low).and_then(read_rgba).map(|n| images.add(if high { to_image_mips(&n, false) } else { to_image(&n, false) }));
+        let normal = if low {
+            None
+        } else {
+            self.normals.entry((def, high)).or_insert_with(|| md.normal.as_deref().and_then(read_rgba).map(|n| images.add(if high { to_image_mips(&n, false) } else { to_image(&n, false) }))).clone()
+        };
         let base = StandardMaterial {
             base_color: if tex.is_some() { Color::WHITE } else { Color::srgb(rgb[0], rgb[1], rgb[2]) },
             base_color_texture: tex.clone(),
@@ -1439,6 +1463,33 @@ impl ModelCache {
         let m = UnitMats { normal, building: materials.add(building) };
         self.mats.insert((def, color, var, wear), m.clone());
         m
+    }
+
+    /// Forgets unit materials no model shows any more (`used`: every material on an entity), so their
+    /// baked textures leave video memory. One textured set per unit type, owner colour, variant and wear
+    /// stage was kept for the whole game: a 10-player game on a town map piled up gigabytes of them
+    /// ("Out of Memory" on 2 GB cards, a slowdown well before). Made again if needed.
+    pub fn prune(&mut self, used: &std::collections::HashSet<AssetId<StandardMaterial>>) {
+        let (shiny, plain) = (&self.shiny, &self.plain);
+        let live = |h: &Handle<StandardMaterial>| used.contains(&h.id()) || shiny.get(&h.id()).is_some_and(|s| used.contains(&s.id())) || plain.get(&h.id()).is_some_and(|p| used.contains(&p.id()));
+        // Dropped only when unused twice in a row: freeing and baking again leaves holes in video memory.
+        let idle = &mut self.idle;
+        self.mats.retain(|k, m| {
+            if live(&m.normal) || live(&m.building) {
+                idle.remove(k);
+                true
+            } else {
+                idle.insert(*k)
+            }
+        });
+        idle.retain(|k| self.mats.contains_key(k));
+        self.flat.retain(|_, h| live(h));
+        self.dim.retain(|_, h| used.contains(&h.id()));
+        let mut keep: std::collections::HashSet<AssetId<StandardMaterial>> = used.clone();
+        keep.extend(self.mats.values().flat_map(|m| [m.normal.id(), m.building.id()]));
+        keep.extend(self.flat.values().map(|h| h.id()));
+        self.shiny.retain(|k, v| keep.contains(k) || keep.contains(&v.id()));
+        self.plain.retain(|k, v| keep.contains(k) || keep.contains(&v.id()));
     }
 
     /// Registers a plain material and its glossy close-up version; returns the one to show now.
@@ -1587,6 +1638,22 @@ pub fn spawn_ruin(commands: &mut Commands, cache: &mut ModelCache, defs: &Defs, 
         if cache.ruins.len() >= RUIN_CACHE_MAX {
             cache.ruins.clear();
         }
+        // A shape some ruin on the map still shows is reused, not made again.
+        let again: Option<Vec<Ruined>> = cache.ruins_alive.get(&key).and_then(|v| {
+            v.iter()
+                .map(|r| match r {
+                    // Some(Some(id)): a mesh; Some(None): broken off and gone; None: the whole part.
+                    Some(Some(id)) => meshes.get_strong_handle(*id).map(Ruined::Mesh),
+                    Some(None) => Some(Ruined::Gone),
+                    None => Some(Ruined::Whole),
+                })
+                .collect()
+        });
+        if let Some(v) = again {
+            cache.ruins.insert(key, v);
+        }
+    }
+    if !cache.ruins.contains_key(&key) {
         // Matrix of every part into model space, and the model's bounds there.
         let mut gts: Vec<Mat4> = Vec::with_capacity(model.parts.len());
         for p in &model.parts {
@@ -1624,6 +1691,17 @@ pub fn spawn_ruin(commands: &mut Commands, cache: &mut ModelCache, defs: &Defs, 
                 })
                 .collect()
         };
+        let weak = made.iter().map(|r| match r {
+            Ruined::Mesh(h) => Some(Some(h.id())),
+            Ruined::Gone => Some(None),
+            Ruined::Whole => None,
+        });
+        if cache.ruins_alive.len() > 4 * RUIN_CACHE_MAX {
+            // Forget shapes nobody shows any more.
+            cache.ruins_alive.retain(|_, v| v.iter().any(|r| matches!(r, Some(Some(id)) if meshes.contains(*id))));
+        }
+        let weak: Vec<_> = weak.collect();
+        cache.ruins_alive.insert(key, weak);
         cache.ruins.insert(key, made);
     }
     let ruined = cache.ruins[&key].clone();

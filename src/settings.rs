@@ -203,6 +203,9 @@ impl Settings {
 pub fn render_plugin(s: &Settings) -> bevy::render::RenderPlugin {
     use bevy::render::settings::{Backends, RenderCreation, WgpuSettings};
     let mut w = WgpuSettings::default();
+    // Small memory blocks (8-64 MiB instead of 128-256): a few long-lived textures left in a 256 MiB block kept it
+    // all reserved, so reserved video memory grew to twice what was in use over a long game (out of memory on 2 GB).
+    w.memory_hints = bevy::render::settings::MemoryHints::MemoryUsage;
     match s.effective_backend().as_str() {
         "vulkan" => w.backends = Some(Backends::VULKAN),
         "dx12" => w.backends = Some(Backends::DX12),
@@ -721,7 +724,7 @@ pub fn cap_to_vram(s: &mut Settings) {
 /// Finds the video memory of the adapter `name` (Windows: the display adapters in the registry; other
 /// systems report none, so no cap) and logs it.
 fn probe_vram(name: &str) {
-    let mb = if let Ok(v) = std::env::var("LR_VRAM_MB") { v.parse().ok() } else { windows_vram_mb(name) };
+    let mb = if let Ok(v) = std::env::var("LR_VRAM_MB") { v.parse().ok() } else { gpu_vram_mb(name) };
     match mb {
         Some(m) => {
             VRAM_MB.store(m, std::sync::atomic::Ordering::Relaxed);
@@ -731,8 +734,86 @@ fn probe_vram(name: &str) {
     }
 }
 
+/// Video memory of the adapter `name` as DXGI reports it (every vendor, no registry parsing); the
+/// registry is only the fallback.
+/// Video memory of the GPU `name` on this system, if the system tells us.
+fn gpu_vram_mb(name: &str) -> Option<u64> {
+    #[cfg(windows)]
+    {
+        windows_vram_mb(name)
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let _ = name; // Linux: the largest discrete card (amdgpu sysfs, then NVIDIA's nvidia-smi)
+        linux_vram_mb()
+    }
+    #[cfg(not(any(windows, target_os = "linux")))]
+    {
+        let _ = name;
+        None
+    }
+}
+
+/// Linux, native: the largest VRAM of an amdgpu card (sysfs), else of an NVIDIA card (nvidia-smi).
+/// WSL and integrated GPUs without such files report nothing.
+#[cfg(target_os = "linux")]
+fn linux_vram_mb() -> Option<u64> {
+    let amd = std::fs::read_dir("/sys/class/drm")
+        .ok()?
+        .flatten()
+        .filter_map(|e| std::fs::read_to_string(e.path().join("device/mem_info_vram_total")).ok())
+        .filter_map(|s| s.trim().parse::<u64>().ok())
+        .map(|bytes| bytes / (1024 * 1024))
+        .max();
+    amd.or_else(nvidia_vram_mb)
+}
+
+#[cfg(target_os = "linux")]
+fn nvidia_vram_mb() -> Option<u64> {
+    let out = std::process::Command::new("nvidia-smi")
+        .args(["--query-gpu=memory.total", "--format=csv,noheader,nounits"])
+        .output()
+        .ok()?;
+    pick_nvidia_vram(&String::from_utf8_lossy(&out.stdout))
+}
+
+/// From `nvidia-smi --format=csv,noheader,nounits` output (MB per GPU, one line each): the largest.
+#[cfg(any(target_os = "linux", test))]
+fn pick_nvidia_vram(text: &str) -> Option<u64> {
+    text.lines().filter_map(|l| l.trim().parse::<u64>().ok()).max()
+}
+
 #[cfg(windows)]
 fn windows_vram_mb(name: &str) -> Option<u64> {
+    dxgi_vram_mb(name).filter(|&m| m > 0).or_else(|| registry_vram_mb(name))
+}
+
+/// DXGI: the dedicated video memory of the adapter whose description matches `name`.
+#[cfg(windows)]
+fn dxgi_vram_mb(name: &str) -> Option<u64> {
+    use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIFactory1};
+    // OpenGL names carry the bus: "GeForce GT 730/PCIe/SSE2".
+    let want = name.split('/').next().unwrap_or("").trim().to_lowercase();
+    if want.is_empty() {
+        return None;
+    }
+    unsafe {
+        let factory: IDXGIFactory1 = CreateDXGIFactory1().ok()?;
+        for i in 0u32.. {
+            let Ok(adapter) = factory.EnumAdapters1(i) else { break };
+            let Ok(desc) = adapter.GetDesc1() else { continue };
+            let end = desc.Description.iter().position(|&c| c == 0).unwrap_or(desc.Description.len());
+            let d = String::from_utf16_lossy(&desc.Description[..end]).trim().to_lowercase();
+            if !d.is_empty() && (want.contains(&d) || d.contains(&want)) {
+                return Some(desc.DedicatedVideoMemory as u64 / (1024 * 1024));
+            }
+        }
+    }
+    None
+}
+
+#[cfg(windows)]
+fn registry_vram_mb(name: &str) -> Option<u64> {
     use std::os::windows::process::CommandExt;
     let out = std::process::Command::new("reg")
         .args(["query", r"HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11cd-be10-08002be10318}", "/s"])
@@ -1110,6 +1191,14 @@ pub struct StartSettings(pub Settings);
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn nvidia_smi_lines_pick_largest() {
+        assert_eq!(pick_nvidia_vram("8192\n"), Some(8192));
+        assert_eq!(pick_nvidia_vram("2048\r\n8192\r\n"), Some(8192));
+        assert_eq!(pick_nvidia_vram(""), None);
+        assert_eq!(pick_nvidia_vram("No devices were found\n"), None);
+    }
 
     #[test]
     fn vram_from_registry_text() {

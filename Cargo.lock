@@ -3866,7 +3866,7 @@ dependencies = [
 
 [[package]]
 name = "longrange"
-version = "0.18.7"
+version = "0.18.9"
 dependencies = [
  "bevy",
  "bevy_egui",
@@ -3882,6 +3882,7 @@ dependencies = [
  "sha1_smol",
  "sysinfo",
  "wgpu",
+ "windows",
  "winit",
  "x11-dl",
  "zstd",
