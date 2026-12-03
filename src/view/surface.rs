@@ -157,9 +157,10 @@ impl SurfaceView {
     }
     // rocks are kept off roads and sidewalks (`scatter_features`, `clear_features_on_roads`, `Road::reach`). **Scorch**: blasts and deaths near the
     // ground darken view-side map (`SurfaceView::burn` from `fx::spawn_fx`, also unseen ones), permanent, lost when the
-    // view restarts. Two channels: R char (darkest at centre, gradient), G singed ring round it (darker than
+    // view restarts. Channels: R char (darkest at centre, gradient), G singed ring round it (darker than
     // ground, lighter than char); grass shader reads same texture. B: rubble of a collapsed ruin's mound (`burn_mound`):
-    // broken stone and brick dust, not char, so a mound reads as rubble and the ground round it stays as it is. Editor: Ground section (layer list, kind, tile size, Auto paint by biome; Paint tool: left adds the
+    // broken stone and brick dust, not char, so a mound reads as rubble and the ground round it stays as it is.
+    // Editor: Ground section (layer list, kind, tile size, Auto paint by biome; Paint tool: left adds the
     // selected layer, right removes it, on layer 0 it clears all layers above; Road tool: left adds points, right finishes
     // or deletes road under pointer). `--generate` towns get paving/gravel around buildings and asphalt roads.
     /// Darkens the ground around `p` after a blast of size `size` (about its radius).
@@ -212,7 +213,8 @@ impl SurfaceView {
                 if d >= 1.0 {
                     continue;
                 }
-                let f = (1.0 - d.powi(4)).powf(0.8) * 0.97;
+                // A gradient reaching the whole way out (no plateau with a rim): ragged edge from the shader's noise.
+                let f = (1.0 - d * d).powi(2) * 0.9;
                 let c = &mut self.burn[(y as usize * self.side.0 + x as usize) * 4 + 2];
                 *c = (*c as f32 + (255.0 - *c as f32) * f).min(255.0) as u8;
             }

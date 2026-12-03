@@ -160,14 +160,17 @@ fn gloss_map(albedo: &image::RgbaImage, vehicle: bool, surfaces: &[u8]) -> image
     for (i, (px, o)) in albedo.pixels().zip(out.pixels_mut()).enumerate() {
         let c = [px[0] as f32 / 255.0, px[1] as f32 / 255.0, px[2] as f32 / 255.0];
         let (l, sat) = (luminance(c), saturation(c));
-        let glass = c[2] > c[0] + 0.065 && c[2] >= c[1] - 0.01 && (0.08..0.97).contains(&l) && (0.06..0.7).contains(&sat) && surfaces.get(i).copied() != Some(255);
-        let steel = vehicle && sat < 0.16 && (0.22..0.85).contains(&l);
+        // A vehicle's grey steel is faintly blue (up to 0.06 over red) and its noise crossed the plain
+        // margin: scattered mirror texels. Vehicles need clearly blue panes.
+        let glass = c[2] > c[0] + if vehicle { 0.12 } else { 0.065 } && c[2] >= c[1] - 0.01 && (0.08..0.97).contains(&l) && (0.06..0.7).contains(&sat) && surfaces.get(i).copied() != Some(255);
+        // Steel fades in and out with saturation and lightness: a hard cut let texel noise flip
+        // neighbouring texels between polished and plain metal (speckles in every reflection).
+        let ramp = |v: f32, a: f32, b: f32| ((v - a) / (b - a)).clamp(0.0, 1.0);
+        let steel = if vehicle { (1.0 - ramp(sat, 0.12, 0.24)) * ramp(l, 0.14, 0.30) * (1.0 - ramp(l, 0.78, 0.92)) } else { 0.0 };
         let (rough, metal) = if glass {
             (0.05, GLASS_METAL as f32 / 255.0)
-        } else if steel {
-            (0.32, 0.6)
         } else {
-            (0.55, 0.25)
+            (0.55 - 0.23 * steel, 0.25 + 0.35 * steel)
         };
         *o = image::Rgba([0, (rough * 255.0) as u8, (metal * 255.0) as u8, 255]);
     }

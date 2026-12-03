@@ -4850,6 +4850,9 @@ fn ruins(q: Query<(Entity, &Wreck)>, defs: Res<Defs>, map: Res<MapData>, mut gam
         }
         fx.push(w.pos.at(w.y + d.height() * 0.4), FX_DEATH, d.radius() * 1.4 + 0.6);
         fx.push(w.pos.at(w.y + d.height() * 0.4), FX_COLLAPSE, d.radius() * 1.4 + 0.6);
+        if height > 0.0 {
+            fx.push(w.pos.at(w.y), FX_MOUND, radius);
+        }
         commands.entity(e).despawn();
     }
 }
