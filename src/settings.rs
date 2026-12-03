@@ -789,7 +789,8 @@ fn windows_vram_mb(name: &str) -> Option<u64> {
 #[cfg(windows)]
 fn dxgi_vram_mb(name: &str) -> Option<u64> {
     use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIFactory1};
-    let want = name.trim().to_lowercase();
+    // OpenGL names carry the bus: "GeForce GT 730/PCIe/SSE2".
+    let want = name.split('/').next().unwrap_or("").trim().to_lowercase();
     if want.is_empty() {
         return None;
     }
