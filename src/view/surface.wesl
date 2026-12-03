@@ -52,19 +52,15 @@ const LOD_FAR: f32 = 230.0;
 @group(constants::MATERIAL_BIND_GROUP) @binding(102) var albedo_sampler: sampler;
 @group(constants::MATERIAL_BIND_GROUP) @binding(103) var masks: texture_2d_array<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(104) var masks_sampler: sampler;
-@group(constants::MATERIAL_BIND_GROUP) @binding(105) var roads: texture_2d<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(105) var roads: texture_2d_array<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(106) var roads_sampler: sampler;
 @group(constants::MATERIAL_BIND_GROUP) @binding(107) var scorch: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(108) var scorch_sampler: sampler;
-@group(constants::MATERIAL_BIND_GROUP) @binding(109) var roads2: texture_2d<f32>;
-@group(constants::MATERIAL_BIND_GROUP) @binding(110) var roads2_sampler: sampler;
 // Lane markings (`MapData::centre_raster`): r distance along the road mod 16, g signed offset from
 // the centre line (-4..4 -> 0..1), b drawn here. One dashed centre line, nothing else.
-@group(constants::MATERIAL_BIND_GROUP) @binding(111) var centre: texture_2d<f32>;
-@group(constants::MATERIAL_BIND_GROUP) @binding(112) var centre_sampler: sampler;
 // Tracks of units: depth in r (`SurfaceView::track`), fading over the weather's track time.
-@group(constants::MATERIAL_BIND_GROUP) @binding(113) var tracks: texture_2d<f32>;
-@group(constants::MATERIAL_BIND_GROUP) @binding(114) var tracks_sampler: sampler;
+@group(constants::MATERIAL_BIND_GROUP) @binding(109) var tracks: texture_2d<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(110) var tracks_sampler: sampler;
 
 fn tile_scale(i: u32) -> f32 {
     return params.scales[i / 4u][i % 4u];
@@ -156,10 +152,10 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         }
     }
 
-    let rv = textureSampleLevel(roads, roads_sampler, uv, 0.0);
+    let rv = textureSampleLevel(roads, roads_sampler, uv, 0, 0.0);
     var rv2 = vec4<f32>(0.0);
     if params.roads > 4u {
-        rv2 = textureSampleLevel(roads2, roads2_sampler, uv, 0.0);
+        rv2 = textureSampleLevel(roads, roads_sampler, uv, 1, 0.0);
     }
     var walk = 0.0;
     if params.sidewalk < 8u {
@@ -169,13 +165,13 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let fw1 = max(fwidth(rv), vec4<f32>(1e-4));
     let fw2 = max(fwidth(rv2), vec4<f32>(1e-4));
     // Centre line (derivatives taken here, in uniform control flow).
-    let cl = textureSampleLevel(centre, centre_sampler, uv, 0.0);
+    let cl = textureSampleLevel(roads, roads_sampler, uv, 2, 0.0);
     // The distance along the road wraps at 16: filtered plainly, a texel across the wrap sweeps through
     // every dash phase (a dotted dash every 16 units). Filter by hand with the wrap undone instead.
-    let st = uv * vec2<f32>(textureDimensions(centre)) - 0.5;
+    let st = uv * vec2<f32>(textureDimensions(roads)) - 0.5;
     let fs = fract(st);
     // Gather order: (u0, v1), (u1, v1), (u1, v0), (u0, v0).
-    let g = textureGather(0, centre, centre_sampler, uv);
+    let g = textureGather(0, roads, roads_sampler, uv, 2);
     let g0 = g.w;
     let g1 = g.z - round(g.z - g0);
     let g2 = g.x - round(g.x - g0);

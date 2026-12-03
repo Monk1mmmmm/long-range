@@ -74,23 +74,17 @@ pub struct SurfaceExt {
     #[texture(103, dimension = "2d_array")]
     #[sampler(104)]
     pub masks: Handle<Image>,
-    #[texture(105)]
+    /// Layer 0 road kinds 1-4, layer 1 kinds 5-8, layer 2 centre lines (`MapData::centre_raster`): one
+    /// texture, since OpenGL adapters allow only 16 sampled textures per stage and the terrain needed 18.
+    #[texture(105, dimension = "2d_array")]
     #[sampler(106)]
     pub roads: Handle<Image>,
     #[texture(107)]
     #[sampler(108)]
     pub scorch: Handle<Image>,
-    /// Road kinds 5-8.
+    /// Tracks of units (`SurfaceView::track`).
     #[texture(109)]
     #[sampler(110)]
-    pub roads2: Handle<Image>,
-    /// Centre lines (`MapData::centre_raster`).
-    #[texture(111)]
-    #[sampler(112)]
-    pub centre: Handle<Image>,
-    /// Tracks of units (`SurfaceView::track`).
-    #[texture(113)]
-    #[sampler(114)]
     pub tracks: Handle<Image>,
 }
 
@@ -123,8 +117,6 @@ pub struct SurfaceView {
     albedo: Handle<Image>,
     masks: Handle<Image>,
     roads: Handle<Image>,
-    roads2: Handle<Image>,
-    centre: Handle<Image>,
     scorch: Handle<Image>,
     /// Scorch map on the CPU, two bytes per texel (0 = untouched): char (dark, strongest at the
     /// centre of a blast) and churned earth (the ring round it: lighter than the char, darker than the ground).
@@ -362,23 +354,25 @@ fn mask_image(map: &MapData) -> Image {
 /// Centre-line texels per world unit: the offset is linear across a texel, so 1 is exact enough.
 const CENTRE_PER_UNIT: f32 = 1.0;
 
-fn centre_image(map: &MapData) -> Image {
-    let ((side, side_y), px) = map.centre_raster(CENTRE_PER_UNIT);
-    let mut img = Image::new(Extent3d { width: side as u32, height: side_y as u32, depth_or_array_layers: 1 }, TextureDimension::D2, px.concat(), TextureFormat::Rgba8Unorm, RenderAssetUsages::RENDER_WORLD);
+/// The road field (kinds 1-4, kinds 5-8) and the centre lines as a three-layer RGBA array.
+fn road_image(map: &MapData) -> Image {
+    let ((side, side_y), px) = map.road_raster(ROAD_PER_UNIT);
+    let ((cs, cs_y), cpx) = map.centre_raster(CENTRE_PER_UNIT);
+    let n = side * side_y;
+    let mut data = Vec::with_capacity(n * 12);
+    for h in 0..2 {
+        data.extend(px.iter().flat_map(|p| p[h * 4..h * 4 + 4].iter().copied()));
+    }
+    if (cs, cs_y) == (side, side_y) {
+        data.extend(cpx.concat());
+    } else {
+        // No marked roads: the raster is one texel; the layers must all be the same size.
+        data.resize(n * 12, 0);
+    }
+    let mut img = Image::new(Extent3d { width: side as u32, height: side_y as u32, depth_or_array_layers: 3 }, TextureDimension::D2, data, TextureFormat::Rgba8Unorm, RenderAssetUsages::RENDER_WORLD);
+    img.texture_view_descriptor = array_view();
     img.sampler = sampler(false, false);
     img
-}
-
-/// The road field as two RGBA textures (kinds 1-4 and 5-8).
-fn road_images(map: &MapData) -> (Image, Image) {
-    let ((side, side_y), px) = map.road_raster(ROAD_PER_UNIT);
-    let half = |h: usize| {
-        let data: Vec<u8> = px.iter().flat_map(|p| p[h * 4..h * 4 + 4].iter().copied()).collect();
-        let mut img = Image::new(Extent3d { width: side as u32, height: side_y as u32, depth_or_array_layers: 1 }, TextureDimension::D2, data, TextureFormat::Rgba8Unorm, RenderAssetUsages::RENDER_WORLD);
-        img.sampler = sampler(false, false);
-        img
-    };
-    (half(0), half(1))
 }
 
 fn track_image(side: (usize, usize), track: &[u8]) -> Image {
@@ -399,9 +393,7 @@ impl SurfaceView {
         let burn = vec![0u8; side.0 * side.1 * 2];
         let albedo = images.add(albedo_image(map, cache));
         let masks = images.add(mask_image(map));
-        let (r1, r2) = road_images(map);
-        let (roads, roads2) = (images.add(r1), images.add(r2));
-        let centre = images.add(centre_image(map));
+        let roads = images.add(road_image(map));
         let scorch = images.add(scorch_image(side, &burn));
         let track_k = TRACK_PER_UNIT.min(TRACK_MAX / map.world_x().max(map.world_z()).max(1.0));
         let track_side = (((map.world_x() * track_k).round() as usize).max(1), ((map.world_z() * track_k).round() as usize).max(1));
@@ -409,7 +401,7 @@ impl SurfaceView {
         let tracks = images.add(track_image(track_side, &track));
         let material = mats.add(ExtendedMaterial {
             base: StandardMaterial { perceptual_roughness: 0.95, reflectance: 0.15, ..default() },
-            extension: SurfaceExt { params: params(map), albedo: albedo.clone(), masks: masks.clone(), roads: roads.clone(), scorch: scorch.clone(), roads2: roads2.clone(), centre: centre.clone(), tracks: tracks.clone() },
+            extension: SurfaceExt { params: params(map), albedo: albedo.clone(), masks: masks.clone(), roads: roads.clone(), scorch: scorch.clone(), tracks: tracks.clone() },
         });
         let mut ext = mats.get(&material).unwrap().clone();
         ext.extension.params.apron = 1;
@@ -420,8 +412,6 @@ impl SurfaceView {
             albedo,
             masks,
             roads,
-            roads2,
-            centre,
             scorch,
             burn,
             burn_gen: 0,
@@ -503,10 +493,7 @@ fn surface_sync(
         touched = true;
     }
     if v.roads_dirty {
-        let (r1, r2) = road_images(&map);
-        let _ = images.insert(&v.roads, r1);
-        let _ = images.insert(&v.roads2, r2);
-        let _ = images.insert(&v.centre, centre_image(&map));
+        let _ = images.insert(&v.roads, road_image(&map));
         v.roads_dirty = false;
     }
     if v.masks_dirty {
