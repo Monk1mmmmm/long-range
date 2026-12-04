@@ -220,7 +220,7 @@ pub struct MoundRules {
 
 impl Default for MoundRules {
     fn default() -> Self {
-        MoundRules { enabled: true, height: 0.25, max_height: 2.5, heap_share: 0.5, reach: 1.3, heap_pieces: 4, burst_share: 0.3, burst_pieces: 10 }
+        MoundRules { enabled: true, height: 0.5, max_height: 5.0, heap_share: 0.5, reach: 1.8, heap_pieces: 4, burst_share: 0.3, burst_pieces: 10 }
     }
 }
 

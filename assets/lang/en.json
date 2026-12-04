@@ -1231,7 +1231,7 @@
     "switch_ai_reclaim": "AI reclaims trees and rocks",
     "switch_ai_reclaim_tip": "AI engineers reclaim nearby trees and rocks when they run short of mass or energy.",
     "switch_mound": "Ruins leave mounds",
-    "switch_mound_tip": "A building's ruin that has been shot down (see 'Building ruin hit points') does not just vanish: it breaks down into a low mound of rubble with a few big reclaimable pieces on it. Land units drive over the mound, it blocks sight like a hill, and craters never dig it away. Off: a ruin shot down is simply gone.",
+    "switch_mound_tip": "A building's ruin that has been shot down (see 'Building ruin hit points') does not just vanish: it breaks down into a heap of rubble with a few big reclaimable pieces on it. The heap is an object, not terrain: it blocks sight like trees and wrecks do. Off: a ruin shot down is simply gone.",
     "switch_friendly_fire": "Friendly fire",
     "switch_friendly_fire_tip": "Shots and blasts also hurt your own and allied units, not just enemies.",
     "eco_start_mass": "Starting mass",
