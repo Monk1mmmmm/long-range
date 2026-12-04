@@ -3,6 +3,16 @@
 Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 (`scripts/release.sh` / `scripts/release.ps1` pick it up automatically).
 
+## v0.18.12
+
+Graphics
+- Texture budget: graphics cards with under 10 GB of video memory keep model textures at most 512 pixels a side at every detail level, Ultra included. Ultra keeps full-size textures, and the settings window warns when Ultra is on (with the card's memory, or a general warning when it is unknown). Below Ultra the settings window notes the budget.
+- Worn textures are for buildings only: Ultra building detail keeps three damage stages, High shows one (battered), lower levels none. Units no longer get worn copies; their damage shows on the HUD and as sooty paint.
+- Mounds: brick, beam and block shapes, orange brick and pale concrete, more pieces sticking out of the heap (view only).
+
+Fixes
+- Out of memory on 8 GB cards in long games: unit textures are no longer kept at full size and in worn copies by default there.
+
 ## v0.18.11
 
 Graphics
