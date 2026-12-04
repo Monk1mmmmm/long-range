@@ -193,11 +193,10 @@ impl Default for DebrisRules {
 // cover (`rules.ruin_hp` x the building's hit points, `sim::systems::push_wrecks`). When that is used up the
 // ruin is not simply gone: it breaks down for good (`sim::systems::ruins`) - building, then ruin, then mound.
 // A last burst of debris flies, and `heap_pieces` BIG reclaimable pieces (`Wreck::heap`) holding most of what
-// mass is left lie on a low dome of real terrain (`height` x the building's height, radius `reach` x its
-// footprint radius + 1; `sim::raise_mound`), which land units drive over and which blocks sight like a hill.
+// mass is left lie on a heap (`height` x the building's height, radius `reach` x its footprint radius + 1;
+// `Game.mounds`), an object that blocks sight like trees and wrecks do. It does not change the terrain yet.
 // Heap pieces are debris like any other (weapons cannot destroy them, only reclaiming removes them, blasts
-// still shove and throw them) but never block paths or sight themselves: the mound does, and craters never
-// dig it away (`Game.mounds`, `sim::dig_crater`); terraforming may still reshape it.
+// still shove and throw them) but never block paths or sight themselves: the heap does.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct MoundRules {
@@ -221,7 +220,7 @@ pub struct MoundRules {
 
 impl Default for MoundRules {
     fn default() -> Self {
-        MoundRules { enabled: true, height: 0.25, max_height: 2.5, heap_share: 0.5, reach: 1.3, heap_pieces: 4, burst_share: 0.3, burst_pieces: 10 }
+        MoundRules { enabled: true, height: 0.5, max_height: 5.0, heap_share: 0.5, reach: 1.8, heap_pieces: 4, burst_share: 0.3, burst_pieces: 10 }
     }
 }
 

@@ -3,6 +3,32 @@
 Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 (`scripts/release.sh` / `scripts/release.ps1` pick it up automatically).
 
+## v0.18.14
+
+Graphics
+- Rubble heaps are bigger and no longer paint a rubble texture (cells and brick) on the ground under them: only the heap model is left.
+
+Changes
+- Heap size defaults: height 0.5 x the building's height (was 0.25), at most 5 (was 2.5), radius 1.8 x the footprint radius (was 1.3). Presets that set their own values keep them.
+
+## v0.18.13
+
+Graphics
+- Rubble heaps are their own model, not part of the terrain: a stacked pile of grey concrete slabs and blocks, orange brick, lumps and a few beams sticking out, following the heap's profile, bigger pieces toward the middle. More pieces at higher effects levels.
+
+Changes
+- A collapsed ruin's heap no longer raises the ground. It blocks sight like trees, rocks and wrecks do (an object, not a hill), and craters no longer keep a dome floor under it. Units cross a heap as flat ground for now (steepness rules for heaps are still to come).
+
+## v0.18.12
+
+Graphics
+- Texture budget: graphics cards with under 10 GB of video memory keep model textures at most 512 pixels a side at every detail level, Ultra included. Ultra keeps full-size textures, and the settings window warns when Ultra is on (with the card's memory, or a general warning when it is unknown). Below Ultra the settings window notes the budget.
+- Worn textures are for buildings only: Ultra building detail keeps three damage stages, High shows one (battered), lower levels none. Units no longer get worn copies; their damage shows on the HUD and as sooty paint.
+- Mounds: brick, beam and block shapes, orange brick and pale concrete, more pieces sticking out of the heap (view only).
+
+Fixes
+- Out of memory on 8 GB cards in long games: unit textures are no longer kept at full size and in worn copies by default there.
+
 ## v0.18.11
 
 Graphics

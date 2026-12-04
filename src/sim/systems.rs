@@ -657,7 +657,7 @@ fn ferry_state(d: &crate::data::UnitDef, orders: &[Order]) -> (Option<V2>, Optio
 fn visibility(mut census: ResMut<Census>, game: Res<Game>, defs: Res<Defs>, map: Res<MapData>, features: Res<Features>, wrecks: Res<WreckList>, shells: Query<&Projectile>, mut q: Query<&mut Intel>, (mut los_cache, ground): (ResMut<RadarLosCache>, Option<Res<Ground>>)) {
     // Trees, rocks, wrecks and buildings block sight like hills do (not radar); the rules can switch each off.
     let standing = census.list.iter().filter(|c| c.structure && c.done && !c.hosted).map(|c| (c.id, c.def, c.pos));
-    let block = sight_block(&features, &wrecks, standing, &defs, &map);
+    let block = sight_block(&features, &wrecks, &game.mounds, standing, &defs, &map);
     let (hills_sight, hills_radar) = (defs.rules.sight_blocked_by_terrain, defs.rules.radar_blocked_by_terrain);
     let near2 = defs.rules.near_sight * defs.rules.near_sight;
     // Weather shortens vision, binoculars and radar, and makes units slower to spot.
@@ -4815,10 +4815,8 @@ fn rubble_motion(mut q: Query<&mut Wreck>, census: Res<Census>, defs: Res<Defs>,
 // **Ruin to mound** (`rules.mound`, see its comment in `data.rs`): runs after `deaths`, before `apply_ground`.
 // A building's ruin (`Wreck`, `piece <= 0`, not falling) whose hurt (`push_wrecks`) reached `Wreck::max_hp`
 // breaks down for good: a last burst of debris, then `heap_pieces` BIG pieces (`Wreck::heap`) holding most of
-// the mass left lie on a mound queued into `Effects.mounds` (`apply_ground` raises it and remembers it in
-// `Game.mounds`), and the ruin entity is despawned. Building, then ruin, then mound. The mound's radius is
-// never let fall below twice its height, so the dome stays inside the nav grid's slope limit and land
-// units can drive over it.
+// the mass left lie on a heap queued into `Effects.mounds` (`apply_ground` stores it in `Game.mounds`; it is
+// an object, not terrain), and the ruin entity is despawned. Building, then ruin, then heap.
 #[allow(clippy::too_many_arguments)]
 fn ruins(q: Query<(Entity, &Wreck)>, defs: Res<Defs>, map: Res<MapData>, mut game: ResMut<Game>, mut effects: ResMut<Effects>, mut rng: ResMut<SimRng>, mut fx: ResMut<FxLog>, mut commands: Commands) {
     let mr = &defs.rules.mound;
@@ -4918,10 +4916,9 @@ fn apply_ground(
         return;
     }
     for (pos, radius, depth) in effects.craters.drain(..) {
-        dig_crater(map, ground, &nav.occ, &game.mounds, pos, radius.min(12.0), depth.min(2.0), rules.crater_max_depth);
+        dig_crater(map, ground, &nav.occ, pos, radius.min(12.0), depth.min(2.0), rules.crater_max_depth);
     }
     for (pos, radius, height) in effects.mounds.drain(..) {
-        raise_mound(map, ground, &nav.occ, pos, radius, height);
         game.mounds.push((pos, radius, height));
     }
     for (pos, radius, height, volume, player) in effects.terraform.drain(..) {
