@@ -3,10 +3,18 @@
 Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 (`scripts/release.sh` / `scripts/release.ps1` pick it up automatically).
 
+## v0.18.14
+
+Graphics
+- Rubble heaps are bigger and no longer paint a rubble texture (cells and brick) on the ground under them: only the heap model is left.
+
+Changes
+- Heap size defaults: height 0.5 x the building's height (was 0.25), at most 5 (was 2.5), radius 1.8 x the footprint radius (was 1.3). Presets that set their own values keep them.
+
 ## v0.18.13
 
 Graphics
-- Rubble heaps are bigger (height 0.5 x the building, up to 5, radius 1.8 x footprint) and no longer paint a rubble texture on the ground; they are their own model, not part of the terrain: a stacked pile of grey concrete slabs and blocks, orange brick, lumps and a few beams sticking out, following the heap's profile, bigger pieces toward the middle. More pieces at higher effects levels.
+- Rubble heaps are their own model, not part of the terrain: a stacked pile of grey concrete slabs and blocks, orange brick, lumps and a few beams sticking out, following the heap's profile, bigger pieces toward the middle. More pieces at higher effects levels.
 
 Changes
 - A collapsed ruin's heap no longer raises the ground. It blocks sight like trees, rocks and wrecks do (an object, not a hill), and craters no longer keep a dome floor under it. Units cross a heap as flat ground for now (steepness rules for heaps are still to come).
