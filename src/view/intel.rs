@@ -158,7 +158,7 @@ pub fn update_intel(
         return;
     }
     let standing = q.iter().filter(|(u, _, _, uc, hosted, _)| uc.is_none() && hosted.is_none() && defs.get(u.def).is_structure()).map(|(u, b, ..)| (u.id, u.def, b.pos));
-    let block = sight_block(&features, &wrecks, standing, &defs, &map);
+    let block = sight_block(&features, &wrecks, &game.mounds, standing, &defs, &map);
     mem.tick = game.tick;
     let team = game.team_of(view.me);
     let bit = 1u16 << team;
