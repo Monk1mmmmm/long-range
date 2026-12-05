@@ -217,7 +217,7 @@ pub struct ModelCache {
     far: HashMap<(DefId, bool), Vec<Option<Handle<Mesh>>>>,
     /// Per model (keyed like `models`): the skirt meshes of its parts (`skirt_meshes`).
     skirts: HashMap<(DefId, bool), Vec<(usize, Handle<Mesh>)>>,
-    rubble: Option<(Handle<Mesh>, Handle<Mesh>, Vec<Handle<StandardMaterial>>, Vec<Handle<Mesh>>)>,
+    rubble: Option<(Handle<Mesh>, Vec<Handle<StandardMaterial>>, Vec<Handle<Mesh>>)>,
     flat: HashMap<(u32, u8), Handle<StandardMaterial>>,
     /// Glossy close-up versions of plain materials and the way back (`pair`, `set_close`).
     shiny: HashMap<AssetId<StandardMaterial>, Handle<StandardMaterial>>,
@@ -1746,16 +1746,16 @@ pub fn spawn_ruin(commands: &mut Commands, cache: &mut ModelCache, defs: &Defs, 
     root
 }
 
-/// Rubble round a ruin: broken blocks half sunk in the ground, burnt beams, and a patch of ash. In the
+/// Rubble round a ruin: broken blocks half sunk in the ground and burnt beams (no ash patch: a flat disc in the
+/// ruin's tilted frame showed as a dark disk on the ground). In the
 /// wreck's own frame, `size` the building's footprint (world units).
 pub fn spawn_rubble(commands: &mut Commands, cache: &mut ModelCache, size: [f32; 3], seed: u32, meshes: &mut Assets<Mesh>, materials: &mut Assets<StandardMaterial>) -> Vec<Entity> {
-    let (block, disc, mats, chunks) = cache.rubble.get_or_insert_with(|| {
+    let (block, mats, chunks) = cache.rubble.get_or_insert_with(|| {
         let mut list = vec![];
         for c in [[0.34, 0.32, 0.3], [0.26, 0.2, 0.17], [0.2, 0.19, 0.19], [0.08, 0.07, 0.06]] {
             list.push(materials.add(StandardMaterial { base_color: Color::srgb(c[0], c[1], c[2]), perceptual_roughness: 1.0, ..default() }));
         }
-        list.push(materials.add(StandardMaterial { base_color: Color::srgba(0.03, 0.03, 0.03, 0.55), alpha_mode: AlphaMode::Blend, perceptual_roughness: 1.0, depth_bias: 1.0, ..default() }));
-        (meshes.add(Cuboid::new(1.0, 1.0, 1.0)), meshes.add(Cylinder::new(1.0, 0.02)), list, super::debris::chunk_meshes().into_iter().map(|(m, _)| meshes.add(m)).collect())
+        (meshes.add(Cuboid::new(1.0, 1.0, 1.0)), list, super::debris::chunk_meshes().into_iter().map(|(m, _)| meshes.add(m)).collect())
     }).clone();
     let r = |k: u32| lattice(k as i32, 77, seed);
     let (hx, hz) = (size[0] * 0.5, size[2] * 0.5);
@@ -1764,7 +1764,6 @@ pub fn spawn_rubble(commands: &mut Commands, cache: &mut ModelCache, size: [f32;
     let mut put = |commands: &mut Commands, mesh: &Handle<Mesh>, mat: &Handle<StandardMaterial>, t: Transform| {
         out.push(commands.spawn((Mesh3d(mesh.clone()), MeshMaterial3d(mat.clone()), t, Visibility::Inherited)).id());
     };
-    put(commands, &disc, &mats[4], Transform::from_xyz(0.0, 0.03, 0.0).with_scale(Vec3::new(hx.max(hz) * 1.15, 1.0, hx.max(hz) * 1.15)));
     let n = ((size[0] * size[2] * 1.4) as u32).clamp(10, 44);
     for k in 0..n {
         let s = (0.14 + 0.34 * r(k * 7 + 3).powi(2)) * scale;
