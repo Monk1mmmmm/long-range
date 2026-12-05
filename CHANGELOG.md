@@ -3,6 +3,12 @@
 Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 (`scripts/release.sh` / `scripts/release.ps1` pick it up automatically).
 
+## v0.18.15
+
+New
+- Game statistics: when a game is over (also for observers and in replays) a "Game statistics" button under the VICTORY / DEFEAT banner opens a window (Esc closes it). Economy tab: mass and energy produced over time per player (graphs), column charts of earned, reclaimed, spent and wasted, and a table with the share wasted (income that found the storage full). Units tab: built, killed and lost per player (column chart and table), and a table by unit type for each of the three.
+- The numbers are kept by the simulation (`Game.stats`, part of snapshots and the state hash), so every player and replay shows the same. A kill goes to the owner of the weapon that brought the unit down (not for friendly fire, self-destruct, or a player's units removed after their commander died); `--selftest` prints the totals.
+
 ## v0.18.14
 
 Graphics

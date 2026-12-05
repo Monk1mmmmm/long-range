@@ -269,6 +269,7 @@ drops terrain at screen sides (edit `fov/near/far` in place).
 | `src/netplay.rs` | `HostSim` (turn scheduling, hash check), `ClientSim` (prediction, rollback, resync) |
 | `src/replay.rs` | replays: file format, `Recorder` (fed by `main.rs::session_update`), list/load, `Playback` (re-simulation, jumping back via kept states) |
 | `src/view/mod.rs` | view state, unit visuals, interpolation, turret animation |
+| `src/view/stats.rs` | post-game statistics window (button under the VICTORY / DEFEAT banner): graphs and column charts of mass/energy produced, reclaimed, spent, wasted, and built / killed / lost by player and unit type, from `Game.stats` (`sim::Stats`, kept by `income`, `build_progress`, `deaths`; kill credit via the attacker in `sim::Hit`) |
 | `src/view/hud.rs` | camera, selection, orders, overlays, HUD panels (one egui pass) |
 | `src/view/intel.rs` | fog grid, terrain-shadowed radar coverage, contact memory (ghosts/blips) |
 | `src/view/models.rs` | GLB/box model loading, team-colour texture baking |

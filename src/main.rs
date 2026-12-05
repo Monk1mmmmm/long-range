@@ -3337,6 +3337,15 @@ fn selftest() {
         }
         if game.winner.is_some() {
             println!("winner: team {:?} after {}s", game.winner, t / 10);
+            // Post-game statistics (`Game.stats`), what the stats window shows.
+            for (k, p) in game.players.iter().enumerate() {
+                let tl = game.stats.total.get(k).copied().unwrap_or_default();
+                let (mut b, mut kl, mut l) = (0, 0, 0);
+                for (_, c) in game.stats.units.range((k as u8, 0)..=(k as u8, longrange::data::DefId::MAX)) {
+                    (b, kl, l) = (b + c.built, kl + c.killed, l + c.lost);
+                }
+                println!("   stats {}: mass in {:.0} reclaimed {:.0} spent {:.0} wasted {:.0} | energy in {:.0} reclaimed {:.0} spent {:.0} wasted {:.0} | built {b} killed {kl} lost {l} | {} graph points", p.name, tl.mass_in, tl.mass_reclaimed, tl.mass_spent, tl.mass_wasted, tl.energy_in, tl.energy_reclaimed, tl.energy_spent, tl.energy_wasted, game.stats.series.get(k).map_or(0, |s| s.len()));
+            }
             break;
         }
     }
@@ -4002,7 +4011,7 @@ fn combattest() {
         world.flush();
         let d = defs.get(defs.id("land_factory").unwrap()).clone();
         let value = d.cost.mass * defs.rules.wreck_mass_fraction;
-        let hit = |world: &mut World, share: f32| world.resource_mut::<Effects>().damage.push((fac, d.hp * share, 0));
+        let hit = |world: &mut World, share: f32| world.resource_mut::<Effects>().damage.push((fac, d.hp * share, 0, NOBODY));
         let pieces = |world: &mut World| -> Vec<Wreck> { world.query::<&Wreck>().iter(world).filter(|w| w.piece > 0.0).cloned().collect() };
         world.run_schedule(SimTick);
         hit(world, 0.15);

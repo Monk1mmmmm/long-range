@@ -546,6 +546,70 @@ pub struct Game {
     /// centre, radius, height. Objects, not terrain: they block sight (`sight_block`).
     #[serde(default)]
     pub mounds: Vec<(V2, f32, f32)>,
+    /// What the players earned, spent, wasted, built, killed and lost (post-game statistics).
+    #[serde(default)]
+    pub stats: Stats,
+}
+
+/// Ticks between two samples of the earned-resources graph (`Stats.series`): 10 s.
+pub const STATS_EVERY: u32 = 100;
+
+/// One player's resource flow over the whole game (cumulative).
+#[derive(Clone, Copy, Serialize, Deserialize, Default, Debug)]
+pub struct Tally {
+    /// Produced by extractors and generators.
+    pub mass_in: f64,
+    pub energy_in: f64,
+    /// Taken from wrecks, buildings, trees and rocks.
+    pub mass_reclaimed: f64,
+    pub energy_reclaimed: f64,
+    /// Put into construction, upgrades, repairs' upkeep and ammunition.
+    pub mass_spent: f64,
+    pub energy_spent: f64,
+    /// Lost to a full store: income and reclaim that found no room.
+    pub mass_wasted: f64,
+    pub energy_wasted: f64,
+}
+
+/// Units of one type a player built, destroyed (of the enemy's) and lost.
+#[derive(Clone, Copy, Serialize, Deserialize, Default, Debug)]
+pub struct Count {
+    pub built: u32,
+    pub killed: u32,
+    pub lost: u32,
+}
+
+/// Post-game statistics, part of the simulation state (snapshots, rollback, hash): every number is
+/// worked out by the tick systems, in the same order on every machine.
+#[derive(Clone, Serialize, Deserialize, Default, Debug)]
+pub struct Stats {
+    /// By player.
+    pub total: Vec<Tally>,
+    /// By player, one entry every `STATS_EVERY` ticks: cumulative [mass, energy] produced.
+    pub series: Vec<Vec<[f32; 2]>>,
+    /// (player, unit type of the one built / destroyed / lost) -> counts. A `BTreeMap`: ordered.
+    pub units: BTreeMap<(u8, DefId), Count>,
+}
+
+impl Stats {
+    pub fn tally(&mut self, p: u8) -> &mut Tally {
+        if self.total.len() <= p as usize {
+            self.total.resize(p as usize + 1, Tally::default());
+        }
+        &mut self.total[p as usize]
+    }
+    pub fn count(&mut self, p: u8, def: DefId) -> &mut Count {
+        self.units.entry((p, def)).or_default()
+    }
+    /// Adds a point to the earned-resources graph of every player.
+    pub fn sample(&mut self, players: usize) {
+        self.total.resize(self.total.len().max(players), Tally::default());
+        self.series.resize(players, vec![]);
+        for (p, s) in self.series.iter_mut().enumerate() {
+            let t = &self.total[p];
+            s.push([t.mass_in as f32, t.energy_in as f32]);
+        }
+    }
 }
 
 /// A building infantry may capture when `Game.infantry_capture` is on: not a factory or a field
@@ -565,6 +629,10 @@ pub fn has_function(d: &crate::data::UnitDef) -> bool {
         || d.build.is_some() || d.vision > 0.0
 }
 
+/// Damage to deal: (unit id, raw damage, damage type, owner of the weapon, `NOBODY` when none).
+/// The one whose hit brings a unit down gets the kill (`Stats`).
+pub type Hit = (u32, f32, usize, u8);
+
 pub const MODE_ANNIHILATION: u8 = 0;
 pub const MODE_POINTS: u8 = 1;
 /// `ControlPoint::owner` of a point nobody holds.
@@ -582,6 +650,30 @@ pub struct ControlPoint {
 }
 
 impl Game {
+    /// Mass and energy reclaimed by player `p`: into the store, what does not fit is wasted.
+    pub fn reclaim_gain(&mut self, p: u8, mass: f32, energy: f32) {
+        let Some(pl) = self.players.get_mut(p as usize) else { return };
+        let (m, e) = ((pl.mass + mass).min(pl.max_mass.max(1.0)), (pl.energy + energy).min(pl.max_energy.max(1.0)));
+        let (wm, we) = ((pl.mass + mass - m).max(0.0) as f64, (pl.energy + energy - e).max(0.0) as f64);
+        (pl.mass, pl.energy) = (m, e);
+        let t = self.stats.tally(p);
+        t.mass_reclaimed += mass as f64;
+        t.energy_reclaimed += energy as f64;
+        t.mass_wasted += wm;
+        t.energy_wasted += we;
+    }
+    /// A unit of `def` (owned by `owner`) was destroyed by a weapon of player `killer` (or by
+    /// nobody: `NOBODY`): counted as lost by its owner and, when the killer is an enemy player's,
+    /// as killed by them.
+    pub fn count_death(&mut self, owner: u8, def: DefId, killer: u8) {
+        let np = self.players.len();
+        if (owner as usize) < np {
+            self.stats.count(owner, def).lost += 1;
+        }
+        if (killer as usize) < np && ((owner as usize) < np || owner == HOSTILE) && hostile(self.team_of(killer), self.team_of(owner)) {
+            self.stats.count(killer, def).killed += 1;
+        }
+    }
     pub fn team_of(&self, owner: u8) -> u8 {
         match owner {
             NEUTRAL => TEAM_NEUTRAL,
@@ -1115,8 +1207,7 @@ pub fn revivable(w: &(u32, V2, f32, DefId, f32, u32, bool), tick: u32) -> bool {
 /// Effects on other entities are queued and applied by dedicated systems.
 #[derive(Resource, Default)]
 pub struct Effects {
-    /// (unit id, raw damage, damage type)
-    pub damage: Vec<(u32, f32, usize)>,
+    pub damage: Vec<Hit>,
     /// (wreck id, amount, player)
     pub reclaim: Vec<(u32, f32, u8)>,
     /// Sites created this tick: (def, position).
@@ -1993,7 +2084,7 @@ pub struct Snapshot {
     pub game: Game,
     pub rng: u64,
     /// Damage queued for the next tick (death blasts).
-    pub damage: Vec<(u32, f32, usize)>,
+    pub damage: Vec<Hit>,
     pub units: Vec<UnitSnap>,
     pub projectiles: Vec<Projectile>,
     pub wrecks: Vec<Wreck>,
