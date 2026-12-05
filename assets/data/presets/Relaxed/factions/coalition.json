@@ -1482,7 +1482,7 @@
     "normal": "models/carpet_normal.png",
     "scale": 0.175
    },
-   "portrait": "icons/units/overtaker.png",
+   "portrait": "icons/units/carpet.png",
    "built_by": "land",
    "move": {
     "kind": "land",
