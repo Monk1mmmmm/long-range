@@ -6667,6 +6667,28 @@ fn check_replay(defs: &Defs, map: &MapData, start: &Snapshot, turns: Vec<replay:
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// `--replaytest FILE.lrr`: plays a recorded replay to its end headless and checks it against the
+/// state fingerprints it holds (a game recorded by another version, or a simulation that is not
+/// deterministic, shows the first tick that differs).
+fn replaytest(path: &str) {
+    let l = replay::load(std::path::Path::new(path)).unwrap_or_else(|e| panic!("{path}: {e}"));
+    let (end, prints) = (l.end, l.hashes.len());
+    let mut app = headless(Defs::from_pack(l.start.pack.clone()).expect("replay data"));
+    let w = app.world_mut();
+    let mut pb = Playback::begin(w, l);
+    let clock = std::time::Instant::now();
+    while Playback::tick(w) < end && pb.desync.is_none() {
+        pb.step(w, false);
+    }
+    match pb.desync {
+        None => println!("replay OK: {end} ticks, {prints} fingerprints all equal ({:.1} s)", clock.elapsed().as_secs_f32()),
+        Some(t) => {
+            println!("replay differs from tick {t} on ({end} ticks, {prints} fingerprints)");
+            std::process::exit(1);
+        }
+    }
+}
+
 /// Developer aid: `--icons FILE.png` draws every strategic icon, order icon and mouse cursor
 /// (at 64 and 32 px) into one picture.
 fn icon_sheet(path: &str) {
@@ -6866,6 +6888,9 @@ fn main() {
     }
     if args.iter().any(|a| a == "--nettest") {
         return nettest();
+    }
+    if let Some(k) = args.iter().position(|a| a == "--replaytest") {
+        return replaytest(args.get(k + 1).map_or("", |s| s.as_str()));
     }
     if let Some(k) = args.iter().position(|a| a == "--ground") {
         // Every ground texture side by side, with its measured average colour.

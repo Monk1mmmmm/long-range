@@ -33,6 +33,7 @@ cargo run --release
 cargo run -- --skirmish           # straight into a game vs 3 AIs
 cargo run -- --selftest           # headless 4-AI match, prints economy/tier stats (LR_MAP=name: premade map)
 cargo run -- --combattest         # headless duels: accuracy, reversing, assisted upgrade, radar line of sight
+cargo run -- --replaytest FILE.lrr   # play a recorded replay headless, check its state fingerprints (first differing tick)
 cargo run -- --nettest            # loopback netplay: 3 AIs + predicting client, state hashes must match (LR_TICKS=n,
                                   # LR_AI=zones,.. AI types, LR_CLIENT_AI=zones an AI plays the client, LR_MAP=name, LR_PLAYERS=3)
 cargo run --release -- --bench [MIN]   # benchmark: AIs play every slot, game runs flat out to MIN (25), then every graphics
