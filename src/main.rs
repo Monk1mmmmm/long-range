@@ -6782,7 +6782,14 @@ fn main() {
     }
     let mut app = App::new();
     app.add_plugins(DefaultPlugins.set(WindowPlugin {
-        primary_window: Some(Window { title: "Long Range".into(), resolution: bevy::window::WindowResolution::new(1280, 720), ..default() }),
+        // Fullscreen from the start: switching right after the window opened made DX12's ResizeBuffers fail
+        // ("window is in use") and the surface stayed unusable (black screen).
+        primary_window: Some(Window {
+            title: "Long Range".into(),
+            resolution: bevy::window::WindowResolution::new(1280, 720),
+            mode: if settings.fullscreen { bevy::window::WindowMode::BorderlessFullscreen(bevy::window::MonitorSelection::Primary) } else { bevy::window::WindowMode::Windowed },
+            ..default()
+        }),
         ..default()
     }).set(longrange::settings::render_plugin(&settings)).set(longrange::settings::log_plugin()))
     // The egui context sits on `view::scale::UiCamera` (always full size), not on the first camera.
