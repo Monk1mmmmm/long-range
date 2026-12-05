@@ -5960,6 +5960,85 @@ fn binocular_tests(defs: &Defs) {
     }
 }
 
+/// Anti-air (and moving-target) accuracy: a gun or missile launcher against a target that cannot
+/// die, circling or flying past; share of the damage fired that landed (`--combattest`, or alone
+/// with `LR_TEST=aa`). Tells whether weapons lead their target well.
+fn lead_tests(defs: &Defs) {
+    let faction = defs.playable_factions()[0] as u8;
+    // (shooter, target, how the target moves: 0 circles where it starts, 1 flies a patrol past, 2 drives a patrol past)
+    let cases: [(&str, &str, u8); 14] = [
+        ("aa_turret", "air_scout", 0),
+        ("aa_turret", "interceptor", 0),
+        ("aa_turret", "interceptor", 1),
+        ("aa_turret3", "interceptor3", 0),
+        ("aa_turret3", "cruise_missile", 1),
+        ("mbfag", "interceptor", 0),
+        ("mbfag", "bomber", 1),
+        ("flak_carrier", "interceptor", 0),
+        ("flak_carrier", "fighter_bomber", 1),
+        ("sam", "bomber", 0),
+        ("mobile_sam", "interceptor", 1),
+        ("sam_trooper", "bomber", 0),
+        ("interceptor", "bomber", 1),
+        ("overtaker", "crony", 2),
+    ];
+    let mut total = 0.0;
+    for (shooter, target, how) in cases {
+        let (Some(sd), Some(td)) = (defs.id(shooter), defs.id(target)) else {
+            println!("== {shooter} vs {target}: skipped (unit missing)");
+            continue;
+        };
+        let mut app = headless(defs.clone());
+        let mut map = MapData::generate(192, 4242, 2);
+        map.heights.iter_mut().for_each(|h| *h = 2.0);
+        map.rebuild_blocked();
+        let setup: Vec<PlayerSetup> = (0..2).map(|i| PlayerSetup { name: format!("P{i}"), team: i as u8, is_ai: false, slot: i, color: i as u8, faction }).collect();
+        let world = app.world_mut();
+        setup_game(world, map.clone(), &setup);
+        let mut game = world.resource::<Game>().clone();
+        let (at, tat) = (v2(190.0, 190.0), if how == 0 { v2(190.0, 140.0) } else { v2(110.0, 140.0) });
+        let (sid, tid, rid) = {
+            let mut commands = world.commands();
+            let s = spawn_unit(&mut commands, defs, &mut game, &map, sd, 1, at, 0.0, true, 0);
+            let t = spawn_unit(&mut commands, defs, &mut game, &map, td, 0, tat, 0.0, true, 0);
+            let r = defs.id("radar_tower").map(|r| spawn_unit(&mut commands, defs, &mut game, &map, r, 1, v2(200.0, 205.0), 0.0, true, 0));
+            (s, t, r)
+        };
+        let _ = rid;
+        world.insert_resource(game);
+        world.flush();
+        for (u, mut h) in world.query::<(&Unit, &mut Health)>().iter_mut(world) {
+            if u.id == tid {
+                h.0 = 1.0e6;
+            }
+        }
+        if how > 0 {
+            world.resource_mut::<CommandQueue>().0.push((0, Command::Orders { ids: vec![tid], orders: vec![Order::Patrol(v2(270.0, 140.0))], queue: false }));
+        }
+        if shooter == "interceptor" {
+            world.resource_mut::<CommandQueue>().0.push((1, Command::Orders { ids: vec![sid], orders: vec![Order::Attack(tid)], queue: false }));
+        }
+        let air = defs.get(td).is_air();
+        let Some(w) = defs.get(sd).weapons.iter().find(|w| if air { w.hits_air } else { w.hits_land }) else { continue };
+        let mut shots: std::collections::HashSet<u32> = Default::default();
+        for _ in 0..1200 {
+            world.run_schedule(SimTick);
+            for p in world.query::<&Projectile>().iter(world) {
+                if p.shooter == sid && p.damage == w.damage {
+                    shots.insert(p.id);
+                }
+            }
+        }
+        let hp = world.query::<(&Unit, &Health)>().iter(world).find(|(u, _)| u.id == tid).map_or(0.0, |(_, h)| h.0);
+        let mult = defs.rules.armor.get(&defs.get(td).armor).and_then(|m| m.get(&w.damage_type)).copied().unwrap_or(1.0);
+        let fired = shots.len() as f32 * w.damage * mult;
+        let share = (1.0e6 - hp) / fired.max(1e-6);
+        total += share;
+        println!("== {shooter:12} vs {target:14} {:8}: {:4} shots, {:5.1} % of the damage landed", ["circling", "passing", "driving"][how as usize], shots.len(), share * 100.0);
+    }
+    println!("   mean {:.1} %", total * 100.0 / cases.len() as f32);
+}
+
 /// Bombing runs, fighter-bombers and the SAM site (`--combattest`, or alone with `LR_TEST=air`).
 fn air_tests(defs: &Defs) {
     use std::collections::HashMap;
@@ -6732,6 +6811,9 @@ fn main() {
         }
         if std::env::var("LR_TEST").as_deref() == Ok("air") {
             return air_tests(&load_defs());
+        }
+        if std::env::var("LR_TEST").as_deref() == Ok("aa") {
+            return lead_tests(&load_defs());
         }
         if std::env::var("LR_TEST").as_deref() == Ok("tanks") {
             return tank_tests(&load_defs());

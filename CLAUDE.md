@@ -297,6 +297,7 @@ drops terrain at screen sides (edit `fov/near/far` in place).
 ## Game rules worth knowing
 
 - **Ballistics**: every shot is a projectile entity (3D, gravity `rules.gravity`); kinds `direct`, `arc`, `high_arc`, `missile`, `bomb`; hits resolve against terrain and turning unit hit boxes (`hit_box`, `Cen::hit_seg` / `hit_dist`). Details: comment above `systems::projectiles`.
+- **Leading** (`systems::ahead`, `solve`): guns aim where the target will be, its course turning at last tick's rate (`Mover.spin`, so circling planes are led round the turn); missiles home on the same predicted point; bursts are re-laid every round; shell hits are tested against the target's motion in the tick. `--combattest` `LR_TEST=aa` prints the share of fired damage that lands. Details above `ahead`.
 - **Line of fire** (direct fire, `systems::Lane`): a gun fires only if the shell's real arc reaches the target before ground, water, buildings, own/neutral units or cover >= `COVER_BLOCK`; blocked ground units step aside (`firing_spot`). Details at `Lane`.
 - **Engineers before buildings**: while an enemy mobile builder is in a weapon's reach, enemy buildings rank last as targets (`Census::pick_enemy`, `Lane::pick`). Details at `pick_enemy`.
 - **Bombers** (`systems.rs::bomb_drop`): SupCom-style stick bombing, reach >= throw + 12, locomotion keeps them flying through a run-in. Details at `bomb_drop`.
