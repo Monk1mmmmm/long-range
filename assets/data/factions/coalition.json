@@ -1393,11 +1393,11 @@
     "time": 400
    },
    "size": [
-    1.5,
+    1.7,
     1.25,
     2.25
    ],
-   "hit_box": [1.3, 1.0, 2.1],
+   "hit_box": [1.6, 1.0, 2.1],
    "icon": {
     "shape": "land",
     "glyphs": [
@@ -1405,10 +1405,10 @@
     ]
    },
    "model": {
-    "mesh": "models/overtaker.glb",
-    "albedo": "models/overtaker_albedo.png",
-    "team_mask": "models/overtaker_team.png",
-    "normal": "models/overtaker_normal.png",
+    "mesh": "models/carpet.glb",
+    "albedo": "models/carpet_albedo.png",
+    "team_mask": "models/carpet_team.png",
+    "normal": "models/carpet_normal.png",
     "scale": 0.175
    },
    "portrait": "icons/units/overtaker.png",
