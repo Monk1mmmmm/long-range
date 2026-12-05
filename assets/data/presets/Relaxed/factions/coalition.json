@@ -930,8 +930,8 @@
    "regen": 0.67,
    "armor": "Light",
    "cost": {
-    "mass": 150,
-    "energy": 1500,
+    "mass": 200,
+    "energy": 2000,
     "time": 600
    },
    "size": [
@@ -971,6 +971,7 @@
    "weapons": [
     {
      "name": "Homing AA Missile",
+     "lead": 0.7,
      "damage": 110,
      "range": 80,
      "reload": 7.0,
@@ -1530,8 +1531,8 @@
    "hp": 325,
    "armor": "LightTank",
    "cost": {
-    "mass": 200,
-    "energy": 600,
+    "mass": 260,
+    "energy": 800,
     "time": 500
    },
    "size": [
@@ -1570,6 +1571,7 @@
    "weapons": [
     {
      "name": "Rotary Cannon (Air)",
+     "lead": 0.4,
      "damage": 3,
      "range": 90,
      "reload": 0.8,
@@ -1628,8 +1630,8 @@
    "hp": 494,
    "armor": "LightTank",
    "cost": {
-    "mass": 420,
-    "energy": 2600,
+    "mass": 550,
+    "energy": 3400,
     "time": 1100
    },
    "size": [
@@ -1668,6 +1670,7 @@
    "weapons": [
     {
      "name": "Twin Flak Cannon",
+     "lead": 0.7,
      "damage": 16,
      "range": 100,
      "reload": 1.5,
@@ -4169,8 +4172,8 @@
    "hp": 1200,
    "armor": "Structure",
    "cost": {
-    "mass": 400,
-    "energy": 4000,
+    "mass": 520,
+    "energy": 5200,
     "time": 250
    },
    "size": [
@@ -4203,6 +4206,7 @@
    "weapons": [
     {
      "name": "Linked Railgun",
+     "lead": 0.4,
      "damage": 30,
      "range": 90,
      "reload": 0.5,
@@ -4233,8 +4237,8 @@
    "hp": 1100,
    "armor": "Structure",
    "cost": {
-    "mass": 900,
-    "energy": 9000,
+    "mass": 1200,
+    "energy": 12000,
     "time": 1500
    },
    "size": [
@@ -4284,6 +4288,7 @@
    "weapons": [
     {
      "name": "SAM Missile",
+     "lead": 0.7,
      "sound": "missile",
      "damage": 900,
      "damage_type": "AP",

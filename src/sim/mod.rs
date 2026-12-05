@@ -464,6 +464,9 @@ pub struct Projectile {
     /// Share of `damage` the blast does to units it did not hit directly (`WeaponDef.splash`).
     #[serde(default = "one")]
     pub splash: f32,
+    /// Missiles: share of the target's travel they steer ahead for (`WeaponDef.lead`).
+    #[serde(default = "one")]
+    pub lead: f32,
 }
 
 fn one() -> f32 {
