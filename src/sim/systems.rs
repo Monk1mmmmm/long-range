@@ -2933,7 +2933,9 @@ fn locomotion(
                 } else {
                     desired = body.yaw + 1.0;
                 }
-                if body.pos.x < 3.0 || body.pos.y < 3.0 || body.pos.x > world - 3.0 || body.pos.y > world_z - 3.0 {
+                // Planes may fly past the map's edge (orders stay clamped to the map); beyond the
+                // margin they are steered back.
+                if body.pos.x < -PLANE_MARGIN || body.pos.y < -PLANE_MARGIN || body.pos.x > world + PLANE_MARGIN || body.pos.y > world_z + PLANE_MARGIN {
                     desired = (map.center() - body.pos).angle();
                     m.extend = 0.0;
                 }
@@ -3065,11 +3067,15 @@ fn locomotion(
                 body.y = if df.floats() { map.surface(body.pos) } else { map.h(body.pos) };
             }
         }
-        body.pos = v2(body.pos.x.clamp(0.5, world - 0.5), body.pos.y.clamp(0.5, world_z - 0.5));
+        let pad = if mv.kind == MoveKind::Plane { PLANE_MARGIN + 20.0 } else { -0.5 };
+        body.pos = v2(body.pos.x.clamp(-pad, world + pad), body.pos.y.clamp(-pad, world_z + pad));
         body.vel = (body.pos - old) * (1.0 / DT);
     }
     debug_assert!(paths.is_empty(), "locomotion planned paths it did not use");
 }
+
+/// How far past the map's edge planes may fly before they turn back.
+const PLANE_MARGIN: f32 = 100.0;
 
 /// Pushes overlapping mobile units apart.
 #[allow(clippy::type_complexity)]
