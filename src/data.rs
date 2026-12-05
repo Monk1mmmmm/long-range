@@ -983,6 +983,11 @@ pub struct WeaponDef {
     /// Missiles: launch elevation in degrees (90 = straight up, like a cold-launched SAM); 0 = a low 20 degrees.
     #[serde(default)]
     pub launch_pitch: f32,
+    /// How much of a moving target's travel the weapon allows for (1 = all of it, `systems::ahead`):
+    /// below 1 it aims behind a fast target and misses more (cheap anti-air). Missiles steer that
+    /// way too. Indirect fire takes half of it.
+    #[serde(default = "one")]
+    pub lead: f32,
     /// Sniper rifle: a hit on a building with enemy infantry inside harms one of them and leaves
     /// the building alone; the weapon never shoots at buildings without enemy riders.
     #[serde(default)]

@@ -1661,6 +1661,8 @@
     "turn_rate_tip": "Missiles: how fast they steer toward their target.",
     "launch_pitch": "Missile launch angle (deg)",
     "launch_pitch_tip": "Missiles: launch elevation (90 = straight up, like a SAM); 0 = a low 20 degrees.",
+    "lead": "Lead (share of target travel)",
+    "lead_tip": "How far ahead of a moving target the weapon aims: 1 = where it will be when the shot arrives, 0.5 = half way, 0 = where it is now. Missiles steer the same way; indirect fire takes half of it.",
     "prefer": "Target priority",
     "prefer_tip": "Which enemies it shoots first when several are in range: armored (units of category armored: tanks) or infantry. none = the nearest.",
     "snipe": "Sniper rifle",
