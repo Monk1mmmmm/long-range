@@ -394,10 +394,18 @@ fn unit_visuals(
             commands.entity(e).insert(a);
         }
     }
+    // Buildings made under other detail settings are rebuilt a few at a time: their mesh would not fit the
+    // textures `wear_sync` bakes under the current ones.
+    let mut rebuild = 24;
     for (e, u, uc, children) in &existing {
         for c in children.iter() {
             if let Ok(r) = roots.get(c) {
-                if r.def != u.def || r.building != uc {
+                let stale = (r.detail != cache.detail || r.low_poly != cache.low_poly) && defs.get(u.def).is_structure();
+                if stale && rebuild == 0 {
+                    continue;
+                }
+                if r.def != u.def || r.building != uc || stale {
+                    rebuild -= stale as u32;
                     commands.entity(c).despawn();
                     let (ci, rgb) = owner_color(&defs, &game, u.owner);
                     cache.variant = u.id;
