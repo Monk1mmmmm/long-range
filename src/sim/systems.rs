@@ -3202,8 +3202,6 @@ struct Solution {
 // led round its circle; at most a quarter turn, then straight on), over the shell's flight time,
 // solved by a few rounds of laying (`solve`). Direct fire leads fully, indirect half (long flights,
 // targets change course), missiles steer for the same predicted point all the way (`projectiles`).
-// Weapon JSON `lead` (default 1) scales all of it: T1 anti-air 0.4, T2 0.7 (requested), so cheap AA
-// trails fast planes and misses many shots.
 // Bursts are laid again before every shot. Shell hits are tested against the target's own motion
 // over the tick (`projectiles`), so fast planes are not missed by a tick's worth of travel.
 // `--combattest` `LR_TEST=aa`: share of the fired damage that lands, for anti-air and a tank.
@@ -3243,9 +3241,9 @@ fn solve(w: &WeaponDef, origin: Vec3, target: Vec3, tvel: V2, spin: f32, g: f32)
         best = Solution { yaw, pitch, speed, point };
         // Lead moving targets (indirect fire only half-leads: shells take too long to be sure).
         let lead = match w.kind {
-            WeaponKind::Direct => w.lead,
+            WeaponKind::Direct => 1.0,
             WeaponKind::Missile | WeaponKind::Bomb => 0.0,
-            _ => 0.5 * w.lead,
+            _ => 0.5,
         };
         point = target + (ahead(tvel, spin, t) * lead).at(0.0);
     }
@@ -3897,7 +3895,6 @@ fn fire(commands: &mut Commands, game: &mut Game, rng: &mut Rng, fx: &mut FxLog,
         snipe: w.snipe,
         shooter: u.id,
         splash: w.splash_share,
-        lead: w.lead,
     };
     spawn_projectile(commands, shot);
 }
@@ -3949,7 +3946,7 @@ fn projectiles(
                 // (`ahead`, its turning too; the time to go worked out again for the point led to).
                 let mut aim = t.center();
                 for _ in 0..3 {
-                    aim = t.center() + (ahead(t.vel, t.spin, (aim - a).length() / speed) * p.lead).at(0.0);
+                    aim = t.center() + ahead(t.vel, t.spin, (aim - a).length() / speed).at(0.0);
                 }
                 let want = (aim - a).normalize_or_zero();
                 let cur = vel / speed;

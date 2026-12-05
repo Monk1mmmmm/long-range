@@ -357,7 +357,6 @@ pub const WEAPON_FIELDS: &[Field] = &[
     f("targets", tx!("preset_weapons.targets"), Kind::Tags(TARGETS, &["land"]), tx!("preset_weapons.targets_tip")),
     num("turn_rate", tx!("preset_weapons.turn_rate"), 0.0, 3600.0, tx!("preset_weapons.turn_rate_tip")),
     num("launch_pitch", tx!("preset_weapons.launch_pitch"), 0.0, 90.0, tx!("preset_weapons.launch_pitch_tip")),
-    num("lead", tx!("preset_weapons.lead"), 1.0, 2.0, tx!("preset_weapons.lead_tip")),
     f("prefer", tx!("preset_weapons.prefer"), Kind::Choice(PRIORITIES, "none"), tx!("preset_weapons.prefer_tip")),
     no("snipe", tx!("preset_weapons.snipe"), tx!("preset_weapons.snipe_tip")),
     no("suicide", tx!("preset_weapons.suicide"), tx!("preset_weapons.suicide_tip")),
