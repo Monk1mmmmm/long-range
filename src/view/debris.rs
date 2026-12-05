@@ -295,7 +295,7 @@ pub fn debris_visuals(
             }
         }
     }
-    let alpha = (((time.elapsed_secs_f64() - view.tick_time) / DT as f64) as f32).clamp(0.0, 1.0);
+    let alpha = view.tick_alpha(time.elapsed_secs_f64());
     let dt = time.delta_secs();
     for (e, w, mut dv, mut t, mut vis, mut mesh) in &mut q {
         if dv.level != level {

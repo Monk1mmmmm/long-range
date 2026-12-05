@@ -9,9 +9,14 @@ use crate::data::{Defs, MoveKind, WeaponDef, WeaponKind};
 use std::f32::consts::PI;
 
 pub fn register(app: &mut App) {
+    app.edit_schedule(SimTick, add_to);
+}
+
+/// Puts the tick's systems into `s` (the `SimTick` schedule of the app's world, or of a world of
+/// its own: `sim::fork_world`).
+pub fn add_to(s: &mut Schedule) {
     // `mark::<I>` between the systems times them when a `SimProfile` is present (LR_PROFILE=1).
-    app.add_systems(
-        SimTick,
+    s.add_systems(
         (
             // Inner tuples need their own chain(): the outer one only orders the groups.
             (mark::<0>, begin_tick, mark::<1>, census_build, mark::<2>, crate::ai::ai_system, mark::<3>, apply_commands, mark::<4>, visibility, mark::<5>, income, mark::<6>).chain(),

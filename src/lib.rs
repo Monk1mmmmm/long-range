@@ -11,6 +11,7 @@ pub mod preset_form;
 pub mod replay;
 pub mod settings;
 pub mod sim;
+pub mod simrun;
 pub mod theme;
 pub mod surface;
 pub mod update;

@@ -14,6 +14,7 @@ use longrange::netplay::{ClientSim, HostSim};
 use longrange::replay::{self, Playback, Recorder, ReplayInfo, ReplayStart};
 use longrange::sim::*;
 use longrange::sim::Command;
+use longrange::simrun::SimRun;
 use longrange::view::{self, bench::Bench, terrain::MainCamera, LocalCommands, ViewState};
 
 const SIZES: [(usize, &str); 3] = [(192, tx!("lobby.size_small")), (256, tx!("lobby.size_medium")), (384, tx!("lobby.size_large"))];
@@ -433,7 +434,9 @@ enum Role {
     /// `away`: players whose connection broke (or who are expected back after this machine took
     /// over as host). `quiet`: seconds since each connection was last heard from. `ai_reclaim`:
     /// the lobby's AI option, passed on to whoever takes over next.
-    Host { host: Host, remote: Vec<(u32, u8)>, sim: HostSim, away: Away, quiet: Vec<(u32, f32)>, ai_reclaim: bool },
+    /// `run`: the simulation on its own thread (`sim_thread`; none: it runs in the app's world, as
+    /// for the benchmark). `idle`: seconds of frames that went by while it was busy.
+    Host { host: Host, remote: Vec<(u32, u8)>, sim: HostSim, away: Away, quiet: Vec<(u32, f32)>, ai_reclaim: bool, run: Option<SimRun>, idle: f32 },
     /// `heard`: seconds since the last frame from the host. `rejoin`: the connection being made
     /// again, to the same host or to the player taking over. `skip`: players who could not take
     /// over. `verify`: reconnected to the same host, its full state has not come yet (a host that
@@ -558,7 +561,8 @@ fn take_over(world: &mut World, sim: &mut ClientSim, me: u8, name: &str) -> Resu
     let list: Vec<(u8, f32)> = sim.peers.iter().map(|p| p.0).filter(|&p| p != me).map(|p| (p, REJOIN_WAIT_SECS)).collect();
     host.set_away(list.len() as u8);
     let away = Away { pause: !list.is_empty(), list };
-    Ok(Role::Host { host, remote: vec![], sim: hsim, away, quiet: vec![], ai_reclaim: sim.ai_reclaim })
+    let run = sim_thread(world);
+    Ok(Role::Host { host, remote: vec![], sim: hsim, away, quiet: vec![], ai_reclaim: sim.ai_reclaim, run, idle: 0.0 })
 }
 
 /// Tells every client who would take over if this host left.
@@ -584,6 +588,66 @@ fn welcome(world: &mut World, host: &Host, remote: &mut Vec<(u32, u8)>, quiet: &
     }
     if speed != 1.0 {
         host.send_msg(id, &S2C::Speed(speed));
+    }
+}
+
+/// The host's simulation on a thread of its own (`simrun`), with the app's world kept as the view's
+/// copy. None without a view (headless tests), for the benchmark (it times the ticks in the frame)
+/// and with `LR_SIMTHREAD=0`.
+fn sim_thread(world: &mut World) -> Option<SimRun> {
+    if !world.contains_resource::<ViewState>() || world.contains_resource::<Bench>() || std::env::var("LR_SIMTHREAD").is_ok_and(|v| v == "0") {
+        return None;
+    }
+    Some(SimRun::new(fork_world(world)))
+}
+
+/// What a batch of ticks on the simulation thread left behind (a resource of the simulation world
+/// until the session collects it): the host's scheduler, each tick's turn with the replay's state
+/// fingerprint when one is due, and the ticks it had no time for.
+#[derive(Resource)]
+struct Ran {
+    sim: HostSim,
+    turns: Vec<(S2C, Option<u64>)>,
+    left: u32,
+}
+
+/// Most wall time a batch of ticks on the simulation thread runs for before the view gets the state
+/// (at a high game speed; at normal speed a batch is the one tick due).
+const BATCH_SECS: f32 = 0.05;
+
+/// Runs up to `n` host ticks on `w`, the first with `cmds`, until `stop` says to stop.
+fn host_ticks(w: &mut World, sim: &mut HostSim, cmds: Vec<(u8, Command)>, n: u32, hashing: bool, rec: bool, mut stop: impl FnMut(&mut World) -> bool) -> (Vec<(S2C, Option<u64>)>, u32) {
+    let mut cmds = Some(cmds);
+    let mut turns = vec![];
+    for k in 0..n {
+        if k > 0 && stop(w) {
+            return (turns, n - k);
+        }
+        let turn = sim.tick(w, cmds.take().unwrap_or_default(), hashing);
+        let hash = match &turn {
+            S2C::Turn { tick, .. } if rec && tick % replay::HASH_EVERY == 0 => Some(state_hash(&make_snapshot(w))),
+            _ => None,
+        };
+        turns.push((turn, hash));
+    }
+    (turns, 0)
+}
+
+/// A host tick's turn goes to the clients and into the replay (with the state fingerprint `hash`).
+fn deliver(host: &Host, remote: &[(u32, u8)], rec: Option<&mut Recorder>, turn: &S2C, hash: Option<u64>) {
+    if let (Some(rec), S2C::Turn { tick, cmds }) = (rec, turn) {
+        rec.push(*tick, cmds.iter().map(|(p, _, c)| (*p, c.clone())).collect());
+        if let Some(h) = hash {
+            rec.hash(*tick, h);
+        }
+    }
+    if !remote.is_empty() {
+        if let Ok(data) = bincode::serialize(turn) {
+            let f = frame(TAG_MSG, data);
+            for (conn, _) in remote {
+                host.send(*conn, &f);
+            }
+        }
     }
 }
 
@@ -1138,7 +1202,8 @@ fn start_game(world: &mut World, mut l: HostLobby) -> Result<Session, String> {
     l.host.set_started("");
     view::start_view(world, me, true);
     let quiet = remote.iter().map(|r| (r.0, 0.0)).collect();
-    Ok(Session { role: Role::Host { host: l.host, remote, sim, away: Away::default(), quiet, ai_reclaim }, acc: 0.0, paused: None, held: vec![], speed_sent: 1.0, rec })
+    let run = sim_thread(world);
+    Ok(Session { role: Role::Host { host: l.host, remote, sim, away: Away::default(), quiet, ai_reclaim, run, idle: 0.0 }, acc: 0.0, paused: None, held: vec![], speed_sent: 1.0, rec })
 }
 
 /// One frame of a replay: plays on at its speed, jumps where the time line asks, and keeps the
@@ -1258,14 +1323,53 @@ fn session_frame(world: &mut World) {
     let mut quitting = false;
     if let Screen::Game(s) = &mut app.screen {
         let me = world.get_resource::<ViewState>().map_or(0, |v| v.me);
-        let local: Vec<Command> = world.get_resource_mut::<LocalCommands>().map(|mut c| c.0.drain(..).collect()).unwrap_or_default();
-        let toggle = world.get_resource_mut::<ViewState>().map_or(false, |mut v| std::mem::take(&mut v.pause_toggle));
+        // The host's simulation thread is still busy with its ticks: this frame only draws (the
+        // commands, pause clicks and marks wait for the next frame that finds it done).
+        let busy = match &mut s.role {
+            Role::Host { run: Some(run), idle, .. } => {
+                let busy = !run.ready();
+                if busy {
+                    *idle += world.resource::<Time>().delta_secs().min(0.25);
+                }
+                busy
+            }
+            _ => false,
+        };
+        let local: Vec<Command> = if busy { vec![] } else { world.get_resource_mut::<LocalCommands>().map(|mut c| c.0.drain(..).collect()).unwrap_or_default() };
+        let toggle = !busy && world.get_resource_mut::<ViewState>().map_or(false, |mut v| std::mem::take(&mut v.pause_toggle));
         // Pings and drawings: the local player's go out, the others' are shown (`view::marks`).
-        let my_marks: Vec<Mark> = world.get_resource_mut::<view::marks::Marks>().map(|mut m| std::mem::take(&mut m.out)).unwrap_or_default();
+        let my_marks: Vec<Mark> = if busy { vec![] } else { world.get_resource_mut::<view::marks::Marks>().map(|mut m| std::mem::take(&mut m.out)).unwrap_or_default() };
         let mut heard_marks: Vec<(u8, Mark)> = vec![];
         match &mut s.role {
-            Role::Host { host, remote, sim, away, quiet, ai_reclaim } => {
-                let dt = world.resource::<Time>().delta_secs().min(0.25);
+            Role::Host { host, remote, sim, away, quiet, ai_reclaim, run, idle } => 'host: {
+                if busy {
+                    break 'host;
+                }
+                let dt = world.resource::<Time>().delta_secs().min(0.25) + std::mem::take(idle);
+                // The simulation world: on the simulation thread's run, home now, or the app's world.
+                macro_rules! sw {
+                    () => {
+                        match run.as_mut() {
+                            Some(r) => r.world(),
+                            None => &mut *world,
+                        }
+                    };
+                }
+                // The ticks the simulation thread ran since the last frame: the turns go out (in
+                // order, before anything this frame adds), and the view gets the new state.
+                if let Some(r) = run.as_mut() {
+                    if let Some(ran) = r.world().remove_resource::<Ran>() {
+                        *sim = ran.sim;
+                        s.acc += ran.left as f32 * DT;
+                        let ticked = !ran.turns.is_empty();
+                        for (turn, hash) in ran.turns {
+                            deliver(host, remote, s.rec.as_mut(), &turn, hash);
+                        }
+                        if ticked {
+                            mirror(world, r.world());
+                        }
+                    }
+                }
                 let mut cmds: Vec<(u8, Command)> = std::mem::take(&mut s.held);
                 if me != OBSERVER {
                     cmds.extend(local.into_iter().map(|c| (me, c)));
@@ -1297,7 +1401,7 @@ fn session_frame(world: &mut World) {
                     match ev {
                         HostEvent::Msg(id, C2S::Cmd { tick, seq, cmd }) => {
                             if let Some((_, p)) = remote.iter().find(|r| r.0 == id && r.1 != OBSERVER) {
-                                sim.command(world, *p, tick, seq, cmd);
+                                sim.command(sw!(), *p, tick, seq, cmd);
                             }
                         }
                         HostEvent::Msg(id, C2S::Ping(t)) => host.send_msg(id, &S2C::Pong(t)),
@@ -1321,11 +1425,11 @@ fn session_frame(world: &mut World) {
                         }
                         HostEvent::Msg(id, C2S::Hash { tick, hash }) => {
                             if let Some((_, p)) = remote.iter().find(|r| r.0 == id) {
-                                let now = world.resource::<Game>().tick;
+                                let now = sw!().resource::<Game>().tick;
                                 if !sim.matches(tick, hash) && sim.repair_due(id, tick, now) {
                                     // That machine computed something else: hand it our state.
                                     warn!("player {p} diverged at tick {tick}; sending the full state");
-                                    if let Ok(data) = bincode::serialize(&make_snapshot(world)) {
+                                    if let Ok(data) = bincode::serialize(&make_snapshot(sw!())) {
                                         host.send(id, &frame(TAG_SNAP, data));
                                     }
                                 }
@@ -1348,7 +1452,7 @@ fn session_frame(world: &mut World) {
                                     host.kick(conn);
                                 }
                                 info!("player {player} reconnected");
-                                welcome(world, host, remote, quiet, s.paused, s.speed_sent, id, player);
+                                welcome(sw!(), host, remote, quiet, s.paused, s.speed_sent, id, player);
                                 peers_changed = true;
                             } else {
                                 host.send_msg(id, &S2C::Kicked(tx!("connection.kicked_not_in_game").into()));
@@ -1367,7 +1471,7 @@ fn session_frame(world: &mut World) {
                                     let defs = world.resource::<Defs>();
                                     let data = (data_hash != defs.hash).then(|| data_for_others(defs));
                                     host.send_msg(id, &S2C::Start { map: start_map(world), you: player, data });
-                                    welcome(world, host, remote, quiet, s.paused, s.speed_sent, id, player);
+                                    welcome(sw!(), host, remote, quiet, s.paused, s.speed_sent, id, player);
                                     peers_changed = true;
                                 }
                                 None => host.send_msg(id, &S2C::Kicked(tx!("connection.kicked_started").into())),
@@ -1494,33 +1598,43 @@ fn session_frame(world: &mut World) {
                 }
                 let mut n = 0;
                 while s.acc >= DT && n < cap {
-                    if ff && std::time::Instant::now() > deadline {
-                        s.acc = 0.0;
-                        break;
-                    }
                     s.acc -= DT;
                     n += 1;
-                    let turn = sim.tick(world, std::mem::take(&mut cmds), !remote.is_empty());
-                    if ff {
-                        bench_ff_report(world);
-                    }
-                    if let (Some(rec), S2C::Turn { tick, cmds }) = (s.rec.as_mut(), &turn) {
-                        rec.push(*tick, cmds.iter().map(|(p, _, c)| (*p, c.clone())).collect());
-                        if tick % replay::HASH_EVERY == 0 {
-                            rec.hash(*tick, state_hash(&make_snapshot(world)));
-                        }
-                    }
-                    if !remote.is_empty() {
-                        if let Ok(data) = bincode::serialize(&turn) {
-                            let f = frame(TAG_MSG, data);
-                            for (conn, _) in remote.iter() {
-                                host.send(*conn, &f);
-                            }
-                        }
-                    }
                 }
                 if n == cap {
                     s.acc = 0.0;
+                }
+                let (hashing, rec) = (!remote.is_empty(), s.rec.is_some());
+                if n > 0 {
+                    let cmds = std::mem::take(&mut cmds);
+                    match run.as_mut() {
+                        // Off to the simulation thread; the next frame that finds it done sends the turns.
+                        Some(r) => {
+                            let mut hs = std::mem::take(sim);
+                            r.launch(move |w, stop| {
+                                let clock = std::time::Instant::now();
+                                let (turns, left) = host_ticks(w, &mut hs, cmds, n as u32, hashing, rec, |_| stop.load(std::sync::atomic::Ordering::Relaxed) || clock.elapsed().as_secs_f32() > BATCH_SECS);
+                                w.insert_resource(Ran { sim: hs, turns, left });
+                            });
+                        }
+                        None => {
+                            // The benchmark's fast-forward: a report after each tick, no more than 100 ms a frame.
+                            let (turns, left) = host_ticks(world, sim, cmds, n as u32, hashing, rec, |w| {
+                                if ff {
+                                    bench_ff_report(w);
+                                }
+                                ff && std::time::Instant::now() > deadline
+                            });
+                            if left > 0 {
+                                s.acc = 0.0;
+                            } else if ff {
+                                bench_ff_report(world);
+                            }
+                            for (turn, hash) in turns {
+                                deliver(host, remote, s.rec.as_mut(), &turn, hash);
+                            }
+                        }
+                    }
                 }
                 // Commands given while no tick was due wait for the next one, each still under its
                 // own player (a leaver's `Resign` must not become the host's).

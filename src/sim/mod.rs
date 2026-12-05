@@ -2203,6 +2203,63 @@ pub fn join_game(world: &mut World, mut map: MapData, s: &Snapshot) {
     flush_limbo(world);
 }
 
+/// A world of its own for the simulation going on in `world`, which keeps its copy for the view
+/// (`mirror` brings it up to date): the same state, data and map, set up the way a client joining
+/// the game is (so it simulates exactly as `world` would), with its own `SimTick` schedule. The
+/// host's AIs and turn log move over: only the world that simulates has them.
+pub fn fork_world(world: &mut World) -> World {
+    world.flush();
+    let snap = make_snapshot(world);
+    let mut map = world.resource::<MapData>().clone();
+    if let Some(g) = world.get_resource::<Ground>() {
+        map.heights = g.base.clone();
+    }
+    let mut w = World::new();
+    w.insert_resource(world.resource::<Defs>().clone());
+    w.init_resource::<systems::RadarLosCache>();
+    join_game(&mut w, map, &snap);
+    if let Some(a) = world.remove_resource::<crate::ai::Ais>() {
+        w.insert_resource(a);
+    }
+    if let Some(t) = world.remove_resource::<TurnLog>() {
+        w.insert_resource(t);
+    }
+    if world.contains_resource::<systems::SimProfile>() {
+        w.insert_resource(systems::SimProfile::default());
+    }
+    let mut s = Schedule::new(SimTick);
+    s.set_executor(bevy::ecs::schedule::SingleThreadedExecutor::new());
+    systems::add_to(&mut s);
+    w.add_schedule(s);
+    w
+}
+
+/// Brings the view's copy of the game (`view`) up to the state of the world that simulates it
+/// (`sim`, made by `fork_world`): units, shells, wrecks, terrain, trees, the game, plus the visual
+/// events of the ticks since the last time and what the view reads that is not state (wreck list,
+/// tick timings).
+pub fn mirror(view: &mut World, sim: &mut World) {
+    let snap = make_snapshot(sim);
+    restore(view, &snap);
+    flush_limbo(view);
+    let fx = sim.get_resource_mut::<FxLog>().map(|mut f| std::mem::take(&mut f.pending)).unwrap_or_default();
+    if let Some(mut f) = view.get_resource_mut::<FxLog>() {
+        f.pending.extend(fx);
+    }
+    let mut q = view.query::<&Wreck>();
+    let rows: Vec<WreckRow> = q.iter(view).filter(|w| !w.falling).map(|w| (w.id, w.pos, w.mass, w.def, w.piece, w.revive_at, w.heap)).collect();
+    if let Some(mut list) = view.get_resource_mut::<WreckList>() {
+        list.0 = rows;
+        list.finish();
+    }
+    if let Some(mut p) = sim.get_resource_mut::<systems::SimProfile>() {
+        let ran = std::mem::take(&mut *p);
+        if let Some(mut mine) = view.get_resource_mut::<systems::SimProfile>() {
+            mine.add(&ran);
+        }
+    }
+}
+
 /// Registers the simulation schedule and its systems.
 pub struct SimPlugin;
 impl Plugin for SimPlugin {
