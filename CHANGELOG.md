@@ -3,16 +3,25 @@
 Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 (`scripts/release.sh` / `scripts/release.ps1` pick it up automatically).
 
-## v0.18.15
+## v0.19.0
 
 New
-- Game statistics: when a game is over (also for observers and in replays) a "Game statistics" button under the VICTORY / DEFEAT banner opens a window (Esc closes it). Economy tab: mass and energy produced over time per player (graphs), column charts of earned, reclaimed, spent and wasted, and a table with the share wasted (income that found the storage full). Units tab: built, killed and lost per player (column chart and table), and a table by unit type for each of the three.
-- The numbers are kept by the simulation (`Game.stats`, part of snapshots and the state hash), so every player and replay shows the same. A kill goes to the owner of the weapon that brought the unit down (not for friendly fire, self-destruct, or a player's units removed after their commander died); `--selftest` prints the totals.
-
-Test release.
+- Game statistics: when a game is over (also for observers and in replays) a "Game statistics" button under the VICTORY / DEFEAT banner opens a window (Esc closes it): mass and energy graphs, column charts of earned, reclaimed, spent and wasted, built / killed / lost per player and per unit type. The numbers are kept by the simulation, so every player and replay shows the same.
+- T3 Carpet: amphibious Overtaker (own model and portrait), a bit dearer.
+- Abandoned building and revival sites lose hit points and fall apart (`rules.site_decay_secs`).
+- Weapons lead turning targets, missiles home on the predicted point, bursts are re-laid each round. Anti-air never targets drones. T3 drone operators rebalanced (15 s drone cooldown, tiny hit boxes, faster drones, leash of 80).
+- Planes may fly past the map edge (orders still clamped).
 
 Graphics
-- Huge dark shadow blocks and bands on the ground round fences, factories and other objects (they showed at some zoom levels and went away with F6): parts drawn with their simplified far-away mesh no longer cast shadows. If you still see them, start the game with the environment variable `LR_NO_FAR_LOD=1` and tell us whether they are gone.
+- Window opens fullscreen directly (switching right after start broke the DX12 swap chain: black screen). DX12 no longer uses GPU indirect drawing (shadow casters were drawn with other instances' transforms); `LR_INDIRECT=1` / `LR_NO_INDIRECT=1` switch it.
+- Huge dark shadow blocks round far models: parts drawn with their simplified far mesh no longer cast shadows (`LR_NO_FAR_LOD=1` debug switch).
+- Rubble heaps have a solid core; ruins no longer lay a flat ash disc under their rubble. Building models are rebuilt when the building detail setting changes (wear skins no longer pair with another version's atlas). Distance blur 20% on High and Ultra. Infantry standing in a trench get a small shovel marker.
+
+Changes
+- Pike Mortar: spread 5 -> 8, reload 2 s -> 3.5 s (Relaxed preset follows).
+
+Fixes
+- Updater no longer doubles the download total when there is no exe patch.
 
 ## v0.18.14
 

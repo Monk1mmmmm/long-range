@@ -3994,7 +3994,7 @@ fn combattest() {
             res.push((gone.is_some(), pieces, mound_h, raised, blocks, crossed));
         }
         let (on, off) = (res[0], res[1]);
-        assert!(on.0 && on.1 > 0 && on.2 > 0.0 && on.3 > 0.0 && !on.4 && on.5, "ruin to mound");
+        assert!(on.0 && on.1 > 0 && on.2 > 0.0 && on.3 == 0.0 && !on.4 && on.5, "ruin to mound");
         // (hurt is set by hand, so with the rule off nothing removes the ruin here: it only has to raise nothing.)
         assert!(off.1 == 0 && off.2 == 0.0 && off.3 == 0.0, "no mound with the rule off");
     }
