@@ -532,6 +532,10 @@
       "name": "Overtaker M1",
       "desc": "Light tank. Quick flanker with a 75 mm gauss cannon."
     },
+    "carpet": {
+      "name": "Carpet",
+      "desc": "Amphibious light tank, the Overtaker M1 that swims: same quick flanker with a 75 mm gauss cannon, floats over deep water."
+    },
     "pike": {
       "name": "Pike Mortar",
       "desc": "Mobile mortar. High-arc fire over hills, range 25-100. Slow traverse. Fires only standing and stays put 3 s after each shot."
