@@ -1723,7 +1723,7 @@ pub fn spawn_ruin(commands: &mut Commands, cache: &mut ModelCache, defs: &Defs, 
     }
     let ruined = cache.ruins[&key].clone();
     let root = commands
-        .spawn((ModelRoot { def, building: false }, Transform { rotation: ruin_lean(seed), scale: Vec3::splat(model.scale), ..default() }, Visibility::Inherited))
+        .spawn((ModelRoot { def, building: false, detail: cache.detail, low_poly: cache.low_poly }, Transform { rotation: ruin_lean(seed), scale: Vec3::splat(model.scale), ..default() }, Visibility::Inherited))
         .id();
     let mut ents: Vec<Entity> = Vec::with_capacity(model.parts.len());
     for (pi, part) in model.parts.iter().enumerate() {
@@ -1966,6 +1966,11 @@ pub struct Skirt;
 pub struct ModelRoot {
     pub def: DefId,
     pub building: bool,
+    /// Building detail and low-poly flag the model and its materials were made for (`ModelCache::detail` /
+    /// `low_poly`). Meshes and textures of the full and the low-poly version (and of the theme's look-alikes at
+    /// high detail) do not fit each other, so a root made under other settings is rebuilt (`view::unit_visuals`).
+    pub detail: u8,
+    pub low_poly: bool,
 }
 
 /// Which material slot a part uses, so it can be swapped when construction finishes.
@@ -2095,7 +2100,7 @@ pub fn spawn_model_dim(
     } else {
         Vec3::ONE
     };
-    let root = commands.spawn((ModelRoot { def, building }, Transform::from_scale(Vec3::splat(model.scale) * jitter), Visibility::Inherited)).id();
+    let root = commands.spawn((ModelRoot { def, building, detail: cache.detail, low_poly: cache.low_poly }, Transform::from_scale(Vec3::splat(model.scale) * jitter), Visibility::Inherited)).id();
     let live = override_mat.is_none();
     let mut ents: Vec<Entity> = Vec::with_capacity(model.parts.len());
     for (pi, part) in model.parts.iter().enumerate() {
