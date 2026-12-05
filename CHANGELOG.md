@@ -9,6 +9,11 @@ New
 - Game statistics: when a game is over (also for observers and in replays) a "Game statistics" button under the VICTORY / DEFEAT banner opens a window (Esc closes it). Economy tab: mass and energy produced over time per player (graphs), column charts of earned, reclaimed, spent and wasted, and a table with the share wasted (income that found the storage full). Units tab: built, killed and lost per player (column chart and table), and a table by unit type for each of the three.
 - The numbers are kept by the simulation (`Game.stats`, part of snapshots and the state hash), so every player and replay shows the same. A kill goes to the owner of the weapon that brought the unit down (not for friendly fire, self-destruct, or a player's units removed after their commander died); `--selftest` prints the totals.
 
+Test release.
+
+Graphics
+- Huge dark shadow blocks and bands on the ground round fences, factories and other objects (they showed at some zoom levels and went away with F6): parts drawn with their simplified far-away mesh no longer cast shadows. If you still see them, start the game with the environment variable `LR_NO_FAR_LOD=1` and tell us whether they are gone.
+
 ## v0.18.14
 
 Graphics
