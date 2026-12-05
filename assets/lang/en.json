@@ -1097,11 +1097,11 @@
     },
     "drone_operator": {
       "name": "Recon Drone Operator",
-      "desc": "Infantry with a recon quadcopter that scouts far ahead and locks its camera on enemies; a lost drone is replaced after 40 s. Armed only with a pistol."
+      "desc": "Infantry with a recon quadcopter that scouts far ahead and locks its camera on enemies; a lost drone is replaced after 15 s. Armed only with a pistol."
     },
     "strike_operator": {
       "name": "Strike Drone Operator",
-      "desc": "Infantry with a kamikaze quadcopter as strong as an anti-tank missile that flies over obstacles to its target; a new drone is ready 40 s after the last. Armed only with a pistol."
+      "desc": "Infantry with a kamikaze quadcopter as strong as an anti-tank missile that flies over obstacles to its target; a new drone is ready 15 s after the last. Armed only with a pistol."
     },
     "cruise_missile": {
       "name": "Trembita",
