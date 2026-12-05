@@ -2813,6 +2813,17 @@ fn build_progress(
             }
         }
     }
+    // Unfinished buildings nobody works on rot away (`rules.site_decay_secs`); death is left to `deaths`.
+    let decay = defs.rules.site_decay_secs;
+    if decay > 0.0 {
+        let worked: Vec<Entity> = jobs.iter().map(|j| j.1).chain(effects.dig.iter().filter_map(|&s| census.get(s).map(|c| c.e))).collect();
+        for (e, u, mut h, _, uc, _) in q.iter_mut() {
+            let d = defs.get(u.def);
+            if uc.is_some() && d.is_structure() && h.0 > 0.0 && !worked.contains(&e) {
+                h.0 -= d.hp * DT / decay;
+            }
+        }
+    }
     for (p, pl) in game.players.iter_mut().enumerate() {
         pl.energy -= pl.upkeep * power[p] * DT;
         pl.spend_e += pl.upkeep * power[p];

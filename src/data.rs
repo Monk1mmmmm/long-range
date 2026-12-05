@@ -39,6 +39,9 @@ fn infantry_capture_secs() -> f32 {
 fn dig_in_secs() -> f32 {
     30.0
 }
+fn site_decay_secs() -> f32 {
+    120.0
+}
 fn infantry_capture_guard() -> f32 {
     15.0
 }
@@ -478,6 +481,10 @@ pub struct Rules {
     /// trench piece under himself (n men in the same cell take 1/n of it), free.
     #[serde(default = "dig_in_secs")]
     pub dig_in_secs: f32,
+    /// Seconds an unfinished building nobody works on takes to lose all its hit points and fall
+    /// apart (0 = never).
+    #[serde(default = "site_decay_secs")]
+    pub site_decay_secs: f32,
     #[serde(default = "yes")]
     pub friendly_fire: bool,
     /// Armored units (category `armored`) take this share of a hit on their front, side or rear,
