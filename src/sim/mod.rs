@@ -1197,8 +1197,15 @@ pub fn fall_yaw(fall: u8) -> f32 {
 pub fn sight_block<'a>(features: &'a Features, wrecks: &WreckList, buildings: impl Iterator<Item = (u32, DefId, V2)>, defs: &Defs, map: &MapData) -> crate::map::SightBlock<'a> {
     use std::borrow::Cow;
     let mut h: Cow<'a, [f32]> = Cow::Borrowed(&[]);
+    // A bound of `h` per `TOP_BLOCK` block (`SightBlock::tall`): raised with every cell set below.
+    let mut tall = vec![0.0f32; map.top_len()];
     if defs.rules.sight_blocked_by_reclaimables && features.sight.len() == map.cells() {
         h = Cow::Borrowed(&features.sight[..]);
+        if features.sight_tall.len() == tall.len() {
+            tall.copy_from_slice(&features.sight_tall);
+        } else {
+            tall.clear();
+        }
         if !wrecks.0.is_empty() {
             let mut v = features.sight.clone();
             for w in &wrecks.0 {
@@ -1211,6 +1218,9 @@ pub fn sight_block<'a>(features: &'a Features, wrecks: &WreckList, buildings: im
                 if map.inside(cx, cy) {
                     let c = map.idx(cx, cy);
                     v[c] = v[c].max(wh);
+                    if let Some(t) = tall.get_mut(map.top_index(cx as usize, cy as usize)) {
+                        *t = t.max(wh);
+                    }
                 }
             }
             h = Cow::Owned(v);
@@ -1237,12 +1247,15 @@ pub fn sight_block<'a>(features: &'a Features, wrecks: &WreckList, buildings: im
                         let c = map.idx(x, y);
                         hv[c] = hv[c].max(d.height());
                         id[c] = uid;
+                        if let Some(t) = tall.get_mut(map.top_index(x as usize, y as usize)) {
+                            *t = t.max(d.height());
+                        }
                     }
                 }
             }
         }
     }
-    crate::map::SightBlock { h, id }
+    crate::map::SightBlock { h, id, tall }
 }
 
 /// Size of a cell of the features' spatial grid, in world units.
@@ -1269,6 +1282,9 @@ pub struct Features {
     pub version: u64,
     /// Per map cell: height of the tallest standing feature (blocks sight, see `sight_block`).
     pub sight: Vec<f32>,
+    /// Per `map::TOP_BLOCK` block: the tallest of `sight` at the start. Features only fall or go,
+    /// and one coming back is as tall as before, so `sight` never exceeds it (`SightBlock::tall`).
+    sight_tall: Vec<f32>,
     grid: Vec<Vec<u32>>,
     /// Grid cells across and deep.
     gn: usize,
@@ -1297,6 +1313,13 @@ impl Features {
                 if let Some(s) = f.sight.get_mut(cell as usize) {
                     *s = s.max(height);
                 }
+            }
+        }
+        f.sight_tall = vec![0.0; map.top_len()];
+        for cy in 0..map.ny {
+            for cx in 0..map.nx {
+                let t = &mut f.sight_tall[map.top_index(cx, cy)];
+                *t = t.max(f.sight[cy * map.nx + cx]);
             }
         }
         f
