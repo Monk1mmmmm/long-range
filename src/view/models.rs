@@ -2,6 +2,7 @@
 //! plus the materials (team colours are baked into a copy of the albedo texture).
 use crate::data::{asset_root, ColorSpec, DefId, Defs, ModelDef};
 use bevy::asset::RenderAssetUsages;
+use bevy::light::NotShadowCaster;
 use bevy::mesh::{Indices, PrimitiveTopology};
 use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
@@ -1879,14 +1880,26 @@ const LOD_MAX: f32 = 260.0;
 
 /// Level of detail for models: parts beyond their distance show the simplified mesh, a little hysteresis
 /// keeps one at the edge from flickering between the two.
-pub fn model_lod_swap(cams: Query<&GlobalTransform, With<super::terrain::MainCamera>>, mut parts: Query<(&GlobalTransform, &mut Mesh3d, &mut LodMesh)>) {
+pub fn model_lod_swap(mut commands: Commands, cams: Query<&GlobalTransform, With<super::terrain::MainCamera>>, mut parts: Query<(Entity, &GlobalTransform, &mut Mesh3d, &mut LodMesh)>) {
+    // Debug: LR_NO_FAR_LOD=1 keeps every part on its full mesh (shadow artifact hunt).
+    static OFF: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    if *OFF.get_or_init(|| std::env::var_os("LR_NO_FAR_LOD").is_some()) {
+        return;
+    }
     let Some(cam) = cams.iter().next().map(|c| c.translation()) else { return };
-    for (t, mut mesh, mut lod) in &mut parts {
+    for (e, t, mut mesh, mut lod) in &mut parts {
         let d2 = t.translation().distance_squared(cam);
         let far = if lod.is_far { d2 > (lod.dist * 0.93).powi(2) } else { d2 > (lod.dist * 1.07).powi(2) };
         if far != lod.is_far {
             lod.is_far = far;
             mesh.0 = if far { lod.far.clone() } else { lod.near.clone() };
+            // Players saw huge dark blocks round far-LOD parts: the simplified mesh stays out of the shadow
+            // pass (beyond 30 radii a part's own shadow is a few pixels anyway).
+            if far {
+                commands.entity(e).insert(NotShadowCaster);
+            } else {
+                commands.entity(e).remove::<NotShadowCaster>();
+            }
         }
     }
 }
