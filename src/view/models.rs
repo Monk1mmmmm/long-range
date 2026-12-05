@@ -2,6 +2,7 @@
 //! plus the materials (team colours are baked into a copy of the albedo texture).
 use crate::data::{asset_root, ColorSpec, DefId, Defs, ModelDef};
 use bevy::asset::RenderAssetUsages;
+use bevy::light::NotShadowCaster;
 use bevy::mesh::{Indices, PrimitiveTopology};
 use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
@@ -217,7 +218,7 @@ pub struct ModelCache {
     far: HashMap<(DefId, bool), Vec<Option<Handle<Mesh>>>>,
     /// Per model (keyed like `models`): the skirt meshes of its parts (`skirt_meshes`).
     skirts: HashMap<(DefId, bool), Vec<(usize, Handle<Mesh>)>>,
-    rubble: Option<(Handle<Mesh>, Handle<Mesh>, Vec<Handle<StandardMaterial>>, Vec<Handle<Mesh>>)>,
+    rubble: Option<(Handle<Mesh>, Vec<Handle<StandardMaterial>>, Vec<Handle<Mesh>>)>,
     flat: HashMap<(u32, u8), Handle<StandardMaterial>>,
     /// Glossy close-up versions of plain materials and the way back (`pair`, `set_close`).
     shiny: HashMap<AssetId<StandardMaterial>, Handle<StandardMaterial>>,
@@ -1723,7 +1724,7 @@ pub fn spawn_ruin(commands: &mut Commands, cache: &mut ModelCache, defs: &Defs, 
     }
     let ruined = cache.ruins[&key].clone();
     let root = commands
-        .spawn((ModelRoot { def, building: false }, Transform { rotation: ruin_lean(seed), scale: Vec3::splat(model.scale), ..default() }, Visibility::Inherited))
+        .spawn((ModelRoot { def, building: false, detail: cache.detail, low_poly: cache.low_poly }, Transform { rotation: ruin_lean(seed), scale: Vec3::splat(model.scale), ..default() }, Visibility::Inherited))
         .id();
     let mut ents: Vec<Entity> = Vec::with_capacity(model.parts.len());
     for (pi, part) in model.parts.iter().enumerate() {
@@ -1746,16 +1747,16 @@ pub fn spawn_ruin(commands: &mut Commands, cache: &mut ModelCache, defs: &Defs, 
     root
 }
 
-/// Rubble round a ruin: broken blocks half sunk in the ground, burnt beams, and a patch of ash. In the
+/// Rubble round a ruin: broken blocks half sunk in the ground and burnt beams (no ash patch: a flat disc in the
+/// ruin's tilted frame showed as a dark disk on the ground). In the
 /// wreck's own frame, `size` the building's footprint (world units).
 pub fn spawn_rubble(commands: &mut Commands, cache: &mut ModelCache, size: [f32; 3], seed: u32, meshes: &mut Assets<Mesh>, materials: &mut Assets<StandardMaterial>) -> Vec<Entity> {
-    let (block, disc, mats, chunks) = cache.rubble.get_or_insert_with(|| {
+    let (block, mats, chunks) = cache.rubble.get_or_insert_with(|| {
         let mut list = vec![];
         for c in [[0.34, 0.32, 0.3], [0.26, 0.2, 0.17], [0.2, 0.19, 0.19], [0.08, 0.07, 0.06]] {
             list.push(materials.add(StandardMaterial { base_color: Color::srgb(c[0], c[1], c[2]), perceptual_roughness: 1.0, ..default() }));
         }
-        list.push(materials.add(StandardMaterial { base_color: Color::srgba(0.03, 0.03, 0.03, 0.55), alpha_mode: AlphaMode::Blend, perceptual_roughness: 1.0, depth_bias: 1.0, ..default() }));
-        (meshes.add(Cuboid::new(1.0, 1.0, 1.0)), meshes.add(Cylinder::new(1.0, 0.02)), list, super::debris::chunk_meshes().into_iter().map(|(m, _)| meshes.add(m)).collect())
+        (meshes.add(Cuboid::new(1.0, 1.0, 1.0)), list, super::debris::chunk_meshes().into_iter().map(|(m, _)| meshes.add(m)).collect())
     }).clone();
     let r = |k: u32| lattice(k as i32, 77, seed);
     let (hx, hz) = (size[0] * 0.5, size[2] * 0.5);
@@ -1764,7 +1765,6 @@ pub fn spawn_rubble(commands: &mut Commands, cache: &mut ModelCache, size: [f32;
     let mut put = |commands: &mut Commands, mesh: &Handle<Mesh>, mat: &Handle<StandardMaterial>, t: Transform| {
         out.push(commands.spawn((Mesh3d(mesh.clone()), MeshMaterial3d(mat.clone()), t, Visibility::Inherited)).id());
     };
-    put(commands, &disc, &mats[4], Transform::from_xyz(0.0, 0.03, 0.0).with_scale(Vec3::new(hx.max(hz) * 1.15, 1.0, hx.max(hz) * 1.15)));
     let n = ((size[0] * size[2] * 1.4) as u32).clamp(10, 44);
     for k in 0..n {
         let s = (0.14 + 0.34 * r(k * 7 + 3).powi(2)) * scale;
@@ -1879,14 +1879,26 @@ const LOD_MAX: f32 = 260.0;
 
 /// Level of detail for models: parts beyond their distance show the simplified mesh, a little hysteresis
 /// keeps one at the edge from flickering between the two.
-pub fn model_lod_swap(cams: Query<&GlobalTransform, With<super::terrain::MainCamera>>, mut parts: Query<(&GlobalTransform, &mut Mesh3d, &mut LodMesh)>) {
+pub fn model_lod_swap(mut commands: Commands, cams: Query<&GlobalTransform, With<super::terrain::MainCamera>>, mut parts: Query<(Entity, &GlobalTransform, &mut Mesh3d, &mut LodMesh)>) {
+    // Debug: LR_NO_FAR_LOD=1 keeps every part on its full mesh (shadow artifact hunt).
+    static OFF: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    if *OFF.get_or_init(|| std::env::var_os("LR_NO_FAR_LOD").is_some()) {
+        return;
+    }
     let Some(cam) = cams.iter().next().map(|c| c.translation()) else { return };
-    for (t, mut mesh, mut lod) in &mut parts {
+    for (e, t, mut mesh, mut lod) in &mut parts {
         let d2 = t.translation().distance_squared(cam);
         let far = if lod.is_far { d2 > (lod.dist * 0.93).powi(2) } else { d2 > (lod.dist * 1.07).powi(2) };
         if far != lod.is_far {
             lod.is_far = far;
             mesh.0 = if far { lod.far.clone() } else { lod.near.clone() };
+            // Players saw huge dark blocks round far-LOD parts: the simplified mesh stays out of the shadow
+            // pass (beyond 30 radii a part's own shadow is a few pixels anyway).
+            if far {
+                commands.entity(e).insert(NotShadowCaster);
+            } else {
+                commands.entity(e).remove::<NotShadowCaster>();
+            }
         }
     }
 }
@@ -1966,6 +1978,11 @@ pub struct Skirt;
 pub struct ModelRoot {
     pub def: DefId,
     pub building: bool,
+    /// Building detail and low-poly flag the model and its materials were made for (`ModelCache::detail` /
+    /// `low_poly`). Meshes and textures of the full and the low-poly version (and of the theme's look-alikes at
+    /// high detail) do not fit each other, so a root made under other settings is rebuilt (`view::unit_visuals`).
+    pub detail: u8,
+    pub low_poly: bool,
 }
 
 /// Which material slot a part uses, so it can be swapped when construction finishes.
@@ -2095,7 +2112,7 @@ pub fn spawn_model_dim(
     } else {
         Vec3::ONE
     };
-    let root = commands.spawn((ModelRoot { def, building }, Transform::from_scale(Vec3::splat(model.scale) * jitter), Visibility::Inherited)).id();
+    let root = commands.spawn((ModelRoot { def, building, detail: cache.detail, low_poly: cache.low_poly }, Transform::from_scale(Vec3::splat(model.scale) * jitter), Visibility::Inherited)).id();
     let live = override_mat.is_none();
     let mut ents: Vec<Entity> = Vec::with_capacity(model.parts.len());
     for (pi, part) in model.parts.iter().enumerate() {

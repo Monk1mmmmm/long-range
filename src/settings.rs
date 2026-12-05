@@ -225,6 +225,14 @@ pub fn render_plugin(s: &Settings) -> bevy::render::RenderPlugin {
         use bevy::render::settings::WgpuFeatures as F;
         w.disabled_features = Some(w.disabled_features.unwrap_or_default() | F::TEXTURE_BINDING_ARRAY | F::SAMPLED_TEXTURE_AND_STORAGE_BUFFER_ARRAY_NON_UNIFORM_INDEXING);
     }
+    // DX12: Bevy's GPU-driven indirect draws gave shadow casters other instances' transforms (shadows jumping
+    // each frame: long streaks, black slabs, blobs with no caster; RX 5700 XT). Without indirect first instance
+    // Bevy batches on the CPU (no GPU occlusion culling). LR_INDIRECT=1 keeps it on DX12, LR_NO_INDIRECT=1 turns it
+    // off elsewhere. (Hiding only multi-draw-indirect-count instead left the terrain undrawn.)
+    let flag = |k: &str| std::env::var_os(k).is_some_and(|v| v != "0");
+    if (s.effective_backend() == "dx12" && !flag("LR_INDIRECT")) || flag("LR_NO_INDIRECT") {
+        w.disabled_features = Some(w.disabled_features.unwrap_or_default() | bevy::render::settings::WgpuFeatures::INDIRECT_FIRST_INSTANCE);
+    }
     // DX12 shader compiler. MSVC builds have DXC linked in (Bevy selects it). Other Windows builds
     // (MinGW cross build) look for dxcompiler.dll next to the executable: Bevy only checks the
     // current directory, and falls back to FXC, with which the 3D view stays black.
@@ -932,7 +940,7 @@ pub fn apply_preset(s: &mut Settings, level: usize) {
     s.building_detail = [0, 1, 2, 3][l];
     s.water_detail = [0, 1, 2, 3][l];
     s.grass_detail = [0, 0, 1, 2][l];
-    s.distance_blur = [0.0, 0.0, 0.4, 0.7][l];
+    s.distance_blur = [0.0, 0.0, 0.2, 0.2][l];
     s.weather_detail = [1, 2, 3, 3][l];
     s.antialiasing = ["off", "fxaa", "fxaa", "msaa4"][l].into();
 }

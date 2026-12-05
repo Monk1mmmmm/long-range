@@ -216,11 +216,11 @@ fn census_build(
     mut wrecks: ResMut<WreckList>,
     game: Res<Game>,
     defs: Res<Defs>,
-    q: Query<(Entity, &Unit, &Body, &Health, &Intel, Has<UnderConstruction>, Option<&Hosted>, Option<&Builder>, Option<&Factory>, Has<Upgrading>, Has<Paused>, Option<&Revival>, Option<&Weapons>, &Orders)>,
+    q: Query<(Entity, &Unit, &Body, &Health, &Intel, Has<UnderConstruction>, Option<&Hosted>, Option<&Builder>, Option<&Factory>, Has<Upgrading>, Has<Paused>, Option<&Revival>, Option<&Weapons>, &Orders, Option<&Mover>)>,
     wq: Query<&Wreck>,
 ) {
     census.clear();
-    for (e, u, b, h, i, uc, host, builder, factory, upgrading, paused, rev, weapons, orders) in q.iter().sort_by_key::<&Unit, _>(|u| u.id) {
+    for (e, u, b, h, i, uc, host, builder, factory, upgrading, paused, rev, weapons, orders, mover) in q.iter().sort_by_key::<&Unit, _>(|u| u.id) {
         let d = defs.get(u.def);
         let (ferry_wait, beacon) = ferry_state(d, &orders.0);
         census.push(Cen {
@@ -260,6 +260,8 @@ fn census_build(
             beacon,
             engineer: !d.is_structure() && (d.is_engineer() || d.is_scavenger()),
             decoy: d.is_decoy(),
+            drone: d.is_drone(),
+            spin: mover.map_or(0.0, |m| m.spin),
         });
     }
     wrecks.0.clear();
@@ -570,7 +572,7 @@ fn apply_commands(
             Command::SelfDestruct { ids } => {
                 for id in ids {
                     if owned(id).is_some() {
-                        effects.damage.push((id, 1.0e9, 0));
+                        effects.damage.push((id, 1.0e9, 0, NOBODY));
                     }
                 }
             }
@@ -600,7 +602,7 @@ fn apply_commands(
                 let com = defs.factions[game.players[pl as usize].faction as usize].commander;
                 for c in &census.list {
                     if c.owner == pl && Some(c.def) == com {
-                        effects.damage.push((c.id, 1.0e9, 0));
+                        effects.damage.push((c.id, 1.0e9, 0, NOBODY));
                     }
                 }
             }
@@ -1050,9 +1052,16 @@ fn income(census: Res<Census>, mut game: ResMut<Game>, defs: Res<Defs>) {
     }
     // Upkeep is not taken here: it competes with construction for energy in `build_progress`,
     // so a stalled economy slows everything down proportionally instead of locking up.
-    for p in game.players.iter_mut() {
+    let g = &mut *game;
+    for (i, p) in g.players.iter_mut().enumerate() {
         p.mass += p.income_m * DT;
         p.energy += p.income_e * DT;
+        let t = g.stats.tally(i as u8);
+        t.mass_in += (p.income_m * DT) as f64;
+        t.energy_in += (p.income_e * DT) as f64;
+    }
+    if g.tick % STATS_EVERY == 0 {
+        g.stats.sample(g.players.len());
     }
 }
 
@@ -2449,10 +2458,10 @@ fn assaults(census: Res<Census>, defs: Res<Defs>, mut effects: ResMut<Effects>) 
         let back: f32 = inside.iter().map(|c| defs.get(c.def).assault).sum::<f32>() * DT * defs.rules.garrison_defense;
         effects.stormed.push(bid);
         if hit > 0.0 {
-            effects.damage.push((d0.id, hit, 0));
+            effects.damage.push((d0.id, hit, 0, a0.owner));
         }
         if back > 0.0 {
-            effects.damage.push((a0.id, back, 0));
+            effects.damage.push((a0.id, back, 0, d0.owner));
         }
     }
 }
@@ -2671,6 +2680,7 @@ fn build_progress(
     effects: Res<Effects>,
     mut game: ResMut<Game>,
     mut reactive: Query<&mut Reactive>,
+    revivals: Query<(), With<Revival>>,
     mut commands: Commands,
 ) {
     // Units that heal by themselves (`regen`): finished and still alive.
@@ -2764,12 +2774,18 @@ fn build_progress(
             pl.energy -= e * prog;
             pl.spend_m += m * prog / DT;
             pl.spend_e += e * prog / DT;
+            let t = game.stats.tally(payer);
+            t.mass_spent += (m * prog) as f64;
+            t.energy_spent += (e * prog) as f64;
         }
         if kind == 0 {
             let mut uc = uc.unwrap();
             uc.0 += prog;
             h.0 = (h.0 + prog * max_hp).min(max_hp);
             if uc.0 >= 0.9999 {
+                if !defs.get(u.def).is_fieldwork() && !defs.get(u.def).spawned {
+                    game.stats.count(u.owner, u.def).built += 1;
+                }
                 // `Revival` stays: its wreck, should it die, cannot be revived again at once.
                 commands.entity(te).remove::<UnderConstruction>();
                 // Marked complete right away so later contributions in this tick see it.
@@ -2786,6 +2802,7 @@ fn build_progress(
                 if let Some(to) = defs.get(u.def).upgrade_id {
                     let frac = h.0 / max_hp;
                     u.def = to;
+                    game.stats.count(u.owner, to).built += 1;
                     h.0 = frac * defs.get(to).hp;
                 }
                 commands.entity(te).remove::<Upgrading>();
@@ -2813,9 +2830,22 @@ fn build_progress(
             }
         }
     }
-    for (p, pl) in game.players.iter_mut().enumerate() {
+    // Unfinished buildings and revivals nobody works on rot away (`rules.site_decay_secs`); death is left to `deaths`.
+    let decay = defs.rules.site_decay_secs;
+    if decay > 0.0 {
+        let worked: Vec<Entity> = jobs.iter().map(|j| j.1).chain(effects.dig.iter().filter_map(|&s| census.get(s).map(|c| c.e))).collect();
+        for (e, u, mut h, _, uc, _) in q.iter_mut() {
+            let d = defs.get(u.def);
+            if uc.is_some() && (d.is_structure() || revivals.contains(e)) && h.0 > 0.0 && !worked.contains(&e) {
+                h.0 -= d.hp * DT / decay;
+            }
+        }
+    }
+    let g = &mut *game;
+    for (p, pl) in g.players.iter_mut().enumerate() {
         pl.energy -= pl.upkeep * power[p] * DT;
         pl.spend_e += pl.upkeep * power[p];
+        g.stats.tally(p as u8).energy_spent += (pl.upkeep * power[p] * DT) as f64;
         // Show what was asked for, so a deficit is visible. Each resource only where it is the
         // bottleneck: with energy to spare and mass short, construction slows and the energy
         // really spent is less than asked, so the stored energy does not fall by the demand.
@@ -2828,6 +2858,10 @@ fn build_progress(
         pl.power = power[p];
         // Radars drop out when less than half of the energy demand is met.
         pl.power_out = power[p] < 0.5;
+        // A full store throws away what does not fit.
+        let t = g.stats.tally(p as u8);
+        t.mass_wasted += (pl.mass - pl.max_mass.max(1.0)).max(0.0) as f64;
+        t.energy_wasted += (pl.energy - pl.max_energy.max(1.0)).max(0.0) as f64;
         pl.mass = pl.mass.clamp(0.0, pl.max_mass.max(1.0));
         pl.energy = pl.energy.clamp(0.0, pl.max_energy.max(1.0));
     }
@@ -2933,7 +2967,9 @@ fn locomotion(
                 } else {
                     desired = body.yaw + 1.0;
                 }
-                if body.pos.x < 3.0 || body.pos.y < 3.0 || body.pos.x > world - 3.0 || body.pos.y > world_z - 3.0 {
+                // Planes may fly past the map's edge (orders stay clamped to the map); beyond the
+                // margin they are steered back.
+                if body.pos.x < -PLANE_MARGIN || body.pos.y < -PLANE_MARGIN || body.pos.x > world + PLANE_MARGIN || body.pos.y > world_z + PLANE_MARGIN {
                     desired = (map.center() - body.pos).angle();
                     m.extend = 0.0;
                 }
@@ -3065,11 +3101,18 @@ fn locomotion(
                 body.y = if df.floats() { map.surface(body.pos) } else { map.h(body.pos) };
             }
         }
-        body.pos = v2(body.pos.x.clamp(0.5, world - 0.5), body.pos.y.clamp(0.5, world_z - 0.5));
+        let pad = if mv.kind == MoveKind::Plane { PLANE_MARGIN + 20.0 } else { -0.5 };
+        body.pos = v2(body.pos.x.clamp(-pad, world + pad), body.pos.y.clamp(-pad, world_z + pad));
+        let was = body.vel;
         body.vel = (body.pos - old) * (1.0 / DT);
+        // How fast the course turns, for guns leading it round a curve (`ahead`).
+        m.spin = if was.len2() > 0.25 && body.vel.len2() > 0.25 { wrap(body.vel.angle() - was.angle()) / DT } else { 0.0 };
     }
     debug_assert!(paths.is_empty(), "locomotion planned paths it did not use");
 }
+
+/// How far past the map's edge planes may fly before they turn back.
+const PLANE_MARGIN: f32 = 100.0;
 
 /// Pushes overlapping mobile units apart.
 #[allow(clippy::type_complexity)]
@@ -3193,10 +3236,33 @@ struct Solution {
     point: Vec3,
 }
 
-fn solve(w: &WeaponDef, origin: Vec3, target: Vec3, tvel: V2, g: f32) -> Solution {
+// **Leading** (`ahead`, `solve`): guns aim where the target will be when the shell gets there: its
+// velocity, turned on at the rate its course turned last tick (`Mover.spin`, so a circling plane is
+// led round its circle; at most a quarter turn, then straight on), over the shell's flight time,
+// solved by a few rounds of laying (`solve`). Direct fire leads fully, indirect half (long flights,
+// targets change course), missiles steer for the same predicted point all the way (`projectiles`).
+// Bursts are laid again before every shot. Shell hits are tested against the target's own motion
+// over the tick (`projectiles`), so fast planes are not missed by a tick's worth of travel.
+// `--combattest` `LR_TEST=aa`: share of the fired damage that lands, for anti-air and a tank.
+/// How far a target moving at `vel`, its course turning at `spin` rad/s, gets in `t` seconds.
+pub fn ahead(vel: V2, spin: f32, t: f32) -> V2 {
+    let t = t.max(0.0);
+    if spin.abs() < 1e-3 {
+        return vel * t;
+    }
+    // Round the curve for at most a quarter turn: beyond that a circling target is a guess either way.
+    let arc = t.min(std::f32::consts::FRAC_PI_2 / spin.abs());
+    let a = spin * arc;
+    let (s, c) = (fm::sin(a), fm::cos(a));
+    let curve = (vel * s + vel.perp() * (1.0 - c)) * (1.0 / spin);
+    let out = vel * c + vel.perp() * s;
+    curve + out * (t - arc)
+}
+
+fn solve(w: &WeaponDef, origin: Vec3, target: Vec3, tvel: V2, spin: f32, g: f32) -> Solution {
     let mut point = target;
     let mut best = Solution { yaw: 0.0, pitch: 0.0, speed: w.speed, point };
-    for _ in 0..3 {
+    for _ in 0..4 {
         let to = point - origin;
         let d = Vec2::new(to.x, to.z).length();
         let yaw = fm::atan2(to.z, to.x);
@@ -3218,7 +3284,7 @@ fn solve(w: &WeaponDef, origin: Vec3, target: Vec3, tvel: V2, g: f32) -> Solutio
             WeaponKind::Missile | WeaponKind::Bomb => 0.0,
             _ => 0.5,
         };
-        point = target + (tvel * (t * lead)).at(0.0);
+        point = target + (ahead(tvel, spin, t) * lead).at(0.0);
     }
     best
 }
@@ -3366,7 +3432,7 @@ impl Lane<'_> {
         let (dip, side) = (spread * 0.6 * 0.8, spread * 0.8);
         for lift in [0.0, 0.2, 0.4, 0.6] {
             let lift = lift * c.hit_h;
-            let sol = solve(w, origin, c.center() + Vec3::Y * lift, c.vel, self.g);
+            let sol = solve(w, origin, c.center() + Vec3::Y * lift, c.vel, c.spin, self.g);
             if self.clears(origin, &sol, c.hit_w.min(c.hit_l) * 0.5, dip, side, &obst) {
                 return Some(lift);
             }
@@ -3447,6 +3513,7 @@ fn weapons(
                 let r = if want > 0.0 { (pl.mass.max(0.0) / want).min(1.0) } else { 1.0 };
                 pl.mass -= want * r;
                 pl.spend_m += want * r / DT;
+                game.stats.tally(u.owner).mass_spent += (want * r) as f64;
                 st.rearm += step * r;
                 if st.rearm >= 0.9999 {
                     st.rearm = 0.0;
@@ -3613,25 +3680,31 @@ fn weapons(
                 continue;
             }
 
-            // --- bursts keep firing along the barrel (held back while the line of fire is gone)
-            if st.burst > 0 {
-                st.burst_cd -= DT;
-                if st.burst_cd <= 0.0 {
-                    st.burst -= 1;
-                    st.burst_cd += w.salvo_delay;
-                    // Look again: the unit may have moved since the lane was last checked.
-                    let clear = !st.blocked && target.filter(|_| direct && gpoint.is_none()).map_or(true, |c| lane.aim(w, origin, c).is_some());
-                    if !clear {
-                        st.blocked = true;
-                    } else {
-                        fire(&mut commands, &mut game, &mut rng.0, &mut fx, w, u, body, origin, st, g, wx_spread);
+            // --- bursts keep firing along the barrel (held back while the line of fire is gone); with a
+            // target the gun has been laid on it again this tick first (below), so every round is led
+            macro_rules! burst {
+                () => {
+                    if st.burst > 0 {
+                        st.burst_cd -= DT;
+                        if st.burst_cd <= 0.0 {
+                            st.burst -= 1;
+                            st.burst_cd += w.salvo_delay;
+                            // Look again: the unit may have moved since the lane was last checked.
+                            let clear = !st.blocked && target.filter(|_| direct && gpoint.is_none()).map_or(true, |c| lane.aim(w, origin, c).is_some());
+                            if !clear {
+                                st.blocked = true;
+                            } else {
+                                fire(&mut commands, &mut game, &mut rng.0, &mut fx, w, u, body, origin, st, g, wx_spread);
+                            }
+                        }
                     }
-                }
+                };
             }
 
             let lift = st.lift;
-            let aim_at = gpoint.map(|p| (p, v2(0.0, 0.0))).or(target.map(|c| (c.center() + Vec3::Y * lift, c.vel)));
-            let Some((tp, tv)) = aim_at else {
+            let aim_at = gpoint.map(|p| (p, v2(0.0, 0.0), 0.0)).or(target.map(|c| (c.center() + Vec3::Y * lift, c.vel, c.spin)));
+            let Some((tp, tv, spin)) = aim_at else {
+                burst!();
                 // Nothing to shoot: swing back to the front.
                 if let Some(t) = &w.turret {
                     st.yaw = turn_toward(st.yaw, body.yaw, t.yaw_speed.to_radians() * DT * 0.5);
@@ -3648,6 +3721,7 @@ fn weapons(
             // (SupCom style: the bomber runs over the target, the bombs are nudged onto it,
             // the bomber flies on and comes round for the next pass)
             if bomb {
+                burst!();
                 st.yaw = body.yaw;
                 let d = drop(tp, tv);
                 if st.cd <= 0.0 && st.burst == 0 && d.along <= d.speed * DT * 0.5 && d.along > -d.tol && d.cross.abs() < d.tol {
@@ -3667,7 +3741,7 @@ fn weapons(
             }
 
             // --- lay the gun
-            let sol = solve(w, origin, tp, tv, g);
+            let sol = solve(w, origin, tp, tv, spin, g);
             st.speed = sol.speed;
             let aligned = if let Some(t) = &w.turret {
                 st.yaw = turn_toward(st.yaw, sol.yaw, t.yaw_speed.to_radians() * DT);
@@ -3683,6 +3757,7 @@ fn weapons(
                 }
                 ok
             };
+            burst!();
             // Weapons with a hold fire only from a standstill, when the unit is not trying to go anywhere,
             // and only start aiming there: the aim time is the set-up after it stops.
             // A rider inside a building is settled by definition: `locomotion` skips hosted units, so
@@ -3727,7 +3802,7 @@ fn weapons(
             fire(&mut commands, &mut game, &mut rng.0, &mut fx, w, u, body, origin, st, g, wx_spread);
             if w.suicide {
                 // The drone is the warhead: it is gone, quietly (no wreck, no death blast).
-                effects.damage.push((u.id, 1.0e9, 0));
+                effects.damage.push((u.id, 1.0e9, 0, NOBODY));
                 effects.reclaimed.push(u.id);
                 break;
             }
@@ -3907,9 +3982,13 @@ fn projectiles(
         if p.kind == PROJ_MISSILE {
             let speed = vel.length().max(1.0);
             if let Some(t) = census.get(p.target).filter(|t| t.hp > 0.0 && !t.hosted) {
-                // Lead pursuit: steer for where the target will be when the missile gets there.
-                let tgo = (t.center() - a).length() / speed;
-                let want = (t.center() + t.vel.at(0.0) * tgo - a).normalize_or_zero();
+                // Lead pursuit: steer for where the target will be when the missile gets there
+                // (`ahead`, its turning too; the time to go worked out again for the point led to).
+                let mut aim = t.center();
+                for _ in 0..3 {
+                    aim = t.center() + ahead(t.vel, t.spin, (aim - a).length() / speed).at(0.0);
+                }
+                let want = (aim - a).normalize_or_zero();
                 let cur = vel / speed;
                 let ang = fm::acos(cur.dot(want).clamp(-1.0, 1.0));
                 let max = p.turn.to_radians() * DT;
@@ -3943,7 +4022,9 @@ fn projectiles(
                 if c.decoy || if c.air { !p.hits_air } else { !p.hits_land } {
                     return;
                 }
-                if let Some(t) = c.hit_seg(a, b).filter(|t| best.map_or(true, |x| *t < x.0)) {
+                // The census has the target where it was at the start of the tick, but it has moved
+                // on since: test the shell's path relative to it (fast planes slipped through otherwise).
+                if let Some(t) = c.hit_seg(a, b - c.vel.at(0.0) * DT).filter(|t| best.map_or(true, |x| *t < x.0)) {
                     best = Some((t, c.id));
                 }
             });
@@ -4004,7 +4085,7 @@ fn projectiles(
                     // Infantry in a trench are sheltered from a blast that is not in there with them.
                     let open = trench_of(&census, &defs, c).filter(|t| !in_cell(flat(at), t.2)).map_or(1.0, |t| 1.0 - t.1);
                     let share = p.splash * splash_armor(&defs, c) * blast_share(d, p.radius) * open;
-                    effects.damage.push((c.id, p.damage * share, p.dtype as usize));
+                    effects.damage.push((c.id, p.damage * share, p.dtype as usize, p.owner));
                 }
             });
         }
@@ -4014,11 +4095,11 @@ fn projectiles(
                 census.list.iter().filter(|r| r.host == victim && r.done && r.hp > 0.0 && hostile(team, r.team)).min_by_key(|r| r.id)
             });
             match rider {
-                Some(r) => effects.damage.push((r.id, p.damage, p.dtype as usize)),
+                Some(r) => effects.damage.push((r.id, p.damage, p.dtype as usize, p.owner)),
                 None => {
                     // Not a garrison (a unit in the open): an ordinary hit.
                     if !census.get(victim).is_some_and(|c| defs.get(c.def).is_garrison()) {
-                        effects.damage.push((victim, p.damage, p.dtype as usize));
+                        effects.damage.push((victim, p.damage, p.dtype as usize, p.owner));
                     }
                 }
             }
@@ -4036,7 +4117,7 @@ fn projectiles(
                     }
                 }
             }
-            effects.damage.push((victim, dmg, p.dtype as usize));
+            effects.damage.push((victim, dmg, p.dtype as usize, p.owner));
         }
         // Trees, rocks and wrecks never stop a shot and are never destroyed by one, but what lands on
         // them or blasts next to them fells trees, shatters rocks and shoves wrecks and debris about.
@@ -4163,7 +4244,7 @@ fn soak_works(p: &mut Projectile, a: Vec3, b: Vec3, hit: Option<(Vec3, u32)>, ma
     for (_, id, cover) in cross {
         let soak = p.damage * cover;
         p.damage -= soak;
-        effects.damage.push((id, soak, p.dtype as usize));
+        effects.damage.push((id, soak, p.dtype as usize, p.owner));
     }
 }
 
@@ -4349,10 +4430,7 @@ fn apply_reclaim(
         let Some(f) = features.get(fid).copied() else { continue };
         let Some(fd) = defs.rules.features.get(f.def as usize) else { continue };
         let take = (amount / fd.work(&defs.rules).max(1e-3)).min(f.left);
-        if let Some(p) = game.players.get_mut(player as usize) {
-            p.mass = (p.mass + fd.mass * take).min(p.max_mass.max(1.0));
-            p.energy = (p.energy + fd.energy * take).min(p.max_energy.max(1.0));
-        }
+        game.reclaim_gain(player, fd.mass * take, fd.energy * take);
         features.set_left((fid - FEATURE_ID0) as usize, f.left - take);
     }
     // Standing buildings: every hit point taken is worth its share of the wreck value.
@@ -4368,9 +4446,7 @@ fn apply_reclaim(
         let per_hp = (worth / d.hp.max(1.0)).max(1e-4);
         let hp = (amount / per_hp).min(h.0);
         h.0 -= hp;
-        if let Some(p) = game.players.get_mut(player as usize) {
-            p.mass = (p.mass + hp * per_hp).min(p.max_mass.max(1.0));
-        }
+        game.reclaim_gain(player, hp * per_hp, 0.0);
         if h.0 <= 0.001 {
             h.0 = 0.0;
             effects.reclaimed.push(id);
@@ -4385,9 +4461,7 @@ fn apply_reclaim(
             if *id == w.id && w.mass > 0.0 {
                 let take = amount.min(w.mass);
                 w.mass -= take;
-                if let Some(p) = game.players.get_mut(*player as usize) {
-                    p.mass = (p.mass + take).min(p.max_mass.max(1.0));
-                }
+                game.reclaim_gain(*player, take, 0.0);
             }
         }
         if w.mass <= 0.01 {
@@ -4552,17 +4626,22 @@ fn deaths(
     let mut shed_now: Vec<(u32, Entity, f32)> = vec![];
     let mut new_pieces = 0;
     // Infantry inside a building take a small share of every hit on it: (rider, raw damage, type).
-    let mut riders_hit: Vec<(u32, f32, usize)> = vec![];
-    for (id, dmg, dtype) in effects.damage.drain(..) {
+    let mut riders_hit: Vec<Hit> = vec![];
+    // Who brought each unit down this tick (the first hit that did): that player gets the kill.
+    let mut killers: HashMap<u32, u8> = HashMap::new();
+    for (id, dmg, dtype, by) in effects.damage.drain(..) {
         let Some(c) = census.get(id) else { continue };
         let Ok((e, u, b, mut h, uc, hosted, shed, _)) = q.get_mut(c.e) else { continue };
         let d = defs.get(u.def);
         let real = dmg * defs.armor_mult(dtype, d.armor_id);
         let standing = h.0 > 0.0;
         h.0 -= real;
+        if standing && h.0 <= 0.0 {
+            killers.insert(id, by);
+        }
         if standing && d.is_garrison() && defs.rules.garrison_damage > 0.0 {
             for r in census.list.iter().filter(|r| r.host == id && r.done) {
-                riders_hit.push((r.id, dmg * defs.rules.garrison_damage, dtype));
+                riders_hit.push((r.id, dmg * defs.rules.garrison_damage, dtype, by));
             }
         }
         // A hard hit on a finished building breaks pieces off it: their mass leaves its wreck value.
@@ -4581,10 +4660,14 @@ fn deaths(
             }
         }
     }
-    for (id, dmg, dtype) in riders_hit {
+    for (id, dmg, dtype, by) in riders_hit {
         let Some(c) = census.get(id) else { continue };
         if let Ok((_, u, _, mut h, ..)) = q.get_mut(c.e) {
+            let standing = h.0 > 0.0;
             h.0 -= dmg * defs.armor_mult(dtype, defs.get(u.def).armor_id);
+            if standing && h.0 <= 0.0 {
+                killers.insert(id, by);
+            }
         }
     }
     // (Queued before the despawns below: a building destroyed this tick gets it first, harmlessly.)
@@ -4608,6 +4691,9 @@ fn deaths(
             // Riders die with their transport (a commander inside takes its side with it).
             // Killed inside (the fight for a building, self-destruct): gone without a wreck.
             if census.get(host.0).is_none() || h.0 <= 0.0 {
+                if !player_dead && !d.spawned {
+                    game.count_death(u.owner, u.def, killers.get(&u.id).copied().unwrap_or(NOBODY));
+                }
                 commands.entity(e).despawn();
                 if game.players.get(u.owner as usize).map_or(false, |p| defs.factions[p.faction as usize].commander == Some(u.def)) {
                     game.players[u.owner as usize].alive = false;
@@ -4632,7 +4718,7 @@ fn deaths(
                 let p = set_down(&map, &nav, b.pos + V2::from_angle(k as f32 * 2.4 + u.id as f32) * (d.radius() + 1.0));
                 commands.entity(r.e).try_remove::<Hosted>().try_insert((Body { pos: p, y: map.h(p), yaw: (p - b.pos).angle(), vel: v2(0.0, 0.0) }, Orders::default(), Mover { anchor: p, path_goal: p, ..default() }));
                 if !reclaimed.contains(&u.id) {
-                    effects.damage.push((r.id, r.max_hp * defs.rules.garrison_eject_damage, 0));
+                    effects.damage.push((r.id, r.max_hp * defs.rules.garrison_eject_damage, 0, NOBODY));
                 }
             }
         }
@@ -4653,6 +4739,9 @@ fn deaths(
                 new_wrecks += 1;
             }
             continue;
+        }
+        if !player_dead && !d.spawned {
+            game.count_death(u.owner, u.def, killers.get(&u.id).copied().unwrap_or(NOBODY));
         }
         if let Some(blast) = &d.death {
             blasts.push((b.pos, b.y, blast.damage, blast.radius, u.owner));
@@ -4691,7 +4780,7 @@ fn deaths(
         census.near(pos, radius + 4.0, |c| {
             let d = c.hit_dist(pos.at(y));
             if d < radius && !c.decoy && c.hp > 0.0 && !c.hosted && (c.team != team || defs.rules.friendly_fire || owner >= NEUTRAL) {
-                effects.damage.push((c.id, damage * blast_share(d, radius) * splash_armor(&defs, c), blast_type));
+                effects.damage.push((c.id, damage * blast_share(d, radius) * splash_armor(&defs, c), blast_type, owner));
             }
         });
     }
@@ -4805,7 +4894,7 @@ fn rubble_motion(mut q: Query<&mut Wreck>, census: Res<Census>, defs: Res<Defs>,
             let r = w.piece * 0.5;
             census.near(pos, r + 6.0, |c| {
                 if c.hp > 0.0 && !c.hosted && !c.air && !c.structure && c.pos.dist(pos) < c.radius + r {
-                    effects.damage.push((c.id, dmg, 0));
+                    effects.damage.push((c.id, dmg, 0, NOBODY));
                 }
             });
         }
@@ -5128,7 +5217,7 @@ fn drones(
             if !working(&game, c) {
                 // Switched off: its echoes vanish.
                 for id in bay.out.drain(..) {
-                    effects.damage.push((id, 1.0e9, 0));
+                    effects.damage.push((id, 1.0e9, 0, NOBODY));
                     effects.reclaimed.push(id);
                 }
                 bay.cd = dc.cooldown;
@@ -5172,14 +5261,14 @@ fn drones(
             }
             jam.0 = if rate > 0.0 { jam.0 + rate * DT } else { (jam.0 - DT * 0.25).max(0.0) };
             if jam.0 >= 1.0 && me.hp > 0.0 {
-                effects.damage.push((u.id, 1.0e9, 0));
+                effects.damage.push((u.id, 1.0e9, 0, NOBODY));
                 continue;
             }
         }
         let Some(t) = tether else { continue };
         let Some(keeper) = census.get(t.0).filter(|k| k.hp > 0.0) else {
             // Its keeper is gone: a drone falls, an echo stops.
-            effects.damage.push((u.id, 1.0e9, 0));
+            effects.damage.push((u.id, 1.0e9, 0, NOBODY));
             if d.decoy {
                 effects.reclaimed.push(u.id);
             }
@@ -5216,6 +5305,11 @@ fn drones(
         let Some(dr) = &kd.drone else { continue };
         let leash = dr.leash;
         let home = keeper.pos;
+        // Hard limit: the link ends at the leash, whatever its speed or orders carried it to.
+        if body.pos.dist(home) > leash {
+            body.pos = on_leash(body.pos, home, leash);
+            body.vel = V2::default();
+        }
         // Known enemy anti-air that could reach it (or the spot it is going to).
         let threat = |p: V2| -> Option<V2> {
             let mut best: Option<(f32, V2)> = None;

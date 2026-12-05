@@ -440,6 +440,37 @@
     "resign": "Resign",
     "quit_to_main_menu": "Quit to main menu"
   },
+  "hud_stats": {
+    "button": "Game statistics",
+    "title": "GAME STATISTICS",
+    "close": "Close",
+    "tab_economy": "Economy",
+    "tab_units": "Units",
+    "mass": "Mass",
+    "energy": "Energy",
+    "mass_graph": "Mass produced over time",
+    "energy_graph": "Energy produced over time",
+    "mass_columns": "Mass",
+    "energy_columns": "Energy",
+    "earned": "Earned",
+    "earned_tip": "Produced by extractors and generators.",
+    "reclaimed": "Reclaimed",
+    "reclaimed_tip": "Taken from wrecks, buildings, trees and rocks.",
+    "spent": "Spent",
+    "spent_tip": "Put into construction, upgrades, ammunition and upkeep.",
+    "wasted": "Wasted",
+    "wasted_tip": "Thrown away because the storage was full.",
+    "waste_share": "Waste %",
+    "waste_share_tip": "Wasted share of everything that came in (earned + reclaimed).",
+    "player": "Player",
+    "built": "Built",
+    "killed": "Killed",
+    "lost": "Lost",
+    "total": "Total",
+    "units_totals": "Units built, killed and lost",
+    "by_type": "By unit type:",
+    "nothing": "Nothing yet."
+  },
   "hud_replay": {
     "replay": "REPLAY",
     "game_speed": "SPEED",
@@ -531,6 +562,10 @@
     "overtaker": {
       "name": "Overtaker M1",
       "desc": "Light tank. Quick flanker with a 75 mm gauss cannon."
+    },
+    "carpet": {
+      "name": "Carpet",
+      "desc": "Amphibious light tank, the Overtaker M1 that swims: same quick flanker with a 75 mm gauss cannon, floats over deep water."
     },
     "pike": {
       "name": "Pike Mortar",
@@ -1062,11 +1097,11 @@
     },
     "drone_operator": {
       "name": "Recon Drone Operator",
-      "desc": "Infantry with a recon quadcopter that scouts far ahead and locks its camera on enemies; a lost drone is replaced after 40 s. Armed only with a pistol."
+      "desc": "Infantry with a recon quadcopter that scouts far ahead and locks its camera on enemies; a lost drone is replaced after 15 s. Armed only with a pistol."
     },
     "strike_operator": {
       "name": "Strike Drone Operator",
-      "desc": "Infantry with a kamikaze quadcopter as strong as an anti-tank missile that flies over obstacles to its target; a new drone is ready 40 s after the last. Armed only with a pistol."
+      "desc": "Infantry with a kamikaze quadcopter as strong as an anti-tank missile that flies over obstacles to its target; a new drone is ready 15 s after the last. Armed only with a pistol."
     },
     "cruise_missile": {
       "name": "Trembita",
@@ -1258,6 +1293,8 @@
     "eco_infantry_capture_guard_tip": "An armed enemy unit within this distance of a building stops infantry from capturing it.",
     "eco_dig_in_secs": "Infantry dig-in time",
     "eco_dig_in_secs_tip": "With the lobby option \"Infantry dig in\": seconds one infantryman takes to dig a trench piece under himself; several in the same cell share the work. Free.",
+    "eco_site_decay_secs": "Abandoned site decay time",
+    "eco_site_decay_secs_tip": "Seconds an unfinished building that nobody is working on takes to rot away completely: it loses hit points steadily and is destroyed at zero. Work on it stops the decay. 0 = never.",
     "combat_gravity": "Gravity",
     "combat_gravity_tip": "Pulls every shell and bomb down (units per second squared). Higher: shorter, steeper arcs and less reach for artillery.",
     "combat_commander_death_damage": "Commander death blast: damage",

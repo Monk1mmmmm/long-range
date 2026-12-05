@@ -26,6 +26,7 @@ pub mod scale;
 pub mod sky;
 pub mod smoke;
 pub mod sound;
+pub mod stats;
 pub mod surface;
 pub mod terrain;
 pub mod water;
@@ -105,6 +106,10 @@ pub struct ViewState {
     pub tick_time: f64,
     pub settings_open: bool,
     pub show_help: bool,
+    /// Post-game statistics window (`stats`): open, tab (0 economy, 1 units), unit table metric (0 built, 1 killed, 2 lost).
+    pub stats_open: bool,
+    pub stats_tab: u8,
+    pub stats_metric: u8,
     /// Hotkey preset: 0 = default, 1 = FAF alternative.
     pub preset: u8,
     /// Hotbuild cycling: (key, index, time, last definition).
@@ -203,6 +208,9 @@ impl ViewState {
             tick_time: 0.0,
             settings_open: false,
             show_help: false,
+            stats_open: false,
+            stats_tab: 0,
+            stats_metric: 0,
             preset: load_preset(),
             hot: (None, 0, 0.0, DefId::MAX),
             queue_drag: None,
@@ -394,10 +402,18 @@ fn unit_visuals(
             commands.entity(e).insert(a);
         }
     }
+    // Buildings made under other detail settings are rebuilt a few at a time: their mesh would not fit the
+    // textures `wear_sync` bakes under the current ones.
+    let mut rebuild = 24;
     for (e, u, uc, children) in &existing {
         for c in children.iter() {
             if let Ok(r) = roots.get(c) {
-                if r.def != u.def || r.building != uc {
+                let stale = (r.detail != cache.detail || r.low_poly != cache.low_poly) && defs.get(u.def).is_structure();
+                if stale && rebuild == 0 {
+                    continue;
+                }
+                if r.def != u.def || r.building != uc || stale {
+                    rebuild -= stale as u32;
                     commands.entity(c).despawn();
                     let (ci, rgb) = owner_color(&defs, &game, u.owner);
                     cache.variant = u.id;

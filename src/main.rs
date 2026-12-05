@@ -3337,6 +3337,15 @@ fn selftest() {
         }
         if game.winner.is_some() {
             println!("winner: team {:?} after {}s", game.winner, t / 10);
+            // Post-game statistics (`Game.stats`), what the stats window shows.
+            for (k, p) in game.players.iter().enumerate() {
+                let tl = game.stats.total.get(k).copied().unwrap_or_default();
+                let (mut b, mut kl, mut l) = (0, 0, 0);
+                for (_, c) in game.stats.units.range((k as u8, 0)..=(k as u8, longrange::data::DefId::MAX)) {
+                    (b, kl, l) = (b + c.built, kl + c.killed, l + c.lost);
+                }
+                println!("   stats {}: mass in {:.0} reclaimed {:.0} spent {:.0} wasted {:.0} | energy in {:.0} reclaimed {:.0} spent {:.0} wasted {:.0} | built {b} killed {kl} lost {l} | {} graph points", p.name, tl.mass_in, tl.mass_reclaimed, tl.mass_spent, tl.mass_wasted, tl.energy_in, tl.energy_reclaimed, tl.energy_spent, tl.energy_wasted, game.stats.series.get(k).map_or(0, |s| s.len()));
+            }
             break;
         }
     }
@@ -3985,7 +3994,7 @@ fn combattest() {
             res.push((gone.is_some(), pieces, mound_h, raised, blocks, crossed));
         }
         let (on, off) = (res[0], res[1]);
-        assert!(on.0 && on.1 > 0 && on.2 > 0.0 && on.3 > 0.0 && !on.4 && on.5, "ruin to mound");
+        assert!(on.0 && on.1 > 0 && on.2 > 0.0 && on.3 == 0.0 && !on.4 && on.5, "ruin to mound");
         // (hurt is set by hand, so with the rule off nothing removes the ruin here: it only has to raise nothing.)
         assert!(off.1 == 0 && off.2 == 0.0 && off.3 == 0.0, "no mound with the rule off");
     }
@@ -4002,7 +4011,7 @@ fn combattest() {
         world.flush();
         let d = defs.get(defs.id("land_factory").unwrap()).clone();
         let value = d.cost.mass * defs.rules.wreck_mass_fraction;
-        let hit = |world: &mut World, share: f32| world.resource_mut::<Effects>().damage.push((fac, d.hp * share, 0));
+        let hit = |world: &mut World, share: f32| world.resource_mut::<Effects>().damage.push((fac, d.hp * share, 0, NOBODY));
         let pieces = |world: &mut World| -> Vec<Wreck> { world.query::<&Wreck>().iter(world).filter(|w| w.piece > 0.0).cloned().collect() };
         world.run_schedule(SimTick);
         hit(world, 0.15);
@@ -5960,6 +5969,209 @@ fn binocular_tests(defs: &Defs) {
     }
 }
 
+/// Anti-air against planes that turn (`--combattest` with `LR_TEST=turns`): circling at three distances,
+/// zigzagging past and turning back inside range. Every round is followed: it counts as a hit when it is
+/// gone next to the plane in a tick the plane lost hit points; rounds are split by whether the plane was
+/// turning (more than 10 deg/s, worked out here from its velocity) when they were fired.
+fn turn_tests(defs: &Defs) {
+    use std::collections::HashMap;
+    let faction = defs.playable_factions()[0] as u8;
+    let shooters = ["aa_turret", "aa_turret3", "mbfag", "flak_carrier", "sam_trooper", "sam", "mobile_sam", "interceptor"];
+    let only = std::env::var("LR_AA").unwrap_or_default();
+    // (name, plane, start, how): 0 circles where it starts, 1 zigzags past, 2 flies back and forth inside range.
+    let courses: [(&str, &str, V2, u8); 6] = [
+        ("circling at 30", "interceptor", v2(190.0, 160.0), 0),
+        ("circling at 60", "interceptor", v2(190.0, 130.0), 0),
+        ("circling at 90", "interceptor", v2(190.0, 100.0), 0),
+        ("zigzag past", "interceptor", v2(30.0, 140.0), 1),
+        ("back and forth", "interceptor", v2(150.0, 150.0), 2),
+        ("bomber zigzag", "bomber", v2(30.0, 140.0), 1),
+    ];
+    let mut all = [[0u32; 2]; 2];
+    for shooter in shooters {
+        if !only.is_empty() && !only.split(',').any(|o| o == shooter) {
+            continue;
+        }
+        let Some(sd) = defs.id(shooter) else { continue };
+        let Some(w) = defs.get(sd).weapons.iter().find(|w| w.hits_air) else { continue };
+        let mut line = vec![];
+        let mut sum = [[0u32; 2]; 2];
+        for (name, plane, start, how) in courses {
+            let Some(td) = defs.id(plane) else { continue };
+            let mut app = headless(defs.clone());
+            let mut map = MapData::generate(192, 4242, 2);
+            map.heights.iter_mut().for_each(|h| *h = 2.0);
+            map.rebuild_blocked();
+            let setup: Vec<PlayerSetup> = (0..2).map(|i| PlayerSetup { name: format!("P{i}"), team: i as u8, is_ai: false, slot: i, color: i as u8, faction }).collect();
+            let world = app.world_mut();
+            setup_game(world, map.clone(), &setup);
+            let mut game = world.resource::<Game>().clone();
+            let at = v2(190.0, 190.0);
+            let (sid, tid) = {
+                let mut commands = world.commands();
+                let s = spawn_unit(&mut commands, defs, &mut game, &map, sd, 1, if shooter == "interceptor" { v2(190.0, 250.0) } else { at }, 0.0, true, 0);
+                let t = spawn_unit(&mut commands, defs, &mut game, &map, td, 0, start, 0.0, true, 0);
+                if let Some(r) = defs.id("radar_tower") {
+                    spawn_unit(&mut commands, defs, &mut game, &map, r, 1, v2(200.0, 205.0), 0.0, true, 0);
+                }
+                (s, t)
+            };
+            world.insert_resource(game);
+            world.flush();
+            for (u, mut h) in world.query::<(&Unit, &mut Health)>().iter_mut(world) {
+                if u.id == tid {
+                    h.0 = 1.0e6;
+                }
+            }
+            let orders: Vec<Order> = match how {
+                0 => vec![],
+                // Legs about 50 long, swinging 30 to each side of a line 50 from the gun, there and back
+                // again (shorter legs than the turning circle leave the plane orbiting a waypoint).
+                1 => (0..60).map(|k| {
+                    let leg = k % 8;
+                    let x = if (k / 8) % 2 == 0 { 50.0 + leg as f32 * 40.0 } else { 330.0 - leg as f32 * 40.0 };
+                    Order::Move(v2(x, if k % 2 == 0 { 110.0 } else { 170.0 }))
+                }).collect(),
+                _ => vec![Order::Patrol(v2(230.0, 150.0))],
+            };
+            // One order per command: the route is queued up waypoint by waypoint.
+            for (k, o) in orders.into_iter().enumerate() {
+                world.resource_mut::<CommandQueue>().0.push((0, Command::Orders { ids: vec![tid], orders: vec![o], queue: k > 0 }));
+            }
+            if shooter == "interceptor" {
+                world.resource_mut::<CommandQueue>().0.push((1, Command::Orders { ids: vec![sid], orders: vec![Order::Attack(tid)], queue: false }));
+            }
+            // Live rounds: id -> (where it was last tick, fired while the plane turned).
+            let mut live: HashMap<u32, (Vec3, bool)> = HashMap::new();
+            let mut count = [[0u32; 2]; 2]; // [straight, turning] x [fired, hit]
+            let (mut prev_vel, mut spin, mut hp_prev) = (v2(0.0, 0.0), 0.0f32, 1.0e6f32);
+            for _ in 0..1200 {
+                world.run_schedule(SimTick);
+                let (tpos, vel, hp) = world.query::<(&Unit, &Body, &Health)>().iter(world).find(|(u, ..)| u.id == tid).map(|(_, b, h)| (b.pos.at(b.y + 0.5), b.vel, h.0)).unwrap();
+                if prev_vel.len() > 0.5 && vel.len() > 0.5 {
+                    spin = wrap(vel.angle() - prev_vel.angle()) / 0.1;
+                }
+                prev_vel = vel;
+                let turning = spin.abs() > 10f32.to_radians();
+                let hurt = hp < hp_prev;
+                hp_prev = hp;
+                let now: HashMap<u32, (Vec3, f32)> = world.query::<&Projectile>().iter(world).filter(|p| p.shooter == sid && p.damage == w.damage).map(|p| (p.id, (p.pos.v(), p.vel.v().length()))).collect();
+                for (id, (pos, _)) in live.iter().filter(|(id, _)| !now.contains_key(id)) {
+                    let _ = id;
+                    let reach = w.speed.max(5.0) * 0.1 * 1.5 + 4.0 + w.radius;
+                    if hurt && pos.distance(tpos) < reach {
+                        count[live[id].1 as usize][1] += 1;
+                    }
+                }
+                live.retain(|id, _| now.contains_key(id));
+                for (id, (pos, _)) in &now {
+                    match live.get_mut(id) {
+                        Some(l) => l.0 = *pos,
+                        None => {
+                            count[turning as usize][0] += 1;
+                            live.insert(*id, (*pos, turning));
+                        }
+                    }
+                }
+            }
+            let pct = |c: [u32; 2]| if c[0] == 0 { "-".to_string() } else { format!("{:.0}%", c[1] as f32 * 100.0 / c[0] as f32) };
+            let tot = [count[0][0] + count[1][0], count[0][1] + count[1][1]];
+            line.push(format!("{name}: {} of {} ({}; turning {} of {})", tot[1], tot[0], pct(tot), pct(count[1]), count[1][0]));
+            for k in 0..2 {
+                for j in 0..2 {
+                    sum[k][j] += count[k][j];
+                    all[k][j] += count[k][j];
+                }
+            }
+        }
+        let pct = |c: [u32; 2]| if c[0] == 0 { "-".to_string() } else { format!("{:.0}%", c[1] as f32 * 100.0 / c[0] as f32) };
+        println!("== {shooter}: straight {} of {}, turning {} of {}", pct(sum[0]), sum[0][0], pct(sum[1]), sum[1][0]);
+        for l in line {
+            println!("     {l}");
+        }
+    }
+    println!("   all: straight {:.0}% of {}, turning {:.0}% of {}", all[0][1] as f32 * 100.0 / all[0][0].max(1) as f32, all[0][0], all[1][1] as f32 * 100.0 / all[1][0].max(1) as f32, all[1][0]);
+}
+
+/// Anti-air (and moving-target) accuracy: a gun or missile launcher against a target that cannot
+/// die, circling or flying past; share of the damage fired that landed (`--combattest`, or alone
+/// with `LR_TEST=aa`). Tells whether weapons lead their target well.
+fn lead_tests(defs: &Defs) {
+    let faction = defs.playable_factions()[0] as u8;
+    // (shooter, target, how the target moves: 0 circles where it starts, 1 flies a patrol past, 2 drives a patrol past)
+    let cases: [(&str, &str, u8); 14] = [
+        ("aa_turret", "air_scout", 0),
+        ("aa_turret", "interceptor", 0),
+        ("aa_turret", "interceptor", 1),
+        ("aa_turret3", "interceptor3", 0),
+        ("aa_turret3", "cruise_missile", 1),
+        ("mbfag", "interceptor", 0),
+        ("mbfag", "bomber", 1),
+        ("flak_carrier", "interceptor", 0),
+        ("flak_carrier", "fighter_bomber", 1),
+        ("sam", "bomber", 0),
+        ("mobile_sam", "interceptor", 1),
+        ("sam_trooper", "bomber", 0),
+        ("interceptor", "bomber", 1),
+        ("overtaker", "crony", 2),
+    ];
+    let mut total = 0.0;
+    for (shooter, target, how) in cases {
+        let (Some(sd), Some(td)) = (defs.id(shooter), defs.id(target)) else {
+            println!("== {shooter} vs {target}: skipped (unit missing)");
+            continue;
+        };
+        let mut app = headless(defs.clone());
+        let mut map = MapData::generate(192, 4242, 2);
+        map.heights.iter_mut().for_each(|h| *h = 2.0);
+        map.rebuild_blocked();
+        let setup: Vec<PlayerSetup> = (0..2).map(|i| PlayerSetup { name: format!("P{i}"), team: i as u8, is_ai: false, slot: i, color: i as u8, faction }).collect();
+        let world = app.world_mut();
+        setup_game(world, map.clone(), &setup);
+        let mut game = world.resource::<Game>().clone();
+        let (at, tat) = (v2(190.0, 190.0), if how == 0 { v2(190.0, 140.0) } else { v2(110.0, 140.0) });
+        let (sid, tid, rid) = {
+            let mut commands = world.commands();
+            let s = spawn_unit(&mut commands, defs, &mut game, &map, sd, 1, at, 0.0, true, 0);
+            let t = spawn_unit(&mut commands, defs, &mut game, &map, td, 0, tat, 0.0, true, 0);
+            let r = defs.id("radar_tower").map(|r| spawn_unit(&mut commands, defs, &mut game, &map, r, 1, v2(200.0, 205.0), 0.0, true, 0));
+            (s, t, r)
+        };
+        let _ = rid;
+        world.insert_resource(game);
+        world.flush();
+        for (u, mut h) in world.query::<(&Unit, &mut Health)>().iter_mut(world) {
+            if u.id == tid {
+                h.0 = 1.0e6;
+            }
+        }
+        if how > 0 {
+            world.resource_mut::<CommandQueue>().0.push((0, Command::Orders { ids: vec![tid], orders: vec![Order::Patrol(v2(270.0, 140.0))], queue: false }));
+        }
+        if shooter == "interceptor" {
+            world.resource_mut::<CommandQueue>().0.push((1, Command::Orders { ids: vec![sid], orders: vec![Order::Attack(tid)], queue: false }));
+        }
+        let air = defs.get(td).is_air();
+        let Some(w) = defs.get(sd).weapons.iter().find(|w| if air { w.hits_air } else { w.hits_land }) else { continue };
+        let mut shots: std::collections::HashSet<u32> = Default::default();
+        for _ in 0..1200 {
+            world.run_schedule(SimTick);
+            for p in world.query::<&Projectile>().iter(world) {
+                if p.shooter == sid && p.damage == w.damage {
+                    shots.insert(p.id);
+                }
+            }
+        }
+        let hp = world.query::<(&Unit, &Health)>().iter(world).find(|(u, _)| u.id == tid).map_or(0.0, |(_, h)| h.0);
+        let mult = defs.rules.armor.get(&defs.get(td).armor).and_then(|m| m.get(&w.damage_type)).copied().unwrap_or(1.0);
+        let fired = shots.len() as f32 * w.damage * mult;
+        let share = (1.0e6 - hp) / fired.max(1e-6);
+        total += share;
+        println!("== {shooter:12} vs {target:14} {:8}: {:4} shots, {:5.1} % of the damage landed", ["circling", "passing", "driving"][how as usize], shots.len(), share * 100.0);
+    }
+    println!("   mean {:.1} %", total * 100.0 / cases.len() as f32);
+}
+
 /// Bombing runs, fighter-bombers and the SAM site (`--combattest`, or alone with `LR_TEST=air`).
 fn air_tests(defs: &Defs) {
     use std::collections::HashMap;
@@ -6733,6 +6945,12 @@ fn main() {
         if std::env::var("LR_TEST").as_deref() == Ok("air") {
             return air_tests(&load_defs());
         }
+        if std::env::var("LR_TEST").as_deref() == Ok("turns") {
+            return turn_tests(&load_defs());
+        }
+        if std::env::var("LR_TEST").as_deref() == Ok("aa") {
+            return lead_tests(&load_defs());
+        }
         if std::env::var("LR_TEST").as_deref() == Ok("tanks") {
             return tank_tests(&load_defs());
         }
@@ -6782,7 +7000,14 @@ fn main() {
     }
     let mut app = App::new();
     app.add_plugins(DefaultPlugins.set(WindowPlugin {
-        primary_window: Some(Window { title: "Long Range".into(), resolution: bevy::window::WindowResolution::new(1280, 720), ..default() }),
+        // Fullscreen from the start: switching right after the window opened made DX12's ResizeBuffers fail
+        // ("window is in use") and the surface stayed unusable (black screen).
+        primary_window: Some(Window {
+            title: "Long Range".into(),
+            resolution: bevy::window::WindowResolution::new(1280, 720),
+            mode: if settings.fullscreen { bevy::window::WindowMode::BorderlessFullscreen(bevy::window::MonitorSelection::Primary) } else { bevy::window::WindowMode::Windowed },
+            ..default()
+        }),
         ..default()
     }).set(longrange::settings::render_plugin(&settings)).set(longrange::settings::log_plugin()))
     // The egui context sits on `view::scale::UiCamera` (always full size), not on the first camera.

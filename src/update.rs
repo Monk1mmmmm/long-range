@@ -332,7 +332,12 @@ fn install(s: &Mutex<State>, p: Plan) -> Result<(), String> {
         Some(b) => b,
         None => {
             let (url, n) = &p.full;
-            download(s, &stage, &["-o".into(), "exe.zst".into(), url.clone()], &[("exe.zst".into(), *n)], done, total + n)?;
+            // `total` already counts the whole exe when there was no patch; after a failed patch it counted the patch instead.
+            let (done, total) = match &p.patch {
+                Some((_, pn)) => (done + pn, total + n),
+                None => (done, total),
+            };
+            download(s, &stage, &["-o".into(), "exe.zst".into(), url.clone()], &[("exe.zst".into(), *n)], done, total)?;
             set(s, State::Busy(tr!("update.patching").into()));
             let d = std::fs::read(stage.join("exe.zst")).map_err(io)?;
             unzstd(&d, None).map_err(|e| tr!("update.bad_file", e))?

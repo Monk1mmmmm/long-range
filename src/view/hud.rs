@@ -1377,6 +1377,7 @@ pub fn ui_system(mut p: UiParams) -> Result {
         || (view.loadout.is_some() && loadout_rect(panel).contains(mouse))
         || view.queue_drag.is_some()
         || view.settings_open
+        || view.stats_open
         || ctx.is_pointer_over_egui();
 
     // ---------------------------------------------------------------- camera
@@ -1974,7 +1975,10 @@ pub fn ui_system(mut p: UiParams) -> Result {
     let mut do_repeat = false;
     view.preset = (p.settings.hotkeys == "faf_alternative") as u8;
     let faf = view.preset == 1;
-    if p.keys.just_pressed(KeyCode::Escape) {
+    let stats_esc = view.stats_open && p.keys.just_pressed(KeyCode::Escape);
+    if stats_esc {
+        // Closes the statistics window only.
+    } else if p.keys.just_pressed(KeyCode::Escape) {
         if view.loadout.is_some() {
             view.loadout = None;
         } else if view.mode != Mode::None || view.pathing.is_some() || view.drag_start.is_some() {
@@ -2494,6 +2498,9 @@ pub fn ui_system(mut p: UiParams) -> Result {
         bg.add(egui::Shape::convex_polygon(hex(0.8), rgba(60, 235, 95, 255), Stroke::NONE));
         bg.add(egui::Shape::convex_polygon(hex(0.42), rgba(225, 255, 190, 255), Stroke::NONE));
     }
+    // Trench pieces in sight: infantry standing in one get a small shovel above them while the trench's
+    // own icon is not drawn (close up), so they can be told from men in the open.
+    let trenches: Vec<V2> = seen.iter().filter(|s| s.contact == Contact::Visible && s.def.map_or(false, |d| defs.get(d).work().map_or(false, |w| w.1 > 0.0))).map(|s| s.pos).collect();
     // Neutral buildings are drawn first so every unit icon (and its bars) lands on top of them.
     let mut order: Vec<usize> = (0..seen.len()).collect();
     order.sort_by_key(|&k| {
@@ -2542,6 +2549,13 @@ pub fn ui_system(mut p: UiParams) -> Result {
             (_, None) => {
                 let a = if s.contact == Contact::Stale { 0.8 * s.fade } else { 1.0 };
                 bg.image(blip.id(), egui::Rect::from_center_size(s.sp, egui::vec2(15.0, 15.0)), UV, col.gamma_multiply(a));
+            }
+        }
+        if s.contact == Contact::Visible && d.map_or(false, |d| d.is_infantry()) && !super::as_icon(view, &p.settings, s.rpx) && trenches.iter().any(|t| t.dist(s.pos) < 1.2) {
+            if let Some(tx) = p.assets.order_icons(&ctx).get("dig") {
+                let at = Pos2::new(s.sp.x + s.rpx.max(9.0) + 8.0, s.sp.y - s.rpx.max(9.0));
+                bg.circle_filled(at, 7.0, rgba(0, 0, 0, 150));
+                bg.image(tx.id(), egui::Rect::from_center_size(at, egui::vec2(11.0, 11.0)), UV, rgba(120, 230, 120, 255));
             }
         }
         if hover == Some(k) {
@@ -3794,10 +3808,12 @@ pub fn ui_system(mut p: UiParams) -> Result {
         let name = game.players.iter().filter(|pl| pl.team == w).map(|pl| pl.name.as_str()).collect::<Vec<_>>().join(", ");
         text_c(sw * 0.5, sh * 0.3, tr!("hud_screens.game_over"), 72.0, Color32::WHITE);
         text_c(sw * 0.5, sh * 0.3 + 50.0, &tr!("hud_screens.won_by", name), 18.0, Color32::WHITE);
+        super::stats::stats_button(&ctx, view, sw, sh * 0.3 + 84.0);
     } else if let Some(w) = game.winner {
         let (t, c) = if w == team { (tr!("hud_screens.victory"), rgba(110, 255, 130, 255)) } else { (tr!("hud_screens.defeat"), rgba(255, 95, 80, 255)) };
         text_c(sw * 0.5, sh * 0.3, t, 72.0, c);
         text_c(sw * 0.5, sh * 0.3 + 50.0, tr!("hud_screens.press_esc_for_the_menu"), 18.0, Color32::WHITE);
+        super::stats::stats_button(&ctx, view, sw, sh * 0.3 + 84.0);
     } else if !player.alive {
         text_c(sw * 0.5, TOP + 44.0, tr!("hud_screens.commander_lost"), 20.0, rgba(255, 130, 105, 255));
     }
@@ -3906,6 +3922,11 @@ pub fn ui_system(mut p: UiParams) -> Result {
             }
         }
     }
+    // Post-game statistics (button under the banner; Esc closes it before it opens the menu).
+    if game.winner.is_none() {
+        view.stats_open = false;
+    }
+    super::stats::stats_window(&ctx, view, game, defs, stats_esc);
     // Settings window (opened from the Esc menu).
     if view.settings_open {
         let adapter = p.adapter.as_ref().map_or("unknown".to_string(), |a| format!("{} ({:?})", a.name, a.backend));
