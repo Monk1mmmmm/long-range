@@ -160,14 +160,17 @@ fn gloss_map(albedo: &image::RgbaImage, vehicle: bool, surfaces: &[u8]) -> image
     for (i, (px, o)) in albedo.pixels().zip(out.pixels_mut()).enumerate() {
         let c = [px[0] as f32 / 255.0, px[1] as f32 / 255.0, px[2] as f32 / 255.0];
         let (l, sat) = (luminance(c), saturation(c));
-        let glass = c[2] > c[0] + 0.065 && c[2] >= c[1] - 0.01 && (0.08..0.97).contains(&l) && (0.06..0.7).contains(&sat) && surfaces.get(i).copied() != Some(255);
-        let steel = vehicle && sat < 0.16 && (0.22..0.85).contains(&l);
+        // A vehicle's grey steel is faintly blue (up to 0.06 over red) and its noise crossed the plain
+        // margin: scattered mirror texels. Vehicles need clearly blue panes.
+        let glass = c[2] > c[0] + if vehicle { 0.12 } else { 0.065 } && c[2] >= c[1] - 0.01 && (0.08..0.97).contains(&l) && (0.06..0.7).contains(&sat) && surfaces.get(i).copied() != Some(255);
+        // Steel fades in and out with saturation and lightness: a hard cut let texel noise flip
+        // neighbouring texels between polished and plain metal (speckles in every reflection).
+        let ramp = |v: f32, a: f32, b: f32| ((v - a) / (b - a)).clamp(0.0, 1.0);
+        let steel = if vehicle { (1.0 - ramp(sat, 0.12, 0.24)) * ramp(l, 0.14, 0.30) * (1.0 - ramp(l, 0.78, 0.92)) } else { 0.0 };
         let (rough, metal) = if glass {
             (0.05, GLASS_METAL as f32 / 255.0)
-        } else if steel {
-            (0.32, 0.6)
         } else {
-            (0.55, 0.25)
+            (0.55 - 0.23 * steel, 0.25 + 0.35 * steel)
         };
         *o = image::Rgba([0, (rough * 255.0) as u8, (metal * 255.0) as u8, 255]);
     }
@@ -364,12 +367,12 @@ fn read_anim(a: gltf::Animation, kind: AnimKind, blob: &[u8], parts: &[ModelPart
     Some(Arc::new(anim))
 }
 
-/// Model textures, at most 512 texels a side on cards with too little video memory for Ultra
-/// (`settings::vram_cap`): a quarter of the memory, the difference hard to see at RTS zoom.
+/// Model textures, at most 512 texels a side on cards under the texture budget (`settings::texture_cap`, at
+/// every detail level): a quarter of the memory, the difference hard to see at RTS zoom.
 fn read_rgba(rel: &str) -> Option<image::RgbaImage> {
     let img = image::open(asset_root().join(rel)).ok()?.into_rgba8();
     const SMALL: u32 = 512;
-    if crate::settings::vram_cap().is_some() && img.width().max(img.height()) > SMALL {
+    if crate::settings::texture_cap().is_some() && img.width().max(img.height()) > SMALL {
         let k = SMALL as f32 / img.width().max(img.height()) as f32;
         let (w, h) = (((img.width() as f32 * k) as u32).max(1), ((img.height() as f32 * k) as u32).max(1));
         return Some(image::imageops::resize(&img, w, h, image::imageops::FilterType::Triangle));
@@ -1312,6 +1315,21 @@ impl ModelCache {
         &self.models[&(def, low)]
     }
 
+    /// Highest worn copy a model may show (`WEAR_STAGES`). Buildings only: Ultra building detail keeps all
+    /// stages, High one (battered), lower levels none; under the texture budget none below Ultra. Units never
+    /// get worn copies (one baked set per owner colour and stage was most of the video memory), their damage
+    /// shows on the HUD and as the flat sooty paint of `flat_mat`.
+    pub fn wear_limit(&self, defs: &Defs, def: DefId) -> u8 {
+        if !defs.get(def).is_structure() {
+            return 0;
+        }
+        match self.detail {
+            d if d >= 3 => WEAR_STAGES - 1,
+            2 if crate::settings::texture_cap().is_none() => 1,
+            _ => 0,
+        }
+    }
+
     /// Textured materials of a unit type in an owner colour (index into `palette`).
     pub fn unit_mats(&mut self, defs: &Defs, def: DefId, color: u8, rgb: [f32; 3], wear: u8, parts: &[ModelPart], meshes: &Assets<Mesh>, images: &mut Assets<Image>, materials: &mut Assets<StandardMaterial>) -> UnitMats {
         let high = self.detail >= 2;
@@ -1322,8 +1340,7 @@ impl ModelCache {
         // Ultra: glass and metal are glossy and reflect the sky (`sky::env_light`).
         let shine = self.detail >= 3;
         let var = if shine { var | 0x40 } else { var };
-        // Too little video memory: no worn textures (one set per wear stage), damage shows on the HUD.
-        let wear = if crate::settings::vram_cap().is_some() { 0 } else { wear };
+        let wear = wear.min(self.wear_limit(defs, def));
         if let Some(m) = self.mats.get(&(def, color, var, wear)) {
             return m.clone();
         }

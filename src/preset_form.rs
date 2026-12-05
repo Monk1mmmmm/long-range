@@ -126,10 +126,10 @@ pub const RULE_WRECKS: &[Field] = &[
     num("wreck_cover", tx!("preset_rules.wrecks_wreck_cover"), 0.5, 1.0, tx!("preset_rules.wrecks_wreck_cover_tip")),
     num("wreck_hp", tx!("preset_rules.wrecks_wreck_hp"), 2.0, 100.0, tx!("preset_rules.wrecks_wreck_hp_tip")),
     num("ruin_hp", tx!("preset_rules.wrecks_ruin_hp"), 0.15, 100.0, tx!("preset_rules.wrecks_ruin_hp_tip")),
-    num("mound.height", tx!("preset_rules.wrecks_mound_height"), 0.25, 5.0, tx!("preset_rules.wrecks_mound_height_tip")),
-    num("mound.max_height", tx!("preset_rules.wrecks_mound_max_height"), 2.5, 50.0, tx!("preset_rules.wrecks_mound_max_height_tip")),
+    num("mound.height", tx!("preset_rules.wrecks_mound_height"), 0.5, 5.0, tx!("preset_rules.wrecks_mound_height_tip")),
+    num("mound.max_height", tx!("preset_rules.wrecks_mound_max_height"), 5.0, 50.0, tx!("preset_rules.wrecks_mound_max_height_tip")),
     num("mound.heap_share", tx!("preset_rules.wrecks_mound_heap_share"), 0.5, 1.0, tx!("preset_rules.wrecks_mound_heap_share_tip")),
-    num("mound.reach", tx!("preset_rules.wrecks_mound_reach"), 1.3, 5.0, tx!("preset_rules.wrecks_mound_reach_tip")),
+    num("mound.reach", tx!("preset_rules.wrecks_mound_reach"), 1.8, 5.0, tx!("preset_rules.wrecks_mound_reach_tip")),
     f("mound.heap_pieces", tx!("preset_rules.wrecks_mound_heap_pieces"), Kind::Int(4, 1, 12), tx!("preset_rules.wrecks_mound_heap_pieces_tip")),
     num("tree_fall", tx!("preset_rules.wrecks_tree_fall"), 0.25, 10.0, tx!("preset_rules.wrecks_tree_fall_tip")),
 ];

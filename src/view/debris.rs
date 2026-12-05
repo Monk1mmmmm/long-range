@@ -18,10 +18,14 @@ use bevy::mesh::PrimitiveTopology;
 use bevy::prelude::*;
 
 /// Shapes of the chunks (medium and high effects): `LUMPS` rock-like lumps, then `SLABS` cracked slabs,
-/// then `SHARDS` tapering shards.
-pub const CHUNKS: usize = 10;
+/// then `BLOCKS` square-cut blocks (bricks, beams, chunks of wall), then `SHARDS` tapering shards.
+pub const CHUNKS: usize = 13;
 const LUMPS: usize = 4;
 const SLABS: usize = 3;
+const BLOCKS: usize = 3;
+/// Indices into `DebrisAssets::mats` of the brick-orange and pale-concrete materials (mound piles).
+const MAT_BRICK: usize = 4;
+const MAT_PALE: usize = 5;
 
 /// How far a resting piece sits in the ground, as a share of its height.
 const SOAK: f32 = 0.08;
@@ -56,6 +60,8 @@ impl DebrisAssets {
                 materials.add(mat(Color::srgb(0.33, 0.22, 0.15), 0.3)),
                 materials.add(mat(Color::srgb(0.16, 0.15, 0.15), 0.4)),
                 materials.add(mat(Color::srgb(0.46, 0.43, 0.39), 0.0)),
+                materials.add(mat(Color::srgb(0.66, 0.36, 0.16), 0.0)),
+                materials.add(mat(Color::srgb(0.6, 0.58, 0.55), 0.0)),
             ],
         }
     }
@@ -70,6 +76,8 @@ pub fn chunk_meshes() -> Vec<(Mesh, Vec<Vec3>)> {
                 lump(&mut rng)
             } else if k < LUMPS + SLABS {
                 slab(&mut rng)
+            } else if k < LUMPS + SLABS + BLOCKS {
+                block(&mut rng, k - LUMPS - SLABS)
             } else {
                 shard(&mut rng)
             };
@@ -128,6 +136,28 @@ fn slab(rng: &mut Rng) -> Vec<[Vec3; 3]> {
     // The bottom is smaller and offset: broken edges are bevelled, not square.
     let bottom: Vec<Vec3> = ring.iter().map(|&(x, z)| Vec3::new(x * rng.range(0.82, 0.98), -0.2, z * rng.range(0.82, 0.98))).collect();
     ring_solid(&top, &bottom, Vec3::new(rng.range(-0.04, 0.04), 0.24, rng.range(-0.04, 0.04)), Vec3::new(0.0, -0.2, 0.0))
+}
+
+/// A square-cut block with its corners jittered: `kind` 0 a brick, 1 a long beam, 2 a chunk of wall.
+fn block(rng: &mut Rng, kind: usize) -> Vec<[Vec3; 3]> {
+    let (sx, sy, sz) = match kind {
+        0 => (0.5, 0.26, 0.26),
+        1 => (1.0, 0.16, 0.3),
+        _ => (0.6, 0.5, 0.45),
+    };
+    let mut c = [Vec3::ZERO; 8];
+    for (i, p) in c.iter_mut().enumerate() {
+        let (x, y, z) = ((i & 1) as f32 - 0.5, ((i >> 1) & 1) as f32 - 0.5, ((i >> 2) & 1) as f32 - 0.5);
+        *p = Vec3::new(x * sx * rng.range(0.9, 1.05), y * sy * rng.range(0.9, 1.05), z * sz * rng.range(0.9, 1.05));
+    }
+    // Quads of the box (corner indices), each cut into two triangles.
+    let quads = [[0, 2, 6, 4], [1, 5, 7, 3], [0, 4, 5, 1], [2, 3, 7, 6], [0, 1, 3, 2], [4, 6, 7, 5]];
+    let mut out = vec![];
+    for q in quads {
+        out.push([c[q[0]], c[q[1]], c[q[2]]]);
+        out.push([c[q[0]], c[q[2]], c[q[3]]]);
+    }
+    out
 }
 
 /// A shard: a ragged base tapering to a smaller, shifted top, like a broken-off corner or beam end.
@@ -272,28 +302,6 @@ pub fn debris_visuals(
         if level == 0 {
             ec.insert(NotShadowCaster);
         }
-        // A mound piece (`rules.mound`): a static scatter of small chips round it, in the piece's own
-        // local space, so they stay put on it as it settles and are carried along if a later blast
-        // shoves or throws it like any other debris.
-        if w.heap {
-            let n: u32 = match settings.effects {
-                0 => 0,
-                1 => 4,
-                2 => 10,
-                _ => 16,
-            };
-            for k in 0..n {
-                let a = hash(w.id, 20 + k) * std::f32::consts::TAU;
-                let r = 0.5 + hash(w.id, 40 + k) * 0.2;
-                let cs = 0.1 + hash(w.id, 60 + k) * 0.16;
-                let off = Vec3::new(a.cos() * r, (hash(w.id, 70 + k) - 0.3) * 0.3, a.sin() * r);
-                let rot = Quat::from_euler(EulerRot::YXZ, hash(w.id, 80 + k) * 6.28, (hash(w.id, 90 + k) - 0.5) * 0.6, (hash(w.id, 100 + k) - 0.5) * 0.6);
-                let mesh = assets.chunks[(w.id as usize + k as usize) % CHUNKS].clone();
-                let cmat = assets.mats[(w.id as usize + k as usize) % assets.mats.len()].clone();
-                let chip = commands.spawn((Mesh3d(mesh), MeshMaterial3d(cmat), Transform::from_translation(off).with_rotation(rot).with_scale(Vec3::splat(cs)), Visibility::Inherited, NotShadowCaster)).id();
-                commands.entity(e).add_child(chip);
-            }
-        }
     }
     let alpha = view.tick_alpha(time.elapsed_secs_f64());
     let dt = time.delta_secs();
@@ -373,6 +381,83 @@ pub fn debris_visuals(
         let want = if shown { Visibility::Visible } else { Visibility::Hidden };
         if *vis != want {
             *vis = want;
+        }
+    }
+}
+
+/// One rubble heap's model (`Game.mounds`): a root-less group of chunks that follows the same height profile
+/// (`mound_add`) the simulation blocks sight with. Not terrain: the ground under it is unchanged.
+#[derive(Component)]
+pub struct MoundVisual {
+    idx: usize,
+    centre: (i32, i32),
+    effects: u8,
+}
+
+/// Builds, rebuilds and removes the heap models as `Game.mounds` changes (a rollback may shorten it).
+/// Large grey slabs and blocks lean down the slope, orange brick and a few beams sticking out, small chunks
+/// round the foot; bigger pieces toward the middle give it a stacked, peaked look.
+#[allow(clippy::too_many_arguments)]
+pub fn mound_visuals(mut commands: Commands, assets: Res<DebrisAssets>, settings: Res<crate::settings::Settings>, game: Res<Game>, map: Res<MapData>, have: Query<(Entity, &MoundVisual)>) {
+    let effects = settings.effects.min(3);
+    let key = |c: V2| ((c.x * 16.0) as i32, (c.y * 16.0) as i32);
+    let mut present = vec![false; game.mounds.len()];
+    for (e, m) in &have {
+        match game.mounds.get(m.idx) {
+            Some(&(c, ..)) if key(c) == m.centre && m.effects == effects => present[m.idx] = true,
+            _ => commands.entity(e).despawn(),
+        }
+    }
+    let count: u32 = match effects {
+        0 => 14,
+        1 => 45,
+        2 => 90,
+        _ => 140,
+    };
+    let tau = std::f32::consts::TAU;
+    for (idx, &(c, radius, height)) in game.mounds.iter().enumerate() {
+        if present[idx] || radius <= 0.0 || height <= 0.0 {
+            continue;
+        }
+        let kc = key(c);
+        let seed = (kc.0 as u32).wrapping_mul(0x9E37_79B1) ^ (kc.1 as u32).wrapping_mul(0x85EB_CA6B);
+        let root = commands.spawn((MoundVisual { idx, centre: kc, effects }, Transform::default(), Visibility::Inherited)).id();
+        for k in 0..count {
+            let id = seed.wrapping_add(k.wrapping_mul(0x27D4_EB2F));
+            let a = hash(id, 0) * tau;
+            let d = radius * 0.95 * hash(id, 1).powf(0.55);
+            let t = (d / radius).min(1.0);
+            let surface = mound_add(radius, height, d);
+            // Slope of the heap's profile here: pieces lie along it, tipped outward.
+            let slope = (4.0 * height * t * (1.0 - t * t) / radius).atan().min(1.0);
+            let big = 0.10 + 0.20 * (1.0 - t) * hash(id, 2) + 0.07 * hash(id, 3);
+            let cs = (radius * big).min(height * 0.9 + 0.3);
+            let p = c + v2(a.cos() * d, a.sin() * d);
+            let pick = hash(id, 4);
+            let (mesh, mat, beam) = if pick < 0.08 {
+                (assets.cube.clone(), 3 + 2 * (k as usize % 2), true)
+            } else if pick < 0.36 {
+                (assets.chunks[LUMPS + k as usize % SLABS].clone(), if hash(id, 5) < 0.35 { MAT_PALE } else { 0 }, false)
+            } else if pick < 0.66 {
+                (assets.chunks[LUMPS + SLABS + k as usize % BLOCKS].clone(), if hash(id, 5) < 0.55 { MAT_BRICK } else { 3 }, false)
+            } else if pick < 0.86 {
+                (assets.chunks[k as usize % LUMPS].clone(), if hash(id, 5) < 0.15 { MAT_BRICK } else { 0 }, false)
+            } else {
+                (assets.chunks[LUMPS + SLABS + BLOCKS + k as usize % (CHUNKS - LUMPS - SLABS - BLOCKS)].clone(), 3, false)
+            };
+            let lean = if beam { 0.9 } else { 0.35 };
+            let rot = Quat::from_rotation_y(-a)
+                * Quat::from_rotation_z(-slope * (0.5 + 0.8 * hash(id, 6)) + (hash(id, 7) - 0.5) * lean)
+                * Quat::from_rotation_x((hash(id, 8) - 0.5) * lean)
+                * Quat::from_rotation_y(hash(id, 9) * tau);
+            let scale = if beam { Vec3::new(cs * 2.8, cs * 0.3, cs * 0.4) } else { Vec3::new(cs * (0.8 + 0.6 * hash(id, 10)), cs * (0.55 + 0.5 * hash(id, 11)), cs * (0.8 + 0.6 * hash(id, 12))) };
+            let y = map.h(p) + surface * 0.85 + cs * if beam { 0.35 } else { 0.1 };
+            let mut chip = commands.spawn((Mesh3d(mesh), MeshMaterial3d(assets.mats[mat].clone()), Transform::from_translation(Vec3::new(p.x, y, p.y)).with_rotation(rot).with_scale(scale), Visibility::Inherited));
+            if effects < 3 {
+                chip.insert(NotShadowCaster);
+            }
+            let chip = chip.id();
+            commands.entity(root).add_child(chip);
         }
     }
 }

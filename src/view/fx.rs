@@ -210,11 +210,9 @@ pub fn spawn_fx(
     for (k, f) in log.pending.drain(..).enumerate() {
         let pos = f.pos.v();
         // Dust where debris lands: high effects only, and silent.
-        // A collapsed ruin leaves a mound: its ground goes as dark as a charred ruin.
-        if f.kind == FX_COLLAPSE {
-            if let Some(s) = surface.as_mut() {
-                s.burn_mound(Vec2::new(pos.x, pos.z), f.size);
-            }
+        // A collapsed ruin's heap is its own model (`debris::mound_visuals`): nothing painted on the ground.
+        if f.kind == FX_MOUND {
+            continue;
         }
         // Dust where debris lands: high effects only, and silent. A collapse only feeds `rubble`.
         if f.kind == FX_COLLAPSE || (f.kind == FX_DEBRIS && level < 2) {
