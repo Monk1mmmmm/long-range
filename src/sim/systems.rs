@@ -260,6 +260,7 @@ fn census_build(
             beacon,
             engineer: !d.is_structure() && (d.is_engineer() || d.is_scavenger()),
             decoy: d.is_decoy(),
+            drone: d.is_drone(),
             spin: mover.map_or(0.0, |m| m.spin),
         });
     }
