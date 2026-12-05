@@ -932,7 +932,7 @@ pub fn apply_preset(s: &mut Settings, level: usize) {
     s.building_detail = [0, 1, 2, 3][l];
     s.water_detail = [0, 1, 2, 3][l];
     s.grass_detail = [0, 0, 1, 2][l];
-    s.distance_blur = [0.0, 0.0, 0.4, 0.7][l];
+    s.distance_blur = [0.0, 0.0, 0.2, 0.2][l];
     s.weather_detail = [1, 2, 3, 3][l];
     s.antialiasing = ["off", "fxaa", "fxaa", "msaa4"][l].into();
 }
