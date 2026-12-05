@@ -425,7 +425,9 @@ pub fn load(path: &Path) -> Result<Loaded, String> {
 // ------------------------------------------------------------------ playing back
 
 /// Plays a loaded replay into the simulation world: one tick at a time, or jumping to a tick
-/// (back: from the nearest state kept on the way, every `HASH_EVERY` ticks).
+/// (back: from the nearest state kept on the way, every `HASH_EVERY` ticks). A resource of the
+/// world it plays into (`main.rs::replay_ticks`).
+#[derive(bevy::prelude::Resource)]
 pub struct Playback {
     turns: Vec<Turn>,
     hashes: Vec<(u32, u64)>,

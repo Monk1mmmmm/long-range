@@ -64,9 +64,9 @@ python3 tools/model_bounds.py                             # model bounds of ever
 # The converters need numpy + Pillow: they live in the project venv (python3 -m venv .venv; .venv/bin/pip install numpy pillow).
 ```
 
-Debug env vars: `LR_SPEED=8` (fast-forward hosted game), `LR_WATCH=1` (AI also plays local
+Debug env vars: `LR_SPEED=8` (fast-forward hosted game, or replay's starting speed), `LR_WATCH=1` (AI also plays local
 slot, on client too: its orders go way human's do), `LR_HOST=1` (host lobby at start; starts 8 s after a
-player joined) and `LR_JOIN=<ip>` (join it at start): two windows play multiplayer without clicking, `LR_REVEAL=1` (no fog of war), `LR_MAP=<name>` (premade map for `--skirmish`), `LR_DUEL=1` (stages tank
+player joined) and `LR_JOIN=<ip>` (join it at start): two windows play multiplayer without clicking, `LR_REPLAY=<file.lrr>` (watch that replay at start), `LR_REVEAL=1` (no fog of war), `LR_MAP=<name>` (premade map for `--skirmish`), `LR_DUEL=1` (stages tank
 fight at first start), `LR_PLAYERS=10` (AI count for `--selftest`), `LR_SEED=n` (other map and AI seed
 for `--selftest`: one game proves little, compare few), `LR_SURFACE_DEBUG=n` (ground shader shows one input
 For `--selftest` only: `LR_AI=zones,overseer,simple,...` (AI type of each player in turn; default one of
@@ -172,14 +172,16 @@ drops terrain at screen sides (edit `fov/near/far` in place).
     `Ground.changed` (snapshot's `ground` list, diff against map game started on), updates
     `map.blocked` around it and tells view which chunks to rebuild. Writing `map.heights` directly
     desyncs rollback, joining and state hash.
-- **Simulation thread** (`src/simrun.rs`, host only): a windowed host forks the simulation into a world of its own
+- **Simulation thread** (`src/simrun.rs`, host and replays): a windowed host forks the simulation into a world of its own
   (`sim::fork_world`, set up the way a joining client is, AIs and `TurnLog` move along) and runs its ticks in batches
   on the "simulation" thread (`main.rs::host_ticks`, at most `BATCH_SECS` wall time each, `Ran` brings back
   `HostSim`, turns and replay fingerprints). The app's world is then only the view's copy: `sim::mirror` (snapshot +
   `restore`, visual events, wreck list, `SimProfile`) after each batch. A frame that finds the batch still running
   only draws (`Role::Host.idle` keeps its time); everything that reads or changes the game goes through `sw!()` in
   `session_frame` (the simulation world, or the app's world when there is no thread). No thread for the benchmark,
-  headless tests or with `LR_SIMTHREAD=0`. Clients and replays still simulate in the app's world.
+  headless tests or with `LR_SIMTHREAD=0`. A watched replay does the same (`main.rs::replay_update`): its
+  `replay::Playback` is a resource of the simulation world, batches play (`replay_ticks`) or jump (`SEEK_BATCH_SECS`)
+  there, `Played` says a batch is done. Clients still simulate in the app's world.
 - AI runs on host only; its commands reach clients inside turns. Its working state (`ai::Ai`,
   `brain::Brain`) is not simulation state: after host migration new host starts fresh AIs of
   same types (`Player.ai_kind`) that rebuild what they know from world.
@@ -275,7 +277,7 @@ drops terrain at screen sides (edit `fov/near/far` in place).
 | `src/ai.rs` | AI types (`AiKind`), `Simple` AI, `ai_system` (dispatch, once a second per AI), formation assignment |
 | `src/ai/brain.rs` | zone AI behind every other type: unit roles from JSON (`info`), per-type numbers (`Profile`), zones, enemy memory, strategy, economy (`eco`), army (`army`) |
 | `src/net.rs` | TCP host/client, UDP LAN discovery, message types |
-| `src/simrun.rs` | `SimRun`: the simulation world handed to a worker thread with a job, home between jobs (host's simulation thread) |
+| `src/simrun.rs` | `SimRun`: the simulation world handed to a worker thread with a job, home between jobs (host's and replay's simulation thread) |
 | `src/netplay.rs` | `HostSim` (turn scheduling, hash check), `ClientSim` (prediction, rollback, resync) |
 | `src/replay.rs` | replays: file format, `Recorder` (fed by `main.rs::session_update`), list/load, `Playback` (re-simulation, jumping back via kept states) |
 | `src/view/mod.rs` | view state, unit visuals, interpolation, turret animation |

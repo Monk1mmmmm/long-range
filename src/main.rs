@@ -446,13 +446,20 @@ enum Role {
     Replay(Box<ReplayRun>),
 }
 
-/// A replay being watched (`replay::Playback` plus the controls' state).
+/// A replay being watched: the controls' state. Its `replay::Playback` is a resource of the world that
+/// simulates it: the simulation thread's (`run`, as a host's), or the app's world without one.
 struct ReplayRun {
-    pb: Playback,
+    /// The replay's first and last tick, and where it first differed from the recording.
+    first: u32,
+    end: u32,
+    desync: Option<u32>,
     speed: f32,
     paused: bool,
     /// Jumping to this tick.
     seek: Option<u32>,
+    run: Option<SimRun>,
+    /// Frame time that passed while the simulation thread was busy.
+    idle: f32,
 }
 
 /// A host that sends nothing for this long (turns arrive ten times a second, pongs every
@@ -692,8 +699,17 @@ fn start_replay(world: &mut World, path: &std::path::Path, base: &Defs) -> Resul
     }
     world.insert_resource(if defs.hash == base.hash { base.clone() } else { defs });
     let pb = Playback::begin(world, l);
+    let (first, end) = (pb.first, pb.end);
     view::start_view(world, OBSERVER, true);
-    Ok(Session { role: Role::Replay(Box::new(ReplayRun { pb, speed: 1.0, paused: false, seek: None })), acc: 0.0, paused: None, held: vec![], speed_sent: 1.0, rec: None })
+    let mut run = sim_thread(world);
+    match run.as_mut() {
+        Some(r) => r.world().insert_resource(pb),
+        None => world.insert_resource(pb),
+    }
+    // LR_SPEED: the speed it starts at (as the slider sets it, x0.25-x32).
+    let speed = std::env::var("LR_SPEED").ok().and_then(|s| s.parse::<f32>().ok()).unwrap_or(1.0).clamp(0.25, 32.0);
+    let r = ReplayRun { first, end, desync: None, speed, paused: false, seek: None, run, idle: 0.0 };
+    Ok(Session { role: Role::Replay(Box::new(r)), acc: 0.0, paused: None, held: vec![], speed_sent: 1.0, rec: None })
 }
 
 /// The preset editor: a preset is a named copy of the game data that can be changed freely.
@@ -1206,24 +1222,86 @@ fn start_game(world: &mut World, mut l: HostLobby) -> Result<Session, String> {
     Ok(Session { role: Role::Host { host: l.host, remote, sim, away: Away::default(), quiet, ai_reclaim, run, idle: 0.0 }, acc: 0.0, paused: None, held: vec![], speed_sent: 1.0, rec })
 }
 
+/// Most wall time a batch of a replay's jump runs for on the simulation thread.
+const SEEK_BATCH_SECS: f32 = 0.25;
+
+/// What a batch of replay ticks on the simulation thread left behind: how many ticks it played.
+#[derive(Resource)]
+struct Played(u32);
+
+/// Plays the replay on `w` (its `Playback` resource): to tick `seek` (quietly, going back to a kept
+/// state first when it lies behind), otherwise up to `n` ticks; before each tick `stop` may end it.
+/// Returns the ticks played.
+fn replay_ticks(w: &mut World, seek: Option<u32>, n: u32, stop: impl Fn() -> bool) -> u32 {
+    w.resource_scope(|w, mut pb: Mut<Playback>| {
+        let mut played = 0;
+        if let Some(t) = seek {
+            pb.rewind(w, t);
+            while Playback::tick(w) < t && !stop() {
+                pb.step(w, true);
+                played += 1;
+            }
+        } else {
+            while played < n && Playback::tick(w) < pb.end && !stop() {
+                pb.step(w, false);
+                played += 1;
+            }
+        }
+        played
+    })
+}
+
 /// One frame of a replay: plays on at its speed, jumps where the time line asks, and keeps the
-/// HUD's replay bar up to date.
-fn replay_update(world: &mut World, r: &mut ReplayRun, acc: &mut f32, toggle: bool) {
+/// HUD's replay bar up to date. With the simulation thread (`r.run`), the ticks run there in
+/// batches as a host's do, and the view gets the state (`mirror`) once a batch is done; `busy`: one
+/// still runs, so this frame only draws.
+fn replay_update(world: &mut World, r: &mut ReplayRun, acc: &mut f32, toggle: bool, busy: bool) {
     // Simulation time per frame is limited, so a fast speed in a big game slows down instead of freezing.
     const BUDGET: std::time::Duration = std::time::Duration::from_millis(40);
-    let dt = world.resource::<Time>().delta_secs().min(0.25);
+    if busy {
+        return;
+    }
+    let dt = world.resource::<Time>().delta_secs().min(0.25) + std::mem::take(&mut r.idle);
+    // The batch the simulation thread finished: the view gets its state.
+    if let Some(run) = r.run.as_mut() {
+        if let Some(Played(n)) = run.world().remove_resource::<Played>() {
+            mirror(world, run.world());
+            *acc -= n as f32 * DT;
+            if *acc > DT * 3.0 {
+                *acc = 0.0;
+            }
+        }
+    }
+    // The simulation world: the thread's (home now) or the app's.
+    macro_rules! sw {
+        () => {
+            match r.run.as_mut() {
+                Some(run) => run.world(),
+                None => &mut *world,
+            }
+        };
+    }
+    let tick = Playback::tick(sw!());
+    r.desync = sw!().resource::<Playback>().desync;
+    if r.seek.is_some_and(|t| tick >= t) {
+        r.seek = None;
+    }
+    if r.seek.is_none() && !r.paused && tick >= r.end {
+        r.paused = true;
+        *acc = 0.0;
+    }
     if toggle {
         r.paused = !r.paused;
         // Play at the end: from the start again.
-        if !r.paused && Playback::tick(world) >= r.pb.end {
-            r.seek = Some(r.pb.first);
+        if !r.paused && tick >= r.end {
+            r.seek = Some(r.first);
         }
     }
     let mut vision = None;
     if let Some(mut v) = world.get_resource_mut::<ViewState>() {
         if let Some(bar) = v.replay.as_mut() {
             if let Some(t) = bar.want_seek.take() {
-                r.seek = Some(t);
+                r.seek = Some(t.clamp(r.first, r.end));
             }
             if let Some(sp) = bar.want_speed.take() {
                 r.speed = sp;
@@ -1242,43 +1320,53 @@ fn replay_update(world: &mut World, r: &mut ReplayRun, acc: &mut f32, toggle: bo
         world.insert_resource(view::intel::IntelMemory::default());
         world.insert_resource(view::intel::FogGrid::new(n));
     }
-    let clock = std::time::Instant::now();
-    if let Some(t) = r.seek {
-        let t = t.clamp(r.pb.first, r.pb.end);
-        r.pb.rewind(world, t);
-        while Playback::tick(world) < t && clock.elapsed() < BUDGET {
-            r.pb.step(world, true);
-        }
-        if Playback::tick(world) >= t {
-            r.seek = None;
-        }
+    let seek = r.seek;
+    let mut n = 0;
+    if seek.is_some() {
         *acc = 0.0;
     } else if !r.paused {
         *acc += dt * r.speed;
-        while *acc >= DT && Playback::tick(world) < r.pb.end && clock.elapsed() < BUDGET {
-            *acc -= DT;
-            r.pb.step(world, false);
-        }
-        if *acc > DT * 3.0 {
-            *acc = 0.0;
-        }
-        if Playback::tick(world) >= r.pb.end {
-            r.paused = true;
-            *acc = 0.0;
+        n = (*acc / DT).floor().max(0.0) as u32;
+    }
+    if seek.is_some() || n > 0 {
+        match r.run.as_mut() {
+            Some(run) => run.launch(move |w, stop| {
+                // A jump shows nothing on the way, so its batches may run longer (fewer pauses
+                // waiting for a frame to collect them).
+                let secs = if seek.is_some() { SEEK_BATCH_SECS } else { BATCH_SECS };
+                let clock = std::time::Instant::now();
+                let played = replay_ticks(w, seek, n, || stop.load(std::sync::atomic::Ordering::Relaxed) || clock.elapsed().as_secs_f32() > secs);
+                w.insert_resource(Played(played));
+            }),
+            None => {
+                let clock = std::time::Instant::now();
+                let played = replay_ticks(world, seek, n, || clock.elapsed() >= BUDGET);
+                *acc -= played as f32 * DT;
+                if *acc > DT * 3.0 {
+                    *acc = 0.0;
+                }
+                flush_limbo(world);
+            }
         }
     }
-    flush_limbo(world);
-    let tick = Playback::tick(world);
+    // The view's tick: what was played up to the last batch done.
+    let tick = world.resource::<Game>().tick;
+    if r.run.is_none() {
+        r.desync = world.resource::<Playback>().desync;
+        if r.seek.is_some_and(|t| tick >= t) {
+            r.seek = None;
+        }
+    }
     if let Some(mut v) = world.get_resource_mut::<ViewState>() {
         v.paused = r.paused.then_some(OBSERVER);
         let bar = v.replay.get_or_insert_with(Default::default);
         bar.tick = tick;
-        bar.first = r.pb.first;
-        bar.end = r.pb.end;
+        bar.first = r.first;
+        bar.end = r.end;
         bar.speed = r.speed;
         bar.paused = r.paused;
         bar.seeking = r.seek.is_some();
-        bar.desync = r.pb.desync;
+        bar.desync = r.desync;
     }
 }
 
@@ -1288,6 +1376,7 @@ fn leave_game(world: &mut World) {
     world.remove_resource::<Ais>();
     world.remove_resource::<ClientAi>();
     world.remove_resource::<TurnLog>();
+    world.remove_resource::<Playback>();
 }
 
 /// Runs the simulation once per frame before rendering: the host at its own pace, a client
@@ -1330,6 +1419,13 @@ fn session_frame(world: &mut World) {
                 let busy = !run.ready();
                 if busy {
                     *idle += world.resource::<Time>().delta_secs().min(0.25);
+                }
+                busy
+            }
+            Role::Replay(r) => {
+                let busy = r.run.as_mut().is_some_and(|run| !run.ready());
+                if busy {
+                    r.idle += world.resource::<Time>().delta_secs().min(0.25);
                 }
                 busy
             }
@@ -1817,7 +1913,7 @@ fn session_frame(world: &mut World) {
                     v.net_note = note;
                 }
             }
-            Role::Replay(r) => replay_update(world, r, &mut s.acc, toggle),
+            Role::Replay(r) => replay_update(world, r, &mut s.acc, toggle, busy),
         }
         view::marks::heard(world, heard_marks);
         if let Some(role) = promoted {
@@ -2324,7 +2420,8 @@ fn menu_ui(world: &mut World) {
         playable.get((k + 1) % playable.len().max(1)).copied().unwrap_or(0) as u8
     };
     // LR_HOST=1 opens a host lobby at once (it starts with an AI once a player joined), LR_JOIN=<ip>
-    // joins that host at once: testing multiplayer without clicking through the menus.
+    // joins that host at once: testing multiplayer without clicking through the menus. LR_REPLAY=<file>
+    // watches that replay at once.
     static AUTO_NET: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
     if matches!(app.screen, Screen::Menu) && AUTO_NET.swap(false, std::sync::atomic::Ordering::Relaxed) {
         if std::env::var("LR_HOST").is_ok() {
@@ -2336,6 +2433,14 @@ fn menu_ui(world: &mut World) {
             match Client::connect(&addr, &app.name, defs.hash) {
                 Ok(client) => next = Some(Screen::ClientLobby(ClientLobby { client, info: None, pending: None, tex: None, have_map: None })),
                 Err(e) => app.message = e.to_string(),
+            }
+        } else if let Ok(path) = std::env::var("LR_REPLAY") {
+            match start_replay(world, std::path::Path::new(&path), &app.base_defs) {
+                Ok(s) => next = Some(Screen::Game(s)),
+                Err(e) => {
+                    restore_defs(world, &app.base_defs);
+                    app.message = tr!("replays.load_failed", e);
+                }
             }
         }
     }
