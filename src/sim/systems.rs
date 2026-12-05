@@ -2671,6 +2671,7 @@ fn build_progress(
     effects: Res<Effects>,
     mut game: ResMut<Game>,
     mut reactive: Query<&mut Reactive>,
+    revivals: Query<(), With<Revival>>,
     mut commands: Commands,
 ) {
     // Units that heal by themselves (`regen`): finished and still alive.
@@ -2810,6 +2811,17 @@ fn build_progress(
             uc.0 = 2.0;
             if defs.get(u.def).is_fieldwork() {
                 u.owner = NEUTRAL;
+            }
+        }
+    }
+    // Unfinished buildings and revivals nobody works on rot away (`rules.site_decay_secs`); death is left to `deaths`.
+    let decay = defs.rules.site_decay_secs;
+    if decay > 0.0 {
+        let worked: Vec<Entity> = jobs.iter().map(|j| j.1).chain(effects.dig.iter().filter_map(|&s| census.get(s).map(|c| c.e))).collect();
+        for (e, u, mut h, _, uc, _) in q.iter_mut() {
+            let d = defs.get(u.def);
+            if uc.is_some() && (d.is_structure() || revivals.contains(e)) && h.0 > 0.0 && !worked.contains(&e) {
+                h.0 -= d.hp * DT / decay;
             }
         }
     }

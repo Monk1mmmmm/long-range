@@ -1262,6 +1262,8 @@
     "eco_infantry_capture_guard_tip": "An armed enemy unit within this distance of a building stops infantry from capturing it.",
     "eco_dig_in_secs": "Infantry dig-in time",
     "eco_dig_in_secs_tip": "With the lobby option \"Infantry dig in\": seconds one infantryman takes to dig a trench piece under himself; several in the same cell share the work. Free.",
+    "eco_site_decay_secs": "Abandoned site decay time",
+    "eco_site_decay_secs_tip": "Seconds an unfinished building that nobody is working on takes to rot away completely: it loses hit points steadily and is destroyed at zero. Work on it stops the decay. 0 = never.",
     "combat_gravity": "Gravity",
     "combat_gravity_tip": "Pulls every shell and bomb down (units per second squared). Higher: shorter, steeper arcs and less reach for artillery.",
     "combat_commander_death_damage": "Commander death blast: damage",
