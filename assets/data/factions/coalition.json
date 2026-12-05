@@ -962,7 +962,7 @@
     "infantry"
    ],
    "name": "Recon Drone Operator",
-   "desc": "Infantry with a recon quadcopter that scouts far ahead and locks its camera on enemies; a lost drone is replaced after 40 s. Armed only with a pistol.",
+   "desc": "Infantry with a recon quadcopter that scouts far ahead and locks its camera on enemies; a lost drone is replaced after 15 s. Armed only with a pistol.",
    "tier": 3,
    "hp": 70,
    "regen": 0.6,
@@ -1009,8 +1009,8 @@
    "spot_time_moving": 0.5,
    "drone": {
     "unit": "recon_drone",
-    "cooldown": 40,
-    "leash": 110
+    "cooldown": 15,
+    "leash": 80
    },
    "weapons": [
     {
@@ -1041,7 +1041,7 @@
     "infantry"
    ],
    "name": "Strike Drone Operator",
-   "desc": "Infantry with a kamikaze quadcopter as strong as an anti-tank missile that flies over obstacles to its target; a new drone is ready 40 s after the last. Armed only with a pistol.",
+   "desc": "Infantry with a kamikaze quadcopter as strong as an anti-tank missile that flies over obstacles to its target; a new drone is ready 15 s after the last. Armed only with a pistol.",
    "tier": 3,
    "hp": 70,
    "regen": 0.6,
@@ -1088,8 +1088,8 @@
    "spot_time_moving": 0.5,
    "drone": {
     "unit": "strike_drone",
-    "cooldown": 40,
-    "leash": 120
+    "cooldown": 15,
+    "leash": 80
    },
    "weapons": [
     {
@@ -1136,9 +1136,9 @@
     0.7
    ],
    "hit_box": [
-    0.7,
-    0.6,
-    0.8
+    0.3,
+    0.25,
+    0.35
    ],
    "icon": {
     "shape": "air",
@@ -1178,8 +1178,8 @@
    "portrait": "icons/units/recon_drone.png",
    "move": {
     "kind": "hover",
-    "speed": 9.0,
-    "accel": 6.0,
+    "speed": 30.0,
+    "accel": 40.0,
     "turn": 300,
     "altitude": 12
    },
@@ -1217,9 +1217,9 @@
     0.6
    ],
    "hit_box": [
-    0.6,
-    0.6,
-    0.7
+    0.25,
+    0.25,
+    0.3
    ],
    "icon": {
     "shape": "air",
@@ -1259,8 +1259,8 @@
    "portrait": "icons/units/strike_drone.png",
    "move": {
     "kind": "hover",
-    "speed": 11.0,
-    "accel": 7.0,
+    "speed": 40.0,
+    "accel": 50.0,
     "turn": 360,
     "altitude": 8
    },

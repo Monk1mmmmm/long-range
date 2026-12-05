@@ -5260,6 +5260,11 @@ fn drones(
         let Some(dr) = &kd.drone else { continue };
         let leash = dr.leash;
         let home = keeper.pos;
+        // Hard limit: the link ends at the leash, whatever its speed or orders carried it to.
+        if body.pos.dist(home) > leash {
+            body.pos = on_leash(body.pos, home, leash);
+            body.vel = V2::default();
+        }
         // Known enemy anti-air that could reach it (or the spot it is going to).
         let threat = |p: V2| -> Option<V2> {
             let mut best: Option<(f32, V2)> = None;
