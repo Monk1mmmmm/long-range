@@ -570,7 +570,7 @@ fn apply_commands(
             Command::SelfDestruct { ids } => {
                 for id in ids {
                     if owned(id).is_some() {
-                        effects.damage.push((id, 1.0e9, 0));
+                        effects.damage.push((id, 1.0e9, 0, NOBODY));
                     }
                 }
             }
@@ -600,7 +600,7 @@ fn apply_commands(
                 let com = defs.factions[game.players[pl as usize].faction as usize].commander;
                 for c in &census.list {
                     if c.owner == pl && Some(c.def) == com {
-                        effects.damage.push((c.id, 1.0e9, 0));
+                        effects.damage.push((c.id, 1.0e9, 0, NOBODY));
                     }
                 }
             }
@@ -1050,9 +1050,16 @@ fn income(census: Res<Census>, mut game: ResMut<Game>, defs: Res<Defs>) {
     }
     // Upkeep is not taken here: it competes with construction for energy in `build_progress`,
     // so a stalled economy slows everything down proportionally instead of locking up.
-    for p in game.players.iter_mut() {
+    let g = &mut *game;
+    for (i, p) in g.players.iter_mut().enumerate() {
         p.mass += p.income_m * DT;
         p.energy += p.income_e * DT;
+        let t = g.stats.tally(i as u8);
+        t.mass_in += (p.income_m * DT) as f64;
+        t.energy_in += (p.income_e * DT) as f64;
+    }
+    if g.tick % STATS_EVERY == 0 {
+        g.stats.sample(g.players.len());
     }
 }
 
@@ -2449,10 +2456,10 @@ fn assaults(census: Res<Census>, defs: Res<Defs>, mut effects: ResMut<Effects>) 
         let back: f32 = inside.iter().map(|c| defs.get(c.def).assault).sum::<f32>() * DT * defs.rules.garrison_defense;
         effects.stormed.push(bid);
         if hit > 0.0 {
-            effects.damage.push((d0.id, hit, 0));
+            effects.damage.push((d0.id, hit, 0, a0.owner));
         }
         if back > 0.0 {
-            effects.damage.push((a0.id, back, 0));
+            effects.damage.push((a0.id, back, 0, d0.owner));
         }
     }
 }
@@ -2765,12 +2772,18 @@ fn build_progress(
             pl.energy -= e * prog;
             pl.spend_m += m * prog / DT;
             pl.spend_e += e * prog / DT;
+            let t = game.stats.tally(payer);
+            t.mass_spent += (m * prog) as f64;
+            t.energy_spent += (e * prog) as f64;
         }
         if kind == 0 {
             let mut uc = uc.unwrap();
             uc.0 += prog;
             h.0 = (h.0 + prog * max_hp).min(max_hp);
             if uc.0 >= 0.9999 {
+                if !defs.get(u.def).is_fieldwork() && !defs.get(u.def).spawned {
+                    game.stats.count(u.owner, u.def).built += 1;
+                }
                 // `Revival` stays: its wreck, should it die, cannot be revived again at once.
                 commands.entity(te).remove::<UnderConstruction>();
                 // Marked complete right away so later contributions in this tick see it.
@@ -2787,6 +2800,7 @@ fn build_progress(
                 if let Some(to) = defs.get(u.def).upgrade_id {
                     let frac = h.0 / max_hp;
                     u.def = to;
+                    game.stats.count(u.owner, to).built += 1;
                     h.0 = frac * defs.get(to).hp;
                 }
                 commands.entity(te).remove::<Upgrading>();
@@ -2825,9 +2839,11 @@ fn build_progress(
             }
         }
     }
-    for (p, pl) in game.players.iter_mut().enumerate() {
+    let g = &mut *game;
+    for (p, pl) in g.players.iter_mut().enumerate() {
         pl.energy -= pl.upkeep * power[p] * DT;
         pl.spend_e += pl.upkeep * power[p];
+        g.stats.tally(p as u8).energy_spent += (pl.upkeep * power[p] * DT) as f64;
         // Show what was asked for, so a deficit is visible. Each resource only where it is the
         // bottleneck: with energy to spare and mass short, construction slows and the energy
         // really spent is less than asked, so the stored energy does not fall by the demand.
@@ -2840,6 +2856,10 @@ fn build_progress(
         pl.power = power[p];
         // Radars drop out when less than half of the energy demand is met.
         pl.power_out = power[p] < 0.5;
+        // A full store throws away what does not fit.
+        let t = g.stats.tally(p as u8);
+        t.mass_wasted += (pl.mass - pl.max_mass.max(1.0)).max(0.0) as f64;
+        t.energy_wasted += (pl.energy - pl.max_energy.max(1.0)).max(0.0) as f64;
         pl.mass = pl.mass.clamp(0.0, pl.max_mass.max(1.0));
         pl.energy = pl.energy.clamp(0.0, pl.max_energy.max(1.0));
     }
@@ -3465,6 +3485,7 @@ fn weapons(
                 let r = if want > 0.0 { (pl.mass.max(0.0) / want).min(1.0) } else { 1.0 };
                 pl.mass -= want * r;
                 pl.spend_m += want * r / DT;
+                game.stats.tally(u.owner).mass_spent += (want * r) as f64;
                 st.rearm += step * r;
                 if st.rearm >= 0.9999 {
                     st.rearm = 0.0;
@@ -3745,7 +3766,7 @@ fn weapons(
             fire(&mut commands, &mut game, &mut rng.0, &mut fx, w, u, body, origin, st, g, wx_spread);
             if w.suicide {
                 // The drone is the warhead: it is gone, quietly (no wreck, no death blast).
-                effects.damage.push((u.id, 1.0e9, 0));
+                effects.damage.push((u.id, 1.0e9, 0, NOBODY));
                 effects.reclaimed.push(u.id);
                 break;
             }
@@ -4022,7 +4043,7 @@ fn projectiles(
                     // Infantry in a trench are sheltered from a blast that is not in there with them.
                     let open = trench_of(&census, &defs, c).filter(|t| !in_cell(flat(at), t.2)).map_or(1.0, |t| 1.0 - t.1);
                     let share = p.splash * splash_armor(&defs, c) * blast_share(d, p.radius) * open;
-                    effects.damage.push((c.id, p.damage * share, p.dtype as usize));
+                    effects.damage.push((c.id, p.damage * share, p.dtype as usize, p.owner));
                 }
             });
         }
@@ -4032,11 +4053,11 @@ fn projectiles(
                 census.list.iter().filter(|r| r.host == victim && r.done && r.hp > 0.0 && hostile(team, r.team)).min_by_key(|r| r.id)
             });
             match rider {
-                Some(r) => effects.damage.push((r.id, p.damage, p.dtype as usize)),
+                Some(r) => effects.damage.push((r.id, p.damage, p.dtype as usize, p.owner)),
                 None => {
                     // Not a garrison (a unit in the open): an ordinary hit.
                     if !census.get(victim).is_some_and(|c| defs.get(c.def).is_garrison()) {
-                        effects.damage.push((victim, p.damage, p.dtype as usize));
+                        effects.damage.push((victim, p.damage, p.dtype as usize, p.owner));
                     }
                 }
             }
@@ -4054,7 +4075,7 @@ fn projectiles(
                     }
                 }
             }
-            effects.damage.push((victim, dmg, p.dtype as usize));
+            effects.damage.push((victim, dmg, p.dtype as usize, p.owner));
         }
         // Trees, rocks and wrecks never stop a shot and are never destroyed by one, but what lands on
         // them or blasts next to them fells trees, shatters rocks and shoves wrecks and debris about.
@@ -4181,7 +4202,7 @@ fn soak_works(p: &mut Projectile, a: Vec3, b: Vec3, hit: Option<(Vec3, u32)>, ma
     for (_, id, cover) in cross {
         let soak = p.damage * cover;
         p.damage -= soak;
-        effects.damage.push((id, soak, p.dtype as usize));
+        effects.damage.push((id, soak, p.dtype as usize, p.owner));
     }
 }
 
@@ -4367,10 +4388,7 @@ fn apply_reclaim(
         let Some(f) = features.get(fid).copied() else { continue };
         let Some(fd) = defs.rules.features.get(f.def as usize) else { continue };
         let take = (amount / fd.work(&defs.rules).max(1e-3)).min(f.left);
-        if let Some(p) = game.players.get_mut(player as usize) {
-            p.mass = (p.mass + fd.mass * take).min(p.max_mass.max(1.0));
-            p.energy = (p.energy + fd.energy * take).min(p.max_energy.max(1.0));
-        }
+        game.reclaim_gain(player, fd.mass * take, fd.energy * take);
         features.set_left((fid - FEATURE_ID0) as usize, f.left - take);
     }
     // Standing buildings: every hit point taken is worth its share of the wreck value.
@@ -4386,9 +4404,7 @@ fn apply_reclaim(
         let per_hp = (worth / d.hp.max(1.0)).max(1e-4);
         let hp = (amount / per_hp).min(h.0);
         h.0 -= hp;
-        if let Some(p) = game.players.get_mut(player as usize) {
-            p.mass = (p.mass + hp * per_hp).min(p.max_mass.max(1.0));
-        }
+        game.reclaim_gain(player, hp * per_hp, 0.0);
         if h.0 <= 0.001 {
             h.0 = 0.0;
             effects.reclaimed.push(id);
@@ -4403,9 +4419,7 @@ fn apply_reclaim(
             if *id == w.id && w.mass > 0.0 {
                 let take = amount.min(w.mass);
                 w.mass -= take;
-                if let Some(p) = game.players.get_mut(*player as usize) {
-                    p.mass = (p.mass + take).min(p.max_mass.max(1.0));
-                }
+                game.reclaim_gain(*player, take, 0.0);
             }
         }
         if w.mass <= 0.01 {
@@ -4570,17 +4584,22 @@ fn deaths(
     let mut shed_now: Vec<(u32, Entity, f32)> = vec![];
     let mut new_pieces = 0;
     // Infantry inside a building take a small share of every hit on it: (rider, raw damage, type).
-    let mut riders_hit: Vec<(u32, f32, usize)> = vec![];
-    for (id, dmg, dtype) in effects.damage.drain(..) {
+    let mut riders_hit: Vec<Hit> = vec![];
+    // Who brought each unit down this tick (the first hit that did): that player gets the kill.
+    let mut killers: HashMap<u32, u8> = HashMap::new();
+    for (id, dmg, dtype, by) in effects.damage.drain(..) {
         let Some(c) = census.get(id) else { continue };
         let Ok((e, u, b, mut h, uc, hosted, shed, _)) = q.get_mut(c.e) else { continue };
         let d = defs.get(u.def);
         let real = dmg * defs.armor_mult(dtype, d.armor_id);
         let standing = h.0 > 0.0;
         h.0 -= real;
+        if standing && h.0 <= 0.0 {
+            killers.insert(id, by);
+        }
         if standing && d.is_garrison() && defs.rules.garrison_damage > 0.0 {
             for r in census.list.iter().filter(|r| r.host == id && r.done) {
-                riders_hit.push((r.id, dmg * defs.rules.garrison_damage, dtype));
+                riders_hit.push((r.id, dmg * defs.rules.garrison_damage, dtype, by));
             }
         }
         // A hard hit on a finished building breaks pieces off it: their mass leaves its wreck value.
@@ -4599,10 +4618,14 @@ fn deaths(
             }
         }
     }
-    for (id, dmg, dtype) in riders_hit {
+    for (id, dmg, dtype, by) in riders_hit {
         let Some(c) = census.get(id) else { continue };
         if let Ok((_, u, _, mut h, ..)) = q.get_mut(c.e) {
+            let standing = h.0 > 0.0;
             h.0 -= dmg * defs.armor_mult(dtype, defs.get(u.def).armor_id);
+            if standing && h.0 <= 0.0 {
+                killers.insert(id, by);
+            }
         }
     }
     // (Queued before the despawns below: a building destroyed this tick gets it first, harmlessly.)
@@ -4626,6 +4649,9 @@ fn deaths(
             // Riders die with their transport (a commander inside takes its side with it).
             // Killed inside (the fight for a building, self-destruct): gone without a wreck.
             if census.get(host.0).is_none() || h.0 <= 0.0 {
+                if !player_dead && !d.spawned {
+                    game.count_death(u.owner, u.def, killers.get(&u.id).copied().unwrap_or(NOBODY));
+                }
                 commands.entity(e).despawn();
                 if game.players.get(u.owner as usize).map_or(false, |p| defs.factions[p.faction as usize].commander == Some(u.def)) {
                     game.players[u.owner as usize].alive = false;
@@ -4650,7 +4676,7 @@ fn deaths(
                 let p = set_down(&map, &nav, b.pos + V2::from_angle(k as f32 * 2.4 + u.id as f32) * (d.radius() + 1.0));
                 commands.entity(r.e).try_remove::<Hosted>().try_insert((Body { pos: p, y: map.h(p), yaw: (p - b.pos).angle(), vel: v2(0.0, 0.0) }, Orders::default(), Mover { anchor: p, path_goal: p, ..default() }));
                 if !reclaimed.contains(&u.id) {
-                    effects.damage.push((r.id, r.max_hp * defs.rules.garrison_eject_damage, 0));
+                    effects.damage.push((r.id, r.max_hp * defs.rules.garrison_eject_damage, 0, NOBODY));
                 }
             }
         }
@@ -4671,6 +4697,9 @@ fn deaths(
                 new_wrecks += 1;
             }
             continue;
+        }
+        if !player_dead && !d.spawned {
+            game.count_death(u.owner, u.def, killers.get(&u.id).copied().unwrap_or(NOBODY));
         }
         if let Some(blast) = &d.death {
             blasts.push((b.pos, b.y, blast.damage, blast.radius, u.owner));
@@ -4709,7 +4738,7 @@ fn deaths(
         census.near(pos, radius + 4.0, |c| {
             let d = c.hit_dist(pos.at(y));
             if d < radius && !c.decoy && c.hp > 0.0 && !c.hosted && (c.team != team || defs.rules.friendly_fire || owner >= NEUTRAL) {
-                effects.damage.push((c.id, damage * blast_share(d, radius) * splash_armor(&defs, c), blast_type));
+                effects.damage.push((c.id, damage * blast_share(d, radius) * splash_armor(&defs, c), blast_type, owner));
             }
         });
     }
@@ -4823,7 +4852,7 @@ fn rubble_motion(mut q: Query<&mut Wreck>, census: Res<Census>, defs: Res<Defs>,
             let r = w.piece * 0.5;
             census.near(pos, r + 6.0, |c| {
                 if c.hp > 0.0 && !c.hosted && !c.air && !c.structure && c.pos.dist(pos) < c.radius + r {
-                    effects.damage.push((c.id, dmg, 0));
+                    effects.damage.push((c.id, dmg, 0, NOBODY));
                 }
             });
         }
@@ -5146,7 +5175,7 @@ fn drones(
             if !working(&game, c) {
                 // Switched off: its echoes vanish.
                 for id in bay.out.drain(..) {
-                    effects.damage.push((id, 1.0e9, 0));
+                    effects.damage.push((id, 1.0e9, 0, NOBODY));
                     effects.reclaimed.push(id);
                 }
                 bay.cd = dc.cooldown;
@@ -5190,14 +5219,14 @@ fn drones(
             }
             jam.0 = if rate > 0.0 { jam.0 + rate * DT } else { (jam.0 - DT * 0.25).max(0.0) };
             if jam.0 >= 1.0 && me.hp > 0.0 {
-                effects.damage.push((u.id, 1.0e9, 0));
+                effects.damage.push((u.id, 1.0e9, 0, NOBODY));
                 continue;
             }
         }
         let Some(t) = tether else { continue };
         let Some(keeper) = census.get(t.0).filter(|k| k.hp > 0.0) else {
             // Its keeper is gone: a drone falls, an echo stops.
-            effects.damage.push((u.id, 1.0e9, 0));
+            effects.damage.push((u.id, 1.0e9, 0, NOBODY));
             if d.decoy {
                 effects.reclaimed.push(u.id);
             }

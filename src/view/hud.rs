@@ -1377,6 +1377,7 @@ pub fn ui_system(mut p: UiParams) -> Result {
         || (view.loadout.is_some() && loadout_rect(panel).contains(mouse))
         || view.queue_drag.is_some()
         || view.settings_open
+        || view.stats_open
         || ctx.is_pointer_over_egui();
 
     // ---------------------------------------------------------------- camera
@@ -1974,7 +1975,10 @@ pub fn ui_system(mut p: UiParams) -> Result {
     let mut do_repeat = false;
     view.preset = (p.settings.hotkeys == "faf_alternative") as u8;
     let faf = view.preset == 1;
-    if p.keys.just_pressed(KeyCode::Escape) {
+    let stats_esc = view.stats_open && p.keys.just_pressed(KeyCode::Escape);
+    if stats_esc {
+        // Closes the statistics window only.
+    } else if p.keys.just_pressed(KeyCode::Escape) {
         if view.loadout.is_some() {
             view.loadout = None;
         } else if view.mode != Mode::None || view.pathing.is_some() || view.drag_start.is_some() {
@@ -3804,10 +3808,12 @@ pub fn ui_system(mut p: UiParams) -> Result {
         let name = game.players.iter().filter(|pl| pl.team == w).map(|pl| pl.name.as_str()).collect::<Vec<_>>().join(", ");
         text_c(sw * 0.5, sh * 0.3, tr!("hud_screens.game_over"), 72.0, Color32::WHITE);
         text_c(sw * 0.5, sh * 0.3 + 50.0, &tr!("hud_screens.won_by", name), 18.0, Color32::WHITE);
+        super::stats::stats_button(&ctx, view, sw, sh * 0.3 + 84.0);
     } else if let Some(w) = game.winner {
         let (t, c) = if w == team { (tr!("hud_screens.victory"), rgba(110, 255, 130, 255)) } else { (tr!("hud_screens.defeat"), rgba(255, 95, 80, 255)) };
         text_c(sw * 0.5, sh * 0.3, t, 72.0, c);
         text_c(sw * 0.5, sh * 0.3 + 50.0, tr!("hud_screens.press_esc_for_the_menu"), 18.0, Color32::WHITE);
+        super::stats::stats_button(&ctx, view, sw, sh * 0.3 + 84.0);
     } else if !player.alive {
         text_c(sw * 0.5, TOP + 44.0, tr!("hud_screens.commander_lost"), 20.0, rgba(255, 130, 105, 255));
     }
@@ -3916,6 +3922,11 @@ pub fn ui_system(mut p: UiParams) -> Result {
             }
         }
     }
+    // Post-game statistics (button under the banner; Esc closes it before it opens the menu).
+    if game.winner.is_none() {
+        view.stats_open = false;
+    }
+    super::stats::stats_window(&ctx, view, game, defs, stats_esc);
     // Settings window (opened from the Esc menu).
     if view.settings_open {
         let adapter = p.adapter.as_ref().map_or("unknown".to_string(), |a| format!("{} ({:?})", a.name, a.backend));
