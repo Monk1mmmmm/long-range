@@ -330,6 +330,10 @@ pub struct Mover {
     pub pace: f32,
     #[serde(default)]
     pub pace_accel: f32,
+    /// How fast the way it moves turned last tick (rad/s, + = towards +yaw): guns lead a circling
+    /// plane round its turn (`systems::ahead`).
+    #[serde(default)]
+    pub spin: f32,
 }
 
 // **Debris** (`rules.debris`): single hit of at least `min_hit` of finished building's hp, and its
@@ -894,6 +898,10 @@ pub struct Cen {
     pub engineer: bool,
     /// A false radar echo (`UnitDef::is_decoy`): shots and blasts pass through it.
     pub decoy: bool,
+    /// A drone (`UnitDef::is_drone`): anti-air never picks it as a target (too small and fast to try).
+    pub drone: bool,
+    /// How fast its course turns (`Mover.spin`, rad/s).
+    pub spin: f32,
 }
 impl Cen {
     /// An unfinished revival site: scavengers build it, engineers do not.
@@ -1009,7 +1017,7 @@ impl Census {
         }
     }
     pub fn valid_target(&self, c: &Cen, team: u8, land: bool, air: bool) -> bool {
-        c.hp > 0.0 && !c.hosted && !c.fieldwork && hostile(team, c.team) && c.known_to(team) && if c.air { air } else { land }
+        c.hp > 0.0 && !c.hosted && !c.fieldwork && hostile(team, c.team) && c.known_to(team) && if c.air { air && !c.drone } else { land }
     }
     // **Engineers before buildings**: while enemy engineer (any mobile builder: engineers, commander, scavengers;
     // `Cen::engineer`) is in weapon's reach, enemy buildings rank below every other enemy (`Census::pick_enemy`,

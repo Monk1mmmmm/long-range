@@ -216,11 +216,11 @@ fn census_build(
     mut wrecks: ResMut<WreckList>,
     game: Res<Game>,
     defs: Res<Defs>,
-    q: Query<(Entity, &Unit, &Body, &Health, &Intel, Has<UnderConstruction>, Option<&Hosted>, Option<&Builder>, Option<&Factory>, Has<Upgrading>, Has<Paused>, Option<&Revival>, Option<&Weapons>, &Orders)>,
+    q: Query<(Entity, &Unit, &Body, &Health, &Intel, Has<UnderConstruction>, Option<&Hosted>, Option<&Builder>, Option<&Factory>, Has<Upgrading>, Has<Paused>, Option<&Revival>, Option<&Weapons>, &Orders, Option<&Mover>)>,
     wq: Query<&Wreck>,
 ) {
     census.clear();
-    for (e, u, b, h, i, uc, host, builder, factory, upgrading, paused, rev, weapons, orders) in q.iter().sort_by_key::<&Unit, _>(|u| u.id) {
+    for (e, u, b, h, i, uc, host, builder, factory, upgrading, paused, rev, weapons, orders, mover) in q.iter().sort_by_key::<&Unit, _>(|u| u.id) {
         let d = defs.get(u.def);
         let (ferry_wait, beacon) = ferry_state(d, &orders.0);
         census.push(Cen {
@@ -260,6 +260,8 @@ fn census_build(
             beacon,
             engineer: !d.is_structure() && (d.is_engineer() || d.is_scavenger()),
             decoy: d.is_decoy(),
+            drone: d.is_drone(),
+            spin: mover.map_or(0.0, |m| m.spin),
         });
     }
     wrecks.0.clear();
@@ -3066,7 +3068,10 @@ fn locomotion(
             }
         }
         body.pos = v2(body.pos.x.clamp(0.5, world - 0.5), body.pos.y.clamp(0.5, world_z - 0.5));
+        let was = body.vel;
         body.vel = (body.pos - old) * (1.0 / DT);
+        // How fast the course turns, for guns leading it round a curve (`ahead`).
+        m.spin = if was.len2() > 0.25 && body.vel.len2() > 0.25 { wrap(body.vel.angle() - was.angle()) / DT } else { 0.0 };
     }
     debug_assert!(paths.is_empty(), "locomotion planned paths it did not use");
 }
@@ -3193,10 +3198,33 @@ struct Solution {
     point: Vec3,
 }
 
-fn solve(w: &WeaponDef, origin: Vec3, target: Vec3, tvel: V2, g: f32) -> Solution {
+// **Leading** (`ahead`, `solve`): guns aim where the target will be when the shell gets there: its
+// velocity, turned on at the rate its course turned last tick (`Mover.spin`, so a circling plane is
+// led round its circle; at most a quarter turn, then straight on), over the shell's flight time,
+// solved by a few rounds of laying (`solve`). Direct fire leads fully, indirect half (long flights,
+// targets change course), missiles steer for the same predicted point all the way (`projectiles`).
+// Bursts are laid again before every shot. Shell hits are tested against the target's own motion
+// over the tick (`projectiles`), so fast planes are not missed by a tick's worth of travel.
+// `--combattest` `LR_TEST=aa`: share of the fired damage that lands, for anti-air and a tank.
+/// How far a target moving at `vel`, its course turning at `spin` rad/s, gets in `t` seconds.
+pub fn ahead(vel: V2, spin: f32, t: f32) -> V2 {
+    let t = t.max(0.0);
+    if spin.abs() < 1e-3 {
+        return vel * t;
+    }
+    // Round the curve for at most a quarter turn: beyond that a circling target is a guess either way.
+    let arc = t.min(std::f32::consts::FRAC_PI_2 / spin.abs());
+    let a = spin * arc;
+    let (s, c) = (fm::sin(a), fm::cos(a));
+    let curve = (vel * s + vel.perp() * (1.0 - c)) * (1.0 / spin);
+    let out = vel * c + vel.perp() * s;
+    curve + out * (t - arc)
+}
+
+fn solve(w: &WeaponDef, origin: Vec3, target: Vec3, tvel: V2, spin: f32, g: f32) -> Solution {
     let mut point = target;
     let mut best = Solution { yaw: 0.0, pitch: 0.0, speed: w.speed, point };
-    for _ in 0..3 {
+    for _ in 0..4 {
         let to = point - origin;
         let d = Vec2::new(to.x, to.z).length();
         let yaw = fm::atan2(to.z, to.x);
@@ -3218,7 +3246,7 @@ fn solve(w: &WeaponDef, origin: Vec3, target: Vec3, tvel: V2, g: f32) -> Solutio
             WeaponKind::Missile | WeaponKind::Bomb => 0.0,
             _ => 0.5,
         };
-        point = target + (tvel * (t * lead)).at(0.0);
+        point = target + (ahead(tvel, spin, t) * lead).at(0.0);
     }
     best
 }
@@ -3366,7 +3394,7 @@ impl Lane<'_> {
         let (dip, side) = (spread * 0.6 * 0.8, spread * 0.8);
         for lift in [0.0, 0.2, 0.4, 0.6] {
             let lift = lift * c.hit_h;
-            let sol = solve(w, origin, c.center() + Vec3::Y * lift, c.vel, self.g);
+            let sol = solve(w, origin, c.center() + Vec3::Y * lift, c.vel, c.spin, self.g);
             if self.clears(origin, &sol, c.hit_w.min(c.hit_l) * 0.5, dip, side, &obst) {
                 return Some(lift);
             }
@@ -3613,25 +3641,31 @@ fn weapons(
                 continue;
             }
 
-            // --- bursts keep firing along the barrel (held back while the line of fire is gone)
-            if st.burst > 0 {
-                st.burst_cd -= DT;
-                if st.burst_cd <= 0.0 {
-                    st.burst -= 1;
-                    st.burst_cd += w.salvo_delay;
-                    // Look again: the unit may have moved since the lane was last checked.
-                    let clear = !st.blocked && target.filter(|_| direct && gpoint.is_none()).map_or(true, |c| lane.aim(w, origin, c).is_some());
-                    if !clear {
-                        st.blocked = true;
-                    } else {
-                        fire(&mut commands, &mut game, &mut rng.0, &mut fx, w, u, body, origin, st, g, wx_spread);
+            // --- bursts keep firing along the barrel (held back while the line of fire is gone); with a
+            // target the gun has been laid on it again this tick first (below), so every round is led
+            macro_rules! burst {
+                () => {
+                    if st.burst > 0 {
+                        st.burst_cd -= DT;
+                        if st.burst_cd <= 0.0 {
+                            st.burst -= 1;
+                            st.burst_cd += w.salvo_delay;
+                            // Look again: the unit may have moved since the lane was last checked.
+                            let clear = !st.blocked && target.filter(|_| direct && gpoint.is_none()).map_or(true, |c| lane.aim(w, origin, c).is_some());
+                            if !clear {
+                                st.blocked = true;
+                            } else {
+                                fire(&mut commands, &mut game, &mut rng.0, &mut fx, w, u, body, origin, st, g, wx_spread);
+                            }
+                        }
                     }
-                }
+                };
             }
 
             let lift = st.lift;
-            let aim_at = gpoint.map(|p| (p, v2(0.0, 0.0))).or(target.map(|c| (c.center() + Vec3::Y * lift, c.vel)));
-            let Some((tp, tv)) = aim_at else {
+            let aim_at = gpoint.map(|p| (p, v2(0.0, 0.0), 0.0)).or(target.map(|c| (c.center() + Vec3::Y * lift, c.vel, c.spin)));
+            let Some((tp, tv, spin)) = aim_at else {
+                burst!();
                 // Nothing to shoot: swing back to the front.
                 if let Some(t) = &w.turret {
                     st.yaw = turn_toward(st.yaw, body.yaw, t.yaw_speed.to_radians() * DT * 0.5);
@@ -3648,6 +3682,7 @@ fn weapons(
             // (SupCom style: the bomber runs over the target, the bombs are nudged onto it,
             // the bomber flies on and comes round for the next pass)
             if bomb {
+                burst!();
                 st.yaw = body.yaw;
                 let d = drop(tp, tv);
                 if st.cd <= 0.0 && st.burst == 0 && d.along <= d.speed * DT * 0.5 && d.along > -d.tol && d.cross.abs() < d.tol {
@@ -3667,7 +3702,7 @@ fn weapons(
             }
 
             // --- lay the gun
-            let sol = solve(w, origin, tp, tv, g);
+            let sol = solve(w, origin, tp, tv, spin, g);
             st.speed = sol.speed;
             let aligned = if let Some(t) = &w.turret {
                 st.yaw = turn_toward(st.yaw, sol.yaw, t.yaw_speed.to_radians() * DT);
@@ -3683,6 +3718,7 @@ fn weapons(
                 }
                 ok
             };
+            burst!();
             // Weapons with a hold fire only from a standstill, when the unit is not trying to go anywhere,
             // and only start aiming there: the aim time is the set-up after it stops.
             // A rider inside a building is settled by definition: `locomotion` skips hosted units, so
@@ -3907,9 +3943,13 @@ fn projectiles(
         if p.kind == PROJ_MISSILE {
             let speed = vel.length().max(1.0);
             if let Some(t) = census.get(p.target).filter(|t| t.hp > 0.0 && !t.hosted) {
-                // Lead pursuit: steer for where the target will be when the missile gets there.
-                let tgo = (t.center() - a).length() / speed;
-                let want = (t.center() + t.vel.at(0.0) * tgo - a).normalize_or_zero();
+                // Lead pursuit: steer for where the target will be when the missile gets there
+                // (`ahead`, its turning too; the time to go worked out again for the point led to).
+                let mut aim = t.center();
+                for _ in 0..3 {
+                    aim = t.center() + ahead(t.vel, t.spin, (aim - a).length() / speed).at(0.0);
+                }
+                let want = (aim - a).normalize_or_zero();
                 let cur = vel / speed;
                 let ang = fm::acos(cur.dot(want).clamp(-1.0, 1.0));
                 let max = p.turn.to_radians() * DT;
@@ -3943,7 +3983,9 @@ fn projectiles(
                 if c.decoy || if c.air { !p.hits_air } else { !p.hits_land } {
                     return;
                 }
-                if let Some(t) = c.hit_seg(a, b).filter(|t| best.map_or(true, |x| *t < x.0)) {
+                // The census has the target where it was at the start of the tick, but it has moved
+                // on since: test the shell's path relative to it (fast planes slipped through otherwise).
+                if let Some(t) = c.hit_seg(a, b - c.vel.at(0.0) * DT).filter(|t| best.map_or(true, |x| *t < x.0)) {
                     best = Some((t, c.id));
                 }
             });
@@ -5216,6 +5258,11 @@ fn drones(
         let Some(dr) = &kd.drone else { continue };
         let leash = dr.leash;
         let home = keeper.pos;
+        // Hard limit: the link ends at the leash, whatever its speed or orders carried it to.
+        if body.pos.dist(home) > leash {
+            body.pos = on_leash(body.pos, home, leash);
+            body.vel = V2::default();
+        }
         // Known enemy anti-air that could reach it (or the spot it is going to).
         let threat = |p: V2| -> Option<V2> {
             let mut best: Option<(f32, V2)> = None;
