@@ -3,6 +3,13 @@
 Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 (`scripts/release.sh` / `scripts/release.ps1` pick it up automatically).
 
+## v0.18.15
+
+Test release.
+
+Graphics
+- Huge dark shadow blocks and bands on the ground round fences, factories and other objects (they showed at some zoom levels and went away with F6): parts drawn with their simplified far-away mesh no longer cast shadows. If you still see them, start the game with the environment variable `LR_NO_FAR_LOD=1` and tell us whether they are gone.
+
 ## v0.18.14
 
 Graphics
