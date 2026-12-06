@@ -3089,7 +3089,8 @@ fn setup(mut commands: Commands) {
 
 /// Developer aid: `LR_SHOT=<file.png>,<game seconds>[,<unit id>[,<camera distance>]]` saves one
 /// screenshot of a running game and quits. With a unit id ("land_factory"), the local player's
-/// units of that type are selected first, so the selection panel is in the picture. A fifth field
+/// units of that type are selected first, so the selection panel is in the picture. `esc` or `settings`
+/// in that field opens the Esc menu or the settings window instead. A fifth field
 /// `shore` points the camera at a steep shore near the map centre (water checks), `x:z` at that point.
 #[allow(clippy::too_many_arguments)]
 fn dev_screenshot(mut commands: Commands, game: Option<Res<Game>>, view: Option<ResMut<ViewState>>, defs: Res<Defs>, units: Query<&Unit>, time: Res<Time>, map: Option<Res<MapData>>, mut state: Local<(u8, f32)>, mut exit: MessageWriter<AppExit>) {
@@ -3129,6 +3130,12 @@ fn dev_screenshot(mut commands: Commands, game: Option<Res<Game>>, view: Option<
         0 if game.tick as f32 * DT >= *at => {
             if let Some(d) = defs.id(select) {
                 view.sel = units.iter().filter(|u| u.owner == view.me && u.def == d).map(|u| u.id).collect();
+            }
+            // `esc` / `settings` open the in-game menu or its settings window instead of selecting.
+            match select.as_str() {
+                "esc" => view.menu_open = true,
+                "settings" => view.settings_open = true,
+                _ => {}
             }
             if *dist > 0.0 {
                 view.cam_dist = *dist;
