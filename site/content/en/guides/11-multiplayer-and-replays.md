@@ -14,7 +14,7 @@ In the lobby you can:
 - Pick the map: random (small, medium or large, 2 to 10 players) or any map from `assets/maps`. A map brings its own number of start positions.
 - Set the **Mode**: annihilation or control points. See the [control points guide](10-control-points.html).
 - Pick **Game data**: the built-in values or one of your presets. See the [modding guide](12-modding-and-maps.html).
-- Tick options such as *Neutral and hostile buildings known from the start*, *Mass and energy income visible to everyone*, *Infantry capture buildings*, *Infantry dig in*, *Rubble blocks paths* and *Speed slider*.
+- Tick options such as *Neutral and hostile buildings known from the start*, *Mass and energy income visible to everyone*, *Infantry capture buildings*, *Rubble blocks paths* and *Speed slider*.
 - Choose the weather, or Random.
 
 Then press **START**.

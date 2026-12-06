@@ -77,7 +77,7 @@ struct HostLobby {
     reveal_props: bool,
     /// Infantry capture enemy buildings other than factories (`Game.infantry_capture`).
     infantry_capture: bool,
-    /// Infantry dig trenches under themselves (`Game.dig_in`, off by default).
+    /// Infantry dig trenches under themselves (`Game.dig_in`, on by default; no lobby checkbox).
     dig_in: bool,
     /// Every player gets the game speed slider (`Game.speed_control`, off by default).
     speed_control: bool,
@@ -216,9 +216,10 @@ impl HostLobby {
         if self.infantry_capture {
             t += &tr!("lobby.summary_infantry_capture", tr!("lobby.yes"));
         }
-        if self.dig_in {
-            t += &tr!("lobby.summary_dig_in", tr!("lobby.yes"));
-        }
+        // Infantry dig-in is always on now, so the summary does not list it (lobby checkbox below).
+        // if self.dig_in {
+        //     t += &tr!("lobby.summary_dig_in", tr!("lobby.yes"));
+        // }
         if self.speed_control {
             t += &tr!("lobby.summary_speed_control", tr!("lobby.yes"));
         }
@@ -1010,7 +1011,7 @@ fn new_lobby(name: &str, defs: &Defs) -> Result<HostLobby, String> {
         tab: 0,
         reveal_props: true,
         infantry_capture: true,
-        dig_in: false,
+        dig_in: true,
         speed_control: false,
         eco_public: false,
         rubble_blocks: defs.rules.rubble_blocks_paths,
@@ -2578,9 +2579,10 @@ fn menu_ui(world: &mut World) {
                                 if ui.checkbox(&mut l.infantry_capture, tr!("lobby.infantry_capture")).on_hover_text(tr!("lobby.infantry_capture_tip")).changed() {
                                     l.dirty = true;
                                 }
-                                if ui.checkbox(&mut l.dig_in, tr!("lobby.dig_in")).on_hover_text(tr!("lobby.dig_in_tip")).changed() {
-                                    l.dirty = true;
-                                }
+                                // Infantry dig-in is a default now: no checkbox (`HostLobby.dig_in` stays true).
+                                // if ui.checkbox(&mut l.dig_in, tr!("lobby.dig_in")).on_hover_text(tr!("lobby.dig_in_tip")).changed() {
+                                //     l.dirty = true;
+                                // }
                                 if ui.checkbox(&mut l.speed_control, tr!("lobby.speed_control")).on_hover_text(tr!("lobby.speed_control_tip")).changed() {
                                     l.dirty = true;
                                 }
@@ -3248,8 +3250,8 @@ fn selftest() {
     // The lobby options "infantry capture buildings" (on by default, LR_INFCAP=0: off) and
     // "rubble blocks paths" (from the data, LR_RUBBLE=0/1 overrides).
     world.resource_mut::<Game>().infantry_capture = std::env::var("LR_INFCAP").as_deref() != Ok("0");
-    // "Infantry dig in" (off by default, LR_DIGIN=1: on).
-    world.resource_mut::<Game>().dig_in = std::env::var("LR_DIGIN").as_deref() == Ok("1");
+    // "Infantry dig in" is on by default (no lobby checkbox; LR_DIGIN=0 switches it off).
+    world.resource_mut::<Game>().dig_in = std::env::var("LR_DIGIN").as_deref() != Ok("0");
     let rubble = std::env::var("LR_RUBBLE").map_or(world.resource::<Defs>().rules.rubble_blocks_paths, |v| v != "0");
     world.resource_mut::<Game>().rubble_blocks = rubble;
     // LR_WEATHER=rain (an id of `rules.weather`).
