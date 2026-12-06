@@ -9,9 +9,14 @@ use crate::data::{Defs, MoveKind, WeaponDef, WeaponKind};
 use std::f32::consts::PI;
 
 pub fn register(app: &mut App) {
+    app.edit_schedule(SimTick, add_to);
+}
+
+/// Puts the tick's systems into `s` (the `SimTick` schedule of the app's world, or of a world of
+/// its own: `sim::fork_world`).
+pub fn add_to(s: &mut Schedule) {
     // `mark::<I>` between the systems times them when a `SimProfile` is present (LR_PROFILE=1).
-    app.add_systems(
-        SimTick,
+    s.add_systems(
         (
             // Inner tuples need their own chain(): the outer one only orders the groups.
             (mark::<0>, begin_tick, mark::<1>, census_build, mark::<2>, crate::ai::ai_system, mark::<3>, apply_commands, mark::<4>, visibility, mark::<5>, income, mark::<6>).chain(),
@@ -647,7 +652,7 @@ fn ferry_state(d: &crate::data::UnitDef, orders: &[Order]) -> (Option<V2>, Optio
 // A garrison with riders takes its riders' stealth (never on radar) and spotting delay (their `spot_time`s,
 // exposed while one fires): an occupied house reads as neutral until the delay has run.
 // **Visibility cost** (`systems::visibility`, costliest tick system on town maps): viewers found through grid
-// (`VIEW_CELL`/`VIEW_NEAR`, longer-reaching ones checked by every unit); radar rays between two ends that both stand still
+// (each `VIEW_CELL` cell lists the viewers whose reach overlaps it); radar rays between two ends that both stand still
 // are kept in `RadarLosCache` (exact ends + `Ground.hash` must match, two generations swapped every 300 ticks; not state:
 // hit is what `map.los` would say); `map.los_top` skips ray samples above `Ground.top` (highest vertex per 8x8-cell
 // block, only ever raised by `Ground::set`); who sees neutral building is redone every `NEUTRAL_EVERY` (5) ticks,
@@ -750,6 +755,51 @@ fn visibility(mut census: ResMut<Census>, game: Res<Game>, defs: Res<Defs>, map:
             reach2: 0.0,
         });
     }
+    // Each `VIEW_CELL` cell lists the viewers whose reach overlaps it (cells along the border reach on
+    // beyond it, where units clamp to them), so a unit looks only at its own cell's list: the viewers
+    // that might see or find it, no others. A viewer left out could not have reached the unit, and the
+    // order viewers are looked at in only decides which checks are skipped once a team's bits are
+    // set, never the result: the outcome is that of checking every viewer.
+    for v in viewers.iter_mut() {
+        v.reach2 = v.vis2.max(v.bin2).max(v.radar2[0]).max(v.radar2[1]).max(v.radar2[2]);
+    }
+    let side = ((map.world_x() / VIEW_CELL).ceil() as i32 + 1).max(1);
+    let side_y = ((map.world_z() / VIEW_CELL).ceil() as i32 + 1).max(1);
+    let cell = |p: V2| (((p.x / VIEW_CELL).floor() as i32).clamp(0, side - 1), ((p.y / VIEW_CELL).floor() as i32).clamp(0, side_y - 1));
+    // One cell's extent along an axis: outer cells run on to infinity.
+    let span_of = |i: i32, n: i32| (if i == 0 { f32::NEG_INFINITY } else { i as f32 * VIEW_CELL }, if i == n - 1 { f32::INFINITY } else { (i + 1) as f32 * VIEW_CELL });
+    let gap = |q: f32, (lo, hi): (f32, f32)| (lo - q).max(q - hi).max(0.0);
+    let mut pairs: Vec<(u32, u32)> = vec![];
+    for (k, v) in viewers.iter().enumerate() {
+        // A little slack: a unit's cell comes from rounded division.
+        let r = v.reach2.sqrt() + 1.0;
+        let (x0, y0) = cell(v.pos - v2(r, r));
+        let (x1, y1) = cell(v.pos + v2(r, r));
+        for y in y0..=y1 {
+            let dy = gap(v.pos.y, span_of(y, side_y));
+            if dy >= r {
+                continue;
+            }
+            // The cells of this row the circle overlaps: those nearer than `w` along x.
+            let w = (r * r - dy * dy).sqrt();
+            let (xa, xb) = (cell(v.pos - v2(w, 0.0)).0.max(x0), cell(v.pos + v2(w, 0.0)).0.min(x1));
+            pairs.extend((xa..=xb).map(|x| ((y * side + x) as u32, k as u32)));
+        }
+    }
+    // Cell lists packed into one array (counting sort, viewers in index order within a cell).
+    let mut start = vec![0u32; (side * side_y) as usize + 1];
+    for &(c, _) in &pairs {
+        start[c as usize + 1] += 1;
+    }
+    for i in 1..start.len() {
+        start[i] += start[i - 1];
+    }
+    let mut fill = start.clone();
+    let mut listed = vec![0u32; pairs.len()];
+    for &(c, k) in &pairs {
+        listed[fill[c as usize] as usize] = k;
+        fill[c as usize] += 1;
+    }
     // Counter-battery radar: an artillery shell in flight inside a team's radar range gives away
     // the gun that fired it (the shell flies high: no line of sight needed). Bit masks are or-ed,
     // so the order of the shells does not matter.
@@ -765,7 +815,10 @@ fn visibility(mut census: ResMut<Census>, game: Res<Game>, defs: Res<Defs>, map:
             }
             let at = v2(p.pos.x, p.pos.z);
             let mut mask = 0u16;
-            for v in viewers.iter().filter(|v| v.radar2[0] > 0.0 && hostile(v.team, gun.team)) {
+            // Only the viewers listed for the shell's cell can reach it.
+            let (cx, cy) = cell(at);
+            let i = (cy * side + cx) as usize;
+            for v in listed[start[i] as usize..start[i + 1] as usize].iter().map(|k| &viewers[*k as usize]).filter(|v| v.radar2[0] > 0.0 && hostile(v.team, gun.team)) {
                 if (v.pos - at).len2() < v.radar2[0] {
                     mask |= 1 << v.team;
                 }
@@ -775,26 +828,6 @@ fn visibility(mut census: ResMut<Census>, game: Res<Game>, defs: Res<Defs>, map:
             }
         }
     }
-    // Viewers that reach no further than `VIEW_NEAR` are found through a grid of `VIEW_CELL`
-    // cells around each unit, the others are looked at by every unit. The order viewers are looked
-    // at in only decides which checks are skipped once a team's bits are set, never the result.
-    for v in viewers.iter_mut() {
-        v.reach2 = v.vis2.max(v.bin2).max(v.radar2[0]).max(v.radar2[1]).max(v.radar2[2]);
-    }
-    let side = ((map.world_x() / VIEW_CELL).ceil() as i32 + 1).max(1);
-    let side_y = ((map.world_z() / VIEW_CELL).ceil() as i32 + 1).max(1);
-    let cell = |p: V2| (((p.x / VIEW_CELL).floor() as i32).clamp(0, side - 1), ((p.y / VIEW_CELL).floor() as i32).clamp(0, side_y - 1));
-    let mut grid: Vec<Vec<u32>> = vec![vec![]; (side * side_y) as usize];
-    let mut far: Vec<u32> = vec![];
-    for (k, v) in viewers.iter().enumerate() {
-        if v.reach2 <= VIEW_NEAR * VIEW_NEAR {
-            let (x, y) = cell(v.pos);
-            grid[(y * side + x) as usize].push(k as u32);
-        } else {
-            far.push(k as u32);
-        }
-    }
-    let span = (VIEW_NEAR / VIEW_CELL).ceil() as i32;
     // Radar sight lines between two ends that stay put are kept (see `RadarLosCache`). Every
     // `RadarLosCache::KEEP` ticks the current generation becomes the old one and the old one is
     // dropped: pairs still looked at move on, the others go, and no tick redoes them all at once.
@@ -807,6 +840,8 @@ fn visibility(mut census: ResMut<Census>, game: Res<Game>, defs: Res<Defs>, map:
     // Who sees each unit depends only on the viewers and the terrain, so the units are worked out
     // in parallel (the sight lines are most of the tick) and written back in order.
     let map = &*map;
+    // Sight lines skip samples above the tallest ground plus blocker of their block (same answers).
+    let sight_top = if hills_sight { map.sight_top(top, &block) } else { vec![] };
     let found = par_map(&census.list, 32, |c| {
         let mut fresh: Vec<((u32, u32), RadarLos)> = vec![];
         // Neutral buildings (towns: thousands of them) never move, shoot or get auto-targeted: who
@@ -824,9 +859,8 @@ fn visibility(mut census: ResMut<Census>, game: Res<Game>, defs: Res<Defs>, map:
         // Units that take time to spot: `seen` is "in view" here, `near` those that see it at once.
         let slow = d.spot_time > 0.0 || d.spot_time_moving > 0.0 || inside.is_some_and(|o| o.0 > 0.0 || o.1 > 0.0);
         let (cx, cy) = cell(c.pos);
-        let rows = (cy - span).max(0)..=(cy + span).min(side_y - 1);
-        let nearby = rows.flat_map(|y| ((cx - span).max(0)..=(cx + span).min(side - 1)).map(move |x| (y * side + x) as usize));
-        for k in nearby.flat_map(|i| grid[i].iter()).chain(far.iter()) {
+        let i = (cy * side + cx) as usize;
+        for k in &listed[start[i] as usize..start[i + 1] as usize] {
             let v = &viewers[*k as usize];
             let bit = 1u16 << v.team;
             if seen & bit != 0 && radar & bit != 0 && (!slow || near & bit != 0) {
@@ -843,7 +877,7 @@ fn visibility(mut census: ResMut<Census>, game: Res<Game>, defs: Res<Defs>, map:
             if in_view && d2 < near2 {
                 seen |= bit;
                 near |= bit;
-            } else if seen & bit == 0 && in_view && map.sight_line(v.look, head, &block, hills_sight, [v.from, c.id]) {
+            } else if seen & bit == 0 && in_view && map.sight_line_top(v.look, head, &block, hills_sight, [v.from, c.id], &sight_top) {
                 seen |= bit;
             }
             if radar & bit == 0 && stealth < 3 && d2 < v.radar2[stealth] && (!hills_radar || {
@@ -949,9 +983,8 @@ fn visibility(mut census: ResMut<Census>, game: Res<Game>, defs: Res<Defs>, map:
 /// Ticks between two looks at who sees a neutral building (`visibility`).
 const NEUTRAL_EVERY: u32 = 5;
 
-/// Grid cell (world units) and reach of the viewers `visibility` finds by position.
+/// Grid cell (world units) of the viewer lists `visibility` keeps.
 const VIEW_CELL: f32 = 48.0;
-const VIEW_NEAR: f32 = 150.0;
 
 /// A radar line of sight over the terrain between `eye` and `head` on the ground of fingerprint `ground`.
 pub struct RadarLos {

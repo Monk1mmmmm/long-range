@@ -104,12 +104,12 @@ pub struct ViewState {
     pub mmb_last: Option<Vec2>,
     pub last_tick: u32,
     pub tick_time: f64,
+    /// Smoothed real time between new states (one tick at normal speed, less when the game runs
+    /// faster): the interpolation spreads each step over it.
+    pub tick_span: f64,
     pub settings_open: bool,
-    pub show_help: bool,
     /// Post-game statistics window (`stats`): open, tab (0 economy, 1 units), unit table metric (0 built, 1 killed, 2 lost).
-    pub stats_open: bool,
-    pub stats_tab: u8,
-    pub stats_metric: u8,
+    pub stats: stats::StatsUi,
     /// Hotkey preset: 0 = default, 1 = FAF alternative.
     pub preset: u8,
     /// Hotbuild cycling: (key, index, time, last definition).
@@ -175,6 +175,11 @@ pub fn load_preset() -> u8 {
 }
 
 impl ViewState {
+    /// How far the view is from the previous state to the newest one (0-1) at time `now`.
+    pub fn tick_alpha(&self, now: f64) -> f32 {
+        ((now - self.tick_time) / self.tick_span.max(1e-3)).clamp(0.0, 1.0) as f32
+    }
+
     pub fn new(me: u8, start: V2) -> ViewState {
         ViewState {
             me,
@@ -206,11 +211,9 @@ impl ViewState {
             mmb_last: None,
             last_tick: u32::MAX,
             tick_time: 0.0,
+            tick_span: DT as f64,
             settings_open: false,
-            show_help: false,
-            stats_open: false,
-            stats_tab: 0,
-            stats_metric: 0,
+            stats: Default::default(),
             preset: load_preset(),
             hot: (None, 0, 0.0, DefId::MAX),
             queue_drag: None,
@@ -327,26 +330,63 @@ fn tick_sync(mut view: ResMut<ViewState>, game: Res<Game>, time: Res<Time>, mut 
         return;
     }
     view.last_tick = game.tick;
-    view.tick_time = time.elapsed_secs_f64();
+    let now = time.elapsed_secs_f64();
+    let gap = (now - view.tick_time).clamp(1.0 / 240.0, DT as f64);
+    view.tick_span = view.tick_span * 0.7 + gap * 0.3;
+    view.tick_time = now;
     for (b, mut i) in &mut q {
         i.prev = i.cur;
         i.cur = (b.pos, b.y, b.yaw);
     }
 }
 
-/// A building on a slope: the lowest ground under its footprint lies `depth` below its base.
-#[derive(Component)]
-struct Foundation {
-    depth: f32,
+/// Height of the ground as `terrain::chunk_mesh` draws it: two triangles per cell, split along the diagonal from
+/// the cell's upper right to its lower left corner (`MapData::height` is bilinear and differs on twisted cells).
+fn drawn_height(map: &MapData, x: f32, z: f32) -> f32 {
+    let fx = (x / CELL).clamp(0.0, map.nx as f32 - 0.001);
+    let fz = (z / CELL).clamp(0.0, map.ny as f32 - 0.001);
+    let (ix, iz) = (fx as usize, fz as usize);
+    let (tx, tz) = (fx - ix as f32, fz - iz as f32);
+    let (a, b, c, d) = (map.vertex(ix, iz), map.vertex(ix + 1, iz), map.vertex(ix, iz + 1), map.vertex(ix + 1, iz + 1));
+    if tx + tz <= 1.0 {
+        a + (b - a) * tx + (c - a) * tz
+    } else {
+        d + (b - d) * (1.0 - tx) + (c - d) * (1.0 - tz)
+    }
 }
 
 /// Shows the skirt of a new building model on a slope, stretched from the model's base down to the ground
-/// (`models::Skirt`): its walls run on down as they are, the model itself is not stretched.
-fn foundation_fit(mut skirts: Query<(&ChildOf, &mut Transform, &mut Visibility), Added<models::Skirt>>, roots: Query<(&ChildOf, &Transform), Without<models::Skirt>>, found: Query<&Foundation>) {
-    for (c, mut t, mut vis) in &mut skirts {
+/// (`models::Skirt`): its walls run on down as they are, the model itself is not stretched. Each skirt part
+/// reaches down to the lowest ground under its own wall edges as they really stand (turned by the building's
+/// yaw, as wide as the model is: houses overhang their footprint squares), not under the footprint cells.
+#[allow(clippy::type_complexity)]
+fn foundation_fit(
+    mut skirts: Query<(&ChildOf, &Mesh3d, &mut Transform, &mut Visibility), Added<models::Skirt>>,
+    roots: Query<(&ChildOf, &Transform), Without<models::Skirt>>,
+    units: Query<(&Unit, &Body)>,
+    meshes: Res<Assets<Mesh>>,
+    map: Res<MapData>,
+    defs: Res<Defs>,
+) {
+    use bevy::mesh::VertexAttributeValues as V;
+    for (c, mesh, mut t, mut vis) in &mut skirts {
         let Ok((unit, rt)) = roots.get(c.parent()) else { continue };
-        if let Ok(f) = found.get(unit.parent()) {
-            t.scale.y = f.depth / rt.scale.y.max(1e-3);
+        let Ok((u, b)) = units.get(unit.parent()) else { continue };
+        let Some(V::Float32x3(pos)) = meshes.get(&mesh.0).and_then(|m| m.attribute(Mesh::ATTRIBUTE_POSITION)) else { continue };
+        let q = yaw_quat(b.yaw);
+        // Quads of `skirt_of`: top edge (first two corners) down to the bottom one.
+        let mut lo = f32::MAX;
+        for quad in pos.chunks_exact(4) {
+            let (p, r) = (q * (Vec3::from(quad[0]) * rt.scale), q * (Vec3::from(quad[1]) * rt.scale));
+            let steps = ((r - p).length() / 0.5).ceil().max(1.0) as u32;
+            for k in 0..=steps {
+                let at = p.lerp(r, k as f32 / steps as f32);
+                lo = lo.min(drawn_height(&map, b.pos.x + at.x, b.pos.y + at.z));
+            }
+        }
+        let depth = (b.y - lo + 0.15).min(defs.get(u.def).height() * 2.0);
+        if lo < f32::MAX && depth > 0.2 {
+            t.scale.y = depth / rt.scale.y.max(1e-3);
             *vis = Visibility::Inherited;
         }
     }
@@ -361,11 +401,11 @@ fn unit_visuals(
     roots: Query<&ModelRoot>,
     defs: Res<Defs>,
     game: Res<Game>,
-    map: Res<MapData>,
     mut cache: ResMut<ModelCache>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut images: ResMut<Assets<Image>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    mut umats: ResMut<Assets<models::UnitMaterial>>,
 ) {
     let mut budget = 12;
     for (e, u, b, uc) in &fresh {
@@ -375,29 +415,12 @@ fn unit_visuals(
         budget -= 1;
         let (ci, rgb) = owner_color(&defs, &game, u.owner);
         cache.variant = u.id;
-        let root = spawn_model(&mut commands, &mut cache, &defs, u.def, ci, rgb, uc, None, &mut meshes, &mut images, &mut materials);
+        let root = spawn_model(&mut commands, &mut cache, &defs, u.def, ci, rgb, uc, None, &mut meshes, &mut images, &mut materials, &mut umats);
         let s = (b.pos, b.y, b.yaw);
         commands
             .entity(e)
             .insert((Interp { prev: s, cur: s, pos: b.pos, y: b.y, yaw: b.yaw }, Transform::from_translation(b.p3()).with_rotation(yaw_quat(b.yaw)), Visibility::Hidden))
             .add_child(root);
-        // On a slope the low side of a building would hang in the air: its walls are carried down to the lowest
-        // ground under the footprint (`foundation_fit`).
-        let d = defs.get(u.def);
-        if d.is_structure() && d.footprint > 0 && !d.is_fieldwork() && d.height() > 0.0 {
-            let f = d.footprint;
-            let (x0, y0) = foot_origin(b.pos, f);
-            let mut lo = f32::MAX;
-            for y in y0..=y0 + f {
-                for x in x0..=x0 + f {
-                    lo = lo.min(map.vertex(x.clamp(0, map.nx as i32) as usize, y.clamp(0, map.ny as i32) as usize));
-                }
-            }
-            let depth = (b.y - lo + 0.1).min(d.height() * 2.0);
-            if depth > 0.15 {
-                commands.entity(e).insert(Foundation { depth });
-            }
-        }
         if let Some(a) = Animator::new(cache.model(&defs, u.def, &mut meshes)) {
             commands.entity(e).insert(a);
         }
@@ -417,7 +440,7 @@ fn unit_visuals(
                     commands.entity(c).despawn();
                     let (ci, rgb) = owner_color(&defs, &game, u.owner);
                     cache.variant = u.id;
-                    let root = spawn_model(&mut commands, &mut cache, &defs, u.def, ci, rgb, uc, None, &mut meshes, &mut images, &mut materials);
+                    let root = spawn_model(&mut commands, &mut cache, &defs, u.def, ci, rgb, uc, None, &mut meshes, &mut images, &mut materials, &mut umats);
                     commands.entity(e).add_child(root);
                     match Animator::new(cache.model(&defs, u.def, &mut meshes)) {
                         Some(a) => commands.entity(e).insert(a),
@@ -446,13 +469,15 @@ fn wear_sync(
     units: Query<(Entity, &Unit, &Health, Has<UnderConstruction>, Option<&Worn>, &Children), With<Interp>>,
     roots: Query<(), With<ModelRoot>>,
     kids: Query<&Children>,
-    mut parts: Query<(&mut MeshMaterial3d<StandardMaterial>, Has<models::UnitSkin>, Option<&models::FlatSkin>)>,
+    mut parts: Query<(&mut MeshMaterial3d<StandardMaterial>, Option<&models::FlatSkin>)>,
+    mut skins: Query<&mut MeshMaterial3d<models::UnitMaterial>, With<models::UnitSkin>>,
     defs: Res<Defs>,
     game: Res<Game>,
     mut cache: ResMut<ModelCache>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut images: ResMut<Assets<Image>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    mut umats: ResMut<Assets<models::UnitMaterial>>,
 ) {
     let mut budget = 6;
     for (e, u, hp, uc, worn, children) in &units {
@@ -486,12 +511,11 @@ fn wear_sync(
         cache.variant = u.id;
         let look = cache.look(&defs, u.def);
         let model = cache.model(&defs, look, &mut meshes).clone();
-        let mats = cache.unit_mats(&defs, look, ci, rgb, stage, &model.parts, &meshes, &mut images, &mut materials);
+        let mats = cache.unit_mats(&defs, look, ci, rgb, stage, &model.parts, &meshes, &mut images, &mut umats);
         for part in kids.iter_descendants(root) {
-            let Ok((mut m, skin, flat)) = parts.get_mut(part) else { continue };
-            if skin {
+            if let Ok(mut m) = skins.get_mut(part) {
                 m.0 = mats.normal.clone();
-            } else if let Some(models::FlatSkin(spec)) = flat {
+            } else if let Ok((mut m, Some(models::FlatSkin(spec)))) = parts.get_mut(part) {
                 m.0 = cache.flat_mat(spec, ci, rgb, stage, &mut materials);
             }
         }
@@ -658,7 +682,7 @@ fn unit_transforms(
     settings: Res<crate::settings::Settings>,
     mut q: Query<(&Unit, &Intel, &mut Interp, &mut Transform, &mut Visibility, Has<Hosted>, Option<&UnderConstruction>)>,
 ) {
-    let alpha = (((time.elapsed_secs_f64() - view.tick_time) / DT as f64) as f32).clamp(0.0, 1.0);
+    let alpha = view.tick_alpha(time.elapsed_secs_f64());
     let team = game.team_of(view.me);
     let reveal = intel::reveal(&game, view.me);
     for (u, intel, mut i, mut t, mut vis, hosted, uc) in &mut q {
@@ -773,6 +797,7 @@ fn ghost_visuals(
     mut meshes: ResMut<Assets<Mesh>>,
     mut images: ResMut<Assets<Image>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    mut umats: ResMut<Assets<models::UnitMaterial>>,
     mut last: Local<(bool, (Mat4, f32, f32), Option<crate::settings::Settings>)>,
 ) {
     // The memory changes once a tick and the level of detail when the camera moves: frames in
@@ -818,7 +843,7 @@ fn ghost_visuals(
         let d = defs.get(def);
         let (ci, rgb) = owner_color(&defs, &game, g.owner);
         cache.variant = g.id;
-        let root = spawn_model_dim(&mut commands, &mut cache, &defs, def, ci, rgb, g.built.is_some(), None, dim(g), &mut meshes, &mut images, &mut materials);
+        let root = spawn_model_dim(&mut commands, &mut cache, &defs, def, ci, rgb, g.built.is_some(), None, dim(g), &mut meshes, &mut images, &mut materials, &mut umats);
         let scale = match g.built {
             Some(p) if d.is_structure() => Vec3::new(1.0, 0.25 + 0.75 * p.clamp(0.0, 1.0), 1.0),
             _ => Vec3::ONE,
@@ -887,6 +912,7 @@ fn wreck_visuals(
     mut meshes: ResMut<Assets<Mesh>>,
     mut images: ResMut<Assets<Image>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    mut umats: ResMut<Assets<models::UnitMaterial>>,
 ) {
     // (Pieces of debris are drawn by `debris::debris_visuals`.)
     for (e, w) in fresh.iter().filter(|(_, w)| w.piece <= 0.0).take(10) {
@@ -903,7 +929,7 @@ fn wreck_visuals(
             commands.entity(e).add_children(&rubble);
             spawn_ruin(&mut commands, &mut cache, &defs, w.def, w.id, &mut meshes, &mut images, &mut materials)
         } else {
-            spawn_model(&mut commands, &mut cache, &defs, w.def, 255, [0.3, 0.28, 0.26], false, Some(mat), &mut meshes, &mut images, &mut materials)
+            spawn_model(&mut commands, &mut cache, &defs, w.def, 255, [0.3, 0.28, 0.26], false, Some(mat), &mut meshes, &mut images, &mut materials, &mut umats)
         };
         // Collapsed and slightly askew.
         let squash = if ruin { 1.0 } else if d.is_structure() { 0.35 } else { 0.8 };
@@ -943,10 +969,10 @@ const GLOSS_NEAR: f32 = 38.0;
 const GLOSS_FAR: f32 = 46.0;
 
 /// Swaps glass and metal between their glossy and plain materials as the camera comes close or goes.
-fn gloss_sync(settings: Res<crate::settings::Settings>, view: Res<ViewState>, mut cache: ResMut<ModelCache>, mut parts: Query<&mut MeshMaterial3d<StandardMaterial>>) {
+fn gloss_sync(settings: Res<crate::settings::Settings>, view: Res<ViewState>, mut cache: ResMut<ModelCache>, mut parts: Query<&mut MeshMaterial3d<StandardMaterial>>, mut uparts: Query<&mut MeshMaterial3d<models::UnitMaterial>>) {
     let close = settings.building_detail >= 3 && if cache.close { view.cam_dist < GLOSS_FAR } else { view.cam_dist < GLOSS_NEAR };
     if cache.close != close {
-        cache.set_close(close, &mut parts);
+        cache.set_close(close, &mut parts, &mut uparts);
     }
 }
 
@@ -1023,6 +1049,7 @@ impl Plugin for ViewPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<LocalCommands>().init_resource::<marks::Marks>().init_resource::<sound::UiSounds>().init_resource::<rubble::ChipPool>();
         app.add_plugins(surface::SurfacePlugin);
+        app.add_plugins(models::ModelPlugin);
         app.add_plugins(grass::GrassPlugin);
         app.add_plugins(smoke::SmokePlugin);
         app.add_plugins(water::WaterPlugin);
@@ -1055,13 +1082,16 @@ impl Plugin for ViewPlugin {
     }
 }
 
-/// Every 30 s: unit materials (and their baked textures) no model uses any more are dropped (`ModelCache::prune`).
-fn prune_unit_mats(time: Res<Time>, mut clock: Local<f32>, mut cache: ResMut<ModelCache>, parts: Query<&MeshMaterial3d<StandardMaterial>>) {
+/// Every 30 s: unit materials (and the shared textures of models nothing shows) no model uses any more are dropped (`ModelCache::prune`).
+fn prune_unit_mats(time: Res<Time>, mut clock: Local<f32>, mut cache: ResMut<ModelCache>, images: Res<Assets<Image>>, parts: Query<&MeshMaterial3d<StandardMaterial>>, uparts: Query<&MeshMaterial3d<models::UnitMaterial>>) {
     *clock += time.delta_secs();
     if *clock < 30.0 {
         return;
     }
     *clock = 0.0;
     let used: std::collections::HashSet<_> = parts.iter().map(|m| m.0.id()).collect();
-    cache.prune(&used);
+    let uused: std::collections::HashSet<_> = uparts.iter().map(|m| m.0.id()).collect();
+    cache.prune(&used, &uused);
+    let (n, bytes) = cache.texture_bytes(&images);
+    info!("model textures: {n} shared images, {} MiB", bytes >> 20);
 }

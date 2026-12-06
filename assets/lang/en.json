@@ -204,6 +204,8 @@
     "delete": "Delete",
     "delete_confirm": "Really delete?",
     "refresh": "Refresh",
+    "stats": "Statistics",
+    "no_stats_tip": "This replay holds no statistics: it was recorded before replays kept them.",
     "load_failed": "Could not open the replay: {}"
   },
   "settings": {
@@ -239,7 +241,6 @@
     "preset": "Graphics preset",
     "preset_tip": "Sets shadows, trees and rocks, effects, terrain, sky, buildings, grass, water and anti-aliasing together. Changing one of them shows Custom.",
     "vram_cap": "This graphics card has {} MB of video memory, too little for the Ultra options (it ran out of memory and crashed): they are limited to High. Set LR_NOVRAMCAP=1 to lift the limit.",
-    "texture_budget": "This graphics card has {} MB of video memory: model textures are kept smaller (at most 512 px) with fewer damaged copies, at every level. Ultra keeps full textures and may run out of memory in long games.",
     "ultra_warning": "Ultra uses much more video memory. This card has {} MB: in long games with many players it can run out of memory and crash. Use High if that happens.",
     "ultra_warning_unknown": "Ultra uses much more video memory than High. Cards with 8 GB or less can run out of memory and crash in long games; use High if that happens.",
     "preset_low": "Low",
@@ -299,7 +300,7 @@
   "hud_top_bar": {
     "observing": "OBSERVING",
     "power_stall": "POWER STALL",
-    "clock": "{:02}:{:02}   F1 help",
+    "clock": "{:02}:{:02}",
     "your_team": "Your team",
     "team": "Team",
     "team_defeated": "defeated",
@@ -400,7 +401,7 @@
     "repeat_build_on": "Repeat build: on",
     "repeat_build_off": "Repeat build: off",
     "upgrade": "Upgrade",
-    "controls_line": "LMB select    RMB order    RMB-drag line: spread units    wheel zoom    arrows / MMB pan    F1 help    Esc menu",
+    "controls_line": "LMB select    RMB order    RMB-drag line: spread units    wheel zoom    arrows / MMB pan    Esc menu",
     "hint_attack_move": "ATTACK-MOVE: left-click, or drag a line to spread out   (right-click cancels)",
     "hint_patrol": "PATROL: left-click a point",
     "hint_ground_fire": "GROUND FIRE: click a spot or a unit, or drag a circle to shell an area",
@@ -450,8 +451,11 @@
     "energy": "Energy",
     "mass_graph": "Mass produced over time",
     "energy_graph": "Energy produced over time",
-    "mass_columns": "Mass",
-    "energy_columns": "Energy",
+    "mass_columns": "Mass: earned and reclaimed, spent and wasted",
+    "energy_columns": "Energy: earned and reclaimed, spent and wasted",
+    "stack_note": "Per player, left column: earned (dark) + reclaimed (light); right column: spent (dark) + wasted (light).",
+    "col_in": "In",
+    "col_out": "Out",
     "earned": "Earned",
     "earned_tip": "Produced by extractors and generators.",
     "reclaimed": "Reclaimed",
@@ -481,34 +485,6 @@
     "seeking": "Jumping...",
     "end": "End of the replay. Resume plays it again from the start.",
     "desync": "From {} on the game plays differently than it was recorded (another game version?)."
-  },
-  "hud_help": {
-    "title": "CONTROLS",
-    "left_click_drag_select_box_select": "Left click / drag: select, box select.  Double-click: all of that type on screen.  Shift: add.",
-    "right_click_move_attack_enemy_assist": "Right click: move / attack enemy / assist or repair friend / reclaim wreck (engineers alone: also trees and rocks).  Shift: queue.",
-    "right_drag_a_line_spread_the": "Right-drag a line: spread the selected units along it (Alt: attack-move).",
-    "pings_and_drawing": "Nothing selected: right double-click pings the map (also on the minimap), right-drag draws on it - your team sees both in your colour.",
-    "faf_alternative_keys_w_move_alt": "FAF alternative keys:  W move   Alt+W patrol   R attack / ground fire (drag = area)   Q reclaim (drag = area)",
-    "a_attack_move_p_patrol_s": "A attack-move    P patrol    S stop    G ground fire (drag = area)    E reclaim (drag = area)",
-    "i_t_assist_repair_esc_stop": "I / T assist, repair   Esc stop   O upgrade   ` factory repeat   F10 menu   Alt+right-click attack-move",
-    "u_upgrade_pumps_factories_r_factory": "U upgrade (pumps, factories)    R factory repeat    . idle builder    , commander",
-    "hotbuild_press_again_to_cycle_z": "Hotbuild (press again to cycle): Z builders/factories  X mass  C power  V radar/scouts  G direct fire",
-    "hotkey_preset_can_be_switched_to": "Hotkey preset can be switched to FAF alternative in the Esc menu.",
-    "s_artillery_d_anti_air_y": "                                 S artillery  D anti-air  Y missiles  M engineering station",
-    "ctrl_k_self_destruct_shift_0": "Ctrl+K self-destruct.  Shift+0-9 adds a group to the selection.",
-    "select_ctrl_a_air_ctrl_d": "Select: Ctrl+A air  Ctrl+D land army  Ctrl+B engineers  Ctrl+X all  Ctrl+C all on screen  Ctrl+Z same type  Ctrl+H factories",
-    "ctrl_shift_d_a_nearest_land": "        Ctrl+Shift+D / A nearest land / air factory   . next idle builder   , commander   Ctrl+K self-destruct",
-    "ctrl_r_distribute": "        Ctrl+R share the selection's queued orders out among it   / nearest extractor of the lowest tier (Shift+/ adds the next)",
-    "ctrl_move_in_step": "        Ctrl+right-click: the selection moves in step, at the pace of its slowest unit",
-    "build_menu_click_then_click_the": "Build menu: click, then click the map; drag for a row of buildings; sandbags and trenches: draw any line with the right button; pumps: drag a circle.",
-    "factory_menu_left_click_queues": "Factory menu: left-click queues (Shift x5), right-click removes.",
-    "ctrl_0_9_set_group_0": "Ctrl+0-9 set group, 0-9 recall (double tap: centre).  Selection panel: click a type to keep only it.",
-    "tab_pauses_resumes_the_selection": "Tab pauses / resumes the selection: builders and factories stop, pumps and radars switch off (no upkeep).",
-    "wheel_zoom_arrows_or_middle_drag": "Wheel zoom, arrows, screen edges or middle-drag pan, minimap click.  F6 shadows on/off.  F11 fullscreen.  Pause / Ctrl+P pauses the game.",
-    "radar_is_blocked_by_hills_seen": "Radar is blocked by hills.  Seen buildings stay marked until you look again.",
-    "l_load_board_a_transport_k": "L load / board a transport   K unload (drag = area)   J revive wrecks (scavengers, drag = area)",
-    "reclaim_click_a_wreck_tree_rock": "Reclaim: click a wreck, tree, rock or building, drag = every wreck, tree and rock in the circle.  Terraform button: drag a circle, wheel = raise / lower.",
-    "a_box_selects_the_army_engineers": "A box selects the army; engineers and the commander only when no fighting unit is inside (or use Ctrl+B / ,)."
   },
   "units": {
     "commander": {
@@ -905,7 +881,7 @@
     },
     "gas_station": {
       "name": "Filling Station",
-      "desc": "Public building."
+      "desc": "Public building. Explodes violently."
     },
     "khata": {
       "name": "Hut",

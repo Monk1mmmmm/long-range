@@ -3204,7 +3204,7 @@
   {
    "id": "gas_station",
    "name": "Filling Station",
-   "desc": "Public building.",
+   "desc": "Public building. Explodes violently.",
    "tier": 0,
    "hp": 400,
    "armor": "Civilian",
@@ -3247,7 +3247,11 @@
     "civilian",
     "civic",
     "themed"
-   ]
+   ],
+   "death": {
+    "damage": 600,
+    "radius": 6.25
+   }
   }
  ]
 }

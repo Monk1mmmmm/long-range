@@ -33,6 +33,7 @@ cargo run --release
 cargo run -- --skirmish           # straight into a game vs 3 AIs
 cargo run -- --selftest           # headless 4-AI match, prints economy/tier stats (LR_MAP=name: premade map)
 cargo run -- --combattest         # headless duels: accuracy, reversing, assisted upgrade, radar line of sight
+cargo run -- --replaytest FILE.lrr   # play a recorded replay headless, check its state fingerprints (first differing tick)
 cargo run -- --nettest            # loopback netplay: 3 AIs + predicting client, state hashes must match (LR_TICKS=n,
                                   # LR_AI=zones,.. AI types, LR_CLIENT_AI=zones an AI plays the client, LR_MAP=name, LR_PLAYERS=3)
 cargo run --release -- --bench [MIN]   # benchmark: AIs play every slot, game runs flat out to MIN (25), then every graphics
@@ -63,9 +64,9 @@ python3 tools/model_bounds.py                             # model bounds of ever
 # The converters need numpy + Pillow: they live in the project venv (python3 -m venv .venv; .venv/bin/pip install numpy pillow).
 ```
 
-Debug env vars: `LR_SPEED=8` (fast-forward hosted game), `LR_WATCH=1` (AI also plays local
+Debug env vars: `LR_SPEED=8` (fast-forward hosted game, or replay's starting speed), `LR_WATCH=1` (AI also plays local
 slot, on client too: its orders go way human's do), `LR_HOST=1` (host lobby at start; starts 8 s after a
-player joined) and `LR_JOIN=<ip>` (join it at start): two windows play multiplayer without clicking, `LR_REVEAL=1` (no fog of war), `LR_MAP=<name>` (premade map for `--skirmish`), `LR_DUEL=1` (stages tank
+player joined) and `LR_JOIN=<ip>` (join it at start): two windows play multiplayer without clicking, `LR_REPLAY=<file.lrr>` (watch that replay at start), `LR_REVEAL=1` (no fog of war), `LR_MAP=<name>` (premade map for `--skirmish`), `LR_DUEL=1` (stages tank
 fight at first start), `LR_PLAYERS=10` (AI count for `--selftest`), `LR_SEED=n` (other map and AI seed
 for `--selftest`: one game proves little, compare few), `LR_SURFACE_DEBUG=n` (ground shader shows one input
 For `--selftest` only: `LR_AI=zones,overseer,simple,...` (AI type of each player in turn; default one of
@@ -171,6 +172,16 @@ drops terrain at screen sides (edit `fov/near/far` in place).
     `Ground.changed` (snapshot's `ground` list, diff against map game started on), updates
     `map.blocked` around it and tells view which chunks to rebuild. Writing `map.heights` directly
     desyncs rollback, joining and state hash.
+- **Simulation thread** (`src/simrun.rs`, host and replays): a windowed host forks the simulation into a world of its own
+  (`sim::fork_world`, set up the way a joining client is, AIs and `TurnLog` move along) and runs its ticks in batches
+  on the "simulation" thread (`main.rs::host_ticks`, at most `BATCH_SECS` wall time each, `Ran` brings back
+  `HostSim`, turns and replay fingerprints). The app's world is then only the view's copy: `sim::mirror` (snapshot +
+  `restore`, visual events, wreck list, `SimProfile`) after each batch. A frame that finds the batch still running
+  only draws (`Role::Host.idle` keeps its time); everything that reads or changes the game goes through `sw!()` in
+  `session_frame` (the simulation world, or the app's world when there is no thread). No thread for the benchmark,
+  headless tests or with `LR_SIMTHREAD=0`. A watched replay does the same (`main.rs::replay_update`): its
+  `replay::Playback` is a resource of the simulation world, batches play (`replay_ticks`) or jump (`SEEK_BATCH_SECS`)
+  there, `Played` says a batch is done. Clients still simulate in the app's world.
 - AI runs on host only; its commands reach clients inside turns. Its working state (`ai::Ai`,
   `brain::Brain`) is not simulation state: after host migration new host starts fresh AIs of
   same types (`Player.ai_kind`) that rebuild what they know from world.
@@ -266,13 +277,14 @@ drops terrain at screen sides (edit `fov/near/far` in place).
 | `src/ai.rs` | AI types (`AiKind`), `Simple` AI, `ai_system` (dispatch, once a second per AI), formation assignment |
 | `src/ai/brain.rs` | zone AI behind every other type: unit roles from JSON (`info`), per-type numbers (`Profile`), zones, enemy memory, strategy, economy (`eco`), army (`army`) |
 | `src/net.rs` | TCP host/client, UDP LAN discovery, message types |
+| `src/simrun.rs` | `SimRun`: the simulation world handed to a worker thread with a job, home between jobs (host's and replay's simulation thread) |
 | `src/netplay.rs` | `HostSim` (turn scheduling, hash check), `ClientSim` (prediction, rollback, resync) |
 | `src/replay.rs` | replays: file format, `Recorder` (fed by `main.rs::session_update`), list/load, `Playback` (re-simulation, jumping back via kept states) |
 | `src/view/mod.rs` | view state, unit visuals, interpolation, turret animation |
 | `src/view/stats.rs` | post-game statistics window (button under the VICTORY / DEFEAT banner): graphs and column charts of mass/energy produced, reclaimed, spent, wasted, and built / killed / lost by player and unit type, from `Game.stats` (`sim::Stats`, kept by `income`, `build_progress`, `deaths`; kill credit via the attacker in `sim::Hit`) |
 | `src/view/hud.rs` | camera, selection, orders, overlays, HUD panels (one egui pass) |
 | `src/view/intel.rs` | fog grid, terrain-shadowed radar coverage, contact memory (ghosts/blips) |
-| `src/view/models.rs` | GLB/box model loading, team-colour texture baking |
+| `src/view/models.rs`, `unit.wesl` | GLB/box model loading; one shared albedo texture per model (`TexSet`: alpha = team mask, or roof map for painted houses), `UnitMaterial` (`ExtendedMaterial`) whose shader does brightness, building paint/weathering, owner colour, wear stages and pale glass from a few numbers per material (`UnitParams`), so video memory does not grow with players, variants or damage; flat-coloured parts stay `StandardMaterial` |
 | `src/view/terrain.rs` | terrain chunks (rebuilt by `terrain_sync` where ground changed), land beyond border (`apron_mesh`: map mirrored on all sides, blurred, hazy, built once), dashed map edge (`map_edge_sync` re-widens it with camera distance), water, deposits, sun, minimap pixels |
 | `src/view/water.rs`, `water.wesl` | water material (`WaterMaterial`, sea and lakes): shore field (`shore_field`: depth + signed distance to waterline on a quarter-cell grid, 64 beyond border, rebuilt at most once a second when `Ground.hash` or editor's map changes) for smooth shoreline, shallows, lapping foam at every level; wave normals at high; ultra (`water_detail` 3): planar reflection camera (`reflection_sync`, half window size, mirrored at the water level the camera looks at, clipped at surface by `MirrorProjection` - Bevy's `near_clip_plane` leaves no depth range when looking down at water); gizmos on own render layer so they are not mirrored |
 | `src/view/sky.rs` | skies (`MapData.sky`, map.json `"sky"`; `SKIES`: clear, hazy, overcast, sunset, night, arctic): procedural cubemap skybox on camera, haze colour, sun and ambient light, cloud layer (`Settings::clouds`, visible only with camera above ~320 units, fades in to 700; 3D, so never over HUD icons); `sky_sync` runs in game and editor; at ultra building detail also specular-only `EnvironmentMapLight` (`env_light`: CPU-prefiltered mips, black diffuse map, lower half a dimmed horizon) for glass and metal; `--skies out.png` previews; unknown/empty id = clear day; `paint_ground` gives an unset map its biome's sky |

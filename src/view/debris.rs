@@ -36,8 +36,9 @@ pub struct DebrisAssets {
     /// Corner positions of each chunk mesh (the support points `rest_height` works on).
     hulls: Vec<Vec<Vec3>>,
     cube: Handle<Mesh>,
-    /// Solid ragged dome (unit radius, unit height) under a rubble heap's chips, so it is not hollow.
-    core: Handle<Mesh>,
+    /// Solid ragged dome (unit radius, unit height) under a rubble heap's chips, so it is not hollow
+    /// (`mound_grid`; each heap's mesh is laid onto the ground by `mound_core`).
+    core: Vec<Vec<Vec3>>,
     /// Concrete, rusty metal, burnt metal.
     mats: Vec<Handle<StandardMaterial>>,
 }
@@ -57,7 +58,7 @@ impl DebrisAssets {
             chunks: handles,
             hulls,
             cube: meshes.add(Cuboid::new(1.0, 1.0, 1.0)),
-            core: meshes.add(mound_core()),
+            core: mound_grid(),
             mats: vec![
                 materials.add(mat(Color::srgb(0.36, 0.35, 0.33), 0.0)),
                 materials.add(mat(Color::srgb(0.33, 0.22, 0.15), 0.3)),
@@ -89,16 +90,17 @@ pub fn chunk_meshes() -> Vec<(Mesh, Vec<Vec3>)> {
         .collect()
 }
 
-/// The solid body of a rubble heap: rings of ragged corners following `mound_add`'s profile (a little
-/// below it, so the chips stick out), flat shaded, unit radius and unit height, open at the bottom.
-fn mound_core() -> Mesh {
-    const RINGS: usize = 7;
-    const SEGS: usize = 18;
+/// The solid body of a rubble heap, unit radius and unit height: rings of ragged corners following
+/// `mound_add`'s profile (a little below it, so the chips stick out). `y` is the height above the ground.
+/// `mound_core` lays it onto the terrain vertex by vertex.
+fn mound_grid() -> Vec<Vec<Vec3>> {
+    const RINGS: usize = 10;
+    const SEGS: usize = 28;
     let mut rng = Rng(0x5EED_C0DE | 1);
-    let grid: Vec<Vec<Vec3>> = (0..=RINGS)
+    (0..=RINGS)
         .map(|i| {
             let t = i as f32 / RINGS as f32;
-            let jit: Vec<(f32, f32)> = (0..SEGS).map(|_| (rng.range(0.9, 1.08), rng.range(0.8, 1.05))).collect();
+            let jit: Vec<(f32, f32)> = (0..SEGS).map(|_| (rng.range(0.93, 1.06), rng.range(0.8, 1.05))).collect();
             (0..SEGS)
                 .map(|k| {
                     let a = k as f32 / SEGS as f32 * std::f32::consts::TAU;
@@ -108,22 +110,37 @@ fn mound_core() -> Mesh {
                 })
                 .collect()
         })
-        .collect();
+        .collect()
+}
+
+/// One heap's core mesh in world space: every corner at the ground under it (as it is now) plus the heap's
+/// profile, with a skirt reaching well into the ground at the rim. A rigid mesh set at the centre's height
+/// floated over slopes and craters at its rim, and its open underside showed as a hole.
+fn mound_core(grid: &[Vec<Vec3>], map: &MapData, c: V2, radius: f32, height: f32) -> Mesh {
+    let at = |v: Vec3, dy: f32| {
+        let (x, z) = (c.x + v.x * radius, c.y + v.z * radius);
+        Vec3::new(x, map.height(x, z) + v.y * height + dy, z)
+    };
+    let world: Vec<Vec<Vec3>> = grid.iter().map(|ring| ring.iter().map(|&v| at(v, -0.05)).collect()).collect();
+    let segs = grid[0].len();
+    let rings = grid.len() - 1;
     let mut tris = vec![];
-    for i in 0..RINGS {
-        for k in 0..SEGS {
-            let k2 = (k + 1) % SEGS;
-            let (a, b, c, d) = (grid[i][k], grid[i][k2], grid[i + 1][k2], grid[i + 1][k]);
-            tris.push([a, b, c]);
-            tris.push([a, c, d]);
+    for i in 0..rings {
+        for k in 0..segs {
+            let k2 = (k + 1) % segs;
+            let (a, b, cc, d) = (world[i][k], world[i][k2], world[i + 1][k2], world[i + 1][k]);
+            tris.push([a, b, cc]);
+            tris.push([a, cc, d]);
         }
     }
-    // Skirt down to the ground at the rim.
-    for k in 0..SEGS {
-        let k2 = (k + 1) % SEGS;
-        let (a, b) = (grid[RINGS][k], grid[RINGS][k2]);
-        tris.push([a, b, Vec3::new(b.x, -0.05, b.z)]);
-        tris.push([a, Vec3::new(b.x, -0.05, b.z), Vec3::new(a.x, -0.05, a.z)]);
+    // Skirt down into the ground at the rim (deep enough to cover dips between rim corners).
+    let deep = 0.4 + radius * 0.06;
+    for k in 0..segs {
+        let k2 = (k + 1) % segs;
+        let (a, b) = (world[rings][k], world[rings][k2]);
+        let (a2, b2) = (at(grid[rings][k], -deep), at(grid[rings][k2], -deep));
+        tris.push([a, b, b2]);
+        tris.push([a, b2, a2]);
     }
     flat_mesh(tris).0
 }
@@ -345,7 +362,7 @@ pub fn debris_visuals(
             ec.insert(NotShadowCaster);
         }
     }
-    let alpha = (((time.elapsed_secs_f64() - view.tick_time) / DT as f64) as f32).clamp(0.0, 1.0);
+    let alpha = view.tick_alpha(time.elapsed_secs_f64());
     let dt = time.delta_secs();
     for (e, w, mut dv, mut t, mut vis, mut mesh) in &mut q {
         if dv.level != level {
@@ -434,19 +451,48 @@ pub struct MoundVisual {
     idx: usize,
     centre: (i32, i32),
     effects: u8,
+    /// Fingerprint of the ground under the heap when it was built (`ground_print`): craters or earthworks
+    /// there rebuild it, so it keeps lying on the ground.
+    ground: u32,
+}
+
+/// Heights sampled over a heap's disc, folded into one number.
+fn ground_print(map: &MapData, c: V2, radius: f32) -> u32 {
+    let mut x = 0u32;
+    for i in -4i32..=4 {
+        for j in -4i32..=4 {
+            let p = c + v2(i as f32, j as f32) * (radius / 4.0);
+            x = x.rotate_left(5) ^ map.h(p).to_bits();
+        }
+    }
+    x
 }
 
 /// Builds, rebuilds and removes the heap models as `Game.mounds` changes (a rollback may shorten it).
 /// Large grey slabs and blocks lean down the slope, orange brick and a few beams sticking out, small chunks
 /// round the foot; bigger pieces toward the middle give it a stacked, peaked look.
 #[allow(clippy::too_many_arguments)]
-pub fn mound_visuals(mut commands: Commands, assets: Res<DebrisAssets>, settings: Res<crate::settings::Settings>, game: Res<Game>, map: Res<MapData>, have: Query<(Entity, &MoundVisual)>) {
+pub fn mound_visuals(
+    mut commands: Commands,
+    assets: Res<DebrisAssets>,
+    settings: Res<crate::settings::Settings>,
+    game: Res<Game>,
+    map: Res<MapData>,
+    ground: Option<Res<Ground>>,
+    mut ground_seen: Local<u64>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    have: Query<(Entity, &MoundVisual)>,
+) {
     let effects = settings.effects.min(3);
     let key = |c: V2| ((c.x * 16.0) as i32, (c.y * 16.0) as i32);
+    // The ground changed somewhere: heaps on changed ground are rebuilt.
+    let ground_hash = ground.as_ref().map_or(0, |g| g.hash);
+    let regrounded = ground_hash != *ground_seen;
+    *ground_seen = ground_hash;
     let mut present = vec![false; game.mounds.len()];
     for (e, m) in &have {
         match game.mounds.get(m.idx) {
-            Some(&(c, ..)) if key(c) == m.centre && m.effects == effects => present[m.idx] = true,
+            Some(&(c, r, _)) if key(c) == m.centre && m.effects == effects && (!regrounded || ground_print(&map, c, r) == m.ground) => present[m.idx] = true,
             _ => commands.entity(e).despawn(),
         }
     }
@@ -463,8 +509,9 @@ pub fn mound_visuals(mut commands: Commands, assets: Res<DebrisAssets>, settings
         }
         let kc = key(c);
         let seed = (kc.0 as u32).wrapping_mul(0x9E37_79B1) ^ (kc.1 as u32).wrapping_mul(0x85EB_CA6B);
-        let root = commands.spawn((MoundVisual { idx, centre: kc, effects }, Transform::default(), Visibility::Inherited)).id();
-        let mut core = commands.spawn((Mesh3d(assets.core.clone()), MeshMaterial3d(assets.mats[0].clone()), Transform::from_translation(Vec3::new(c.x, map.h(c) - 0.05, c.y)).with_scale(Vec3::new(radius, height, radius)), Visibility::Inherited));
+        let root = commands.spawn((MoundVisual { idx, centre: kc, effects, ground: ground_print(&map, c, radius) }, Transform::default(), Visibility::Inherited)).id();
+        let core_mesh = meshes.add(mound_core(&assets.core, &map, c, radius, height));
+        let mut core = commands.spawn((Mesh3d(core_mesh), MeshMaterial3d(assets.mats[0].clone()), Transform::default(), Visibility::Inherited));
         if effects < 3 {
             core.insert(NotShadowCaster);
         }

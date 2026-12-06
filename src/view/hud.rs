@@ -1377,7 +1377,7 @@ pub fn ui_system(mut p: UiParams) -> Result {
         || (view.loadout.is_some() && loadout_rect(panel).contains(mouse))
         || view.queue_drag.is_some()
         || view.settings_open
-        || view.stats_open
+        || view.stats.open
         || ctx.is_pointer_over_egui();
 
     // ---------------------------------------------------------------- camera
@@ -1975,7 +1975,7 @@ pub fn ui_system(mut p: UiParams) -> Result {
     let mut do_repeat = false;
     view.preset = (p.settings.hotkeys == "faf_alternative") as u8;
     let faf = view.preset == 1;
-    let stats_esc = view.stats_open && p.keys.just_pressed(KeyCode::Escape);
+    let stats_esc = view.stats.open && p.keys.just_pressed(KeyCode::Escape);
     if stats_esc {
         // Closes the statistics window only.
     } else if p.keys.just_pressed(KeyCode::Escape) {
@@ -1994,9 +1994,6 @@ pub fn ui_system(mut p: UiParams) -> Result {
     }
     if p.keys.just_pressed(KeyCode::F10) {
         view.menu_open = !view.menu_open;
-    }
-    if p.keys.just_pressed(KeyCode::F1) {
-        view.show_help = !view.show_help;
     }
     // Pausing the whole game: Pause key or Ctrl+P (both presets), the top bar button, the menu.
     if p.keys.just_pressed(KeyCode::Pause) || (ctrl && p.keys.just_pressed(KeyCode::KeyP) && !ctx.egui_wants_keyboard_input()) {
@@ -2638,25 +2635,34 @@ pub fn ui_system(mut p: UiParams) -> Result {
     }
     // Ctrl+Shift: how much mass lies around, summed per spot.
     if ctrl && shift && !matches!(view.mode, Mode::Place(_)) {
+        // Spots lump together the further the camera is: the bucket side grows with its distance
+        // (12 units close up, ~5 % of the distance when zoomed out), so the icons never pile up.
+        let side = (view.cam_dist * 0.05).max(12.0);
         let mut piles: HashMap<(i32, i32), (f32, V2)> = HashMap::new();
         // Rocks count too (trees hold mostly energy).
         let rocks = features.list.iter().filter(|f| f.left > 0.0).filter_map(|f| defs.rules.features.get(f.def as usize).map(|d| (f.pos, d.mass * f.left))).filter(|r| r.1 >= 1.0);
         for (pos, mass) in wrecks.iter().map(|w| (w.1, w.2)).chain(rocks) {
-            let e = piles.entry(((pos.x / 12.0) as i32, (pos.y / 12.0) as i32)).or_insert((0.0, v2(0.0, 0.0)));
+            let e = piles.entry(((pos.x / side).floor() as i32, (pos.y / side).floor() as i32)).or_insert((0.0, v2(0.0, 0.0)));
             e.0 += mass;
             e.1 = e.1 + pos * mass;
         }
+        // Small ones first, so the big piles are drawn on top.
+        let mut piles: Vec<(f32, V2)> = piles.into_values().collect();
+        piles.sort_by(|a, b| a.0.total_cmp(&b.0));
         let tex = p.assets.order_icons(&ctx);
-        for (mass, at) in piles.values() {
+        for (mass, at) in &piles {
             let pos = *at * (1.0 / mass.max(0.001));
             if let Some((sp, _)) = w2s(view, pos.at(map.h(pos) + 1.0)) {
+                // The more mass at the spot, the bigger the icon (about 1x at 50, 1.7x at 1000, 2.4x at 10000).
+                let k = (0.75 + (1.0 + mass / 150.0).ln() * 0.34).clamp(0.9, 3.0);
                 let t = format!("{mass:.0}");
-                let wd = t.len() as f32 * 7.5 + 24.0;
-                bg.rect_filled(egui::Rect::from_center_size(sp, egui::vec2(wd, 18.0)), 4.0, rgba(0, 0, 0, 170));
+                let (fs, h) = (13.0 * k, 18.0 * k);
+                let wd = t.len() as f32 * 7.5 * k + 24.0 * k;
+                bg.rect_filled(egui::Rect::from_center_size(sp, egui::vec2(wd, h)), 4.0 * k, rgba(0, 0, 0, 170));
                 if let Some(tx) = tex.get("mass") {
-                    bg.image(tx.id(), egui::Rect::from_center_size(Pos2::new(sp.x - wd * 0.5 + 10.0, sp.y), egui::vec2(14.0, 14.0)), UV, rgba(190, 215, 240, 255));
+                    bg.image(tx.id(), egui::Rect::from_center_size(Pos2::new(sp.x - wd * 0.5 + 10.0 * k, sp.y), egui::vec2(14.0 * k, 14.0 * k)), UV, rgba(190, 215, 240, 255));
                 }
-                bg.text(Pos2::new(sp.x + 8.0, sp.y), Align2::CENTER_CENTER, t, FontId::proportional(13.0), rgba(210, 230, 250, 255));
+                bg.text(Pos2::new(sp.x + 8.0 * k, sp.y), Align2::CENTER_CENTER, t, FontId::proportional(fs), rgba(210, 230, 250, 255));
             }
         }
     }
@@ -2827,24 +2833,35 @@ pub fn ui_system(mut p: UiParams) -> Result {
     }
     {
         let on = view.paused.is_some();
-        let word = if on { tr!("common.resume") } else { tr!("common.pause") };
+        // Caps in the bold face, on the same cut-corner plate as the menu buttons (`theme::menu_button`).
+        let word = (if on { tr!("common.resume") } else { tr!("common.pause") }).to_uppercase();
+        let wf = crate::theme::bold_font(&ctx, 14.0);
         // Wide enough for the word in any language (Ukrainian "Продовжити" overflowed a fixed 86).
-        let tw = hud.fonts_mut(|f| f.layout_no_wrap(word.to_string(), font(14.0), Color32::WHITE).size().x);
-        let bw = (tw + 38.0).max(86.0);
+        let tw = hud.fonts_mut(|f| f.layout_no_wrap(word.clone(), wf.clone(), Color32::WHITE).size().x);
+        let bw = (tw + 46.0).max(100.0);
         let r = rect(clock.min.x - 14.0 - bw, 4.0, bw, TOP - 8.0);
         let hov = r.contains(mouse) && !view.menu_open && !view.settings_open;
-        let fill = if on { rgba(150, 110, 30, 255) } else if hov { rgba(64, 76, 94, 255) } else { rgba(34, 40, 50, 255) };
-        hud.rect_filled(r, 3.0, fill);
-        hud.rect_stroke(r, 3.0, Stroke::new(1.0, if hov { Color32::WHITE } else { line_c }), StrokeKind::Inside);
-        // Pause bars or a play triangle, then the word.
-        let (ix, iy) = (r.min.x + 14.0, r.center().y);
-        if on {
-            hud.add(egui::Shape::convex_polygon(vec![Pos2::new(ix - 4.0, iy - 6.0), Pos2::new(ix + 6.0, iy), Pos2::new(ix - 4.0, iy + 6.0)], Color32::WHITE, Stroke::NONE));
+        let (fill, line, col) = if on {
+            (rgba(64, 54, 30, 235), crate::theme::ACCENT, Color32::WHITE)
+        } else if hov {
+            (rgba(38, 52, 64, 235), crate::theme::LINE_HI, Color32::WHITE)
         } else {
-            hud.rect_filled(rect(ix - 5.0, iy - 6.0, 3.5, 12.0), 0.0, Color32::WHITE);
-            hud.rect_filled(rect(ix + 1.5, iy - 6.0, 3.5, 12.0), 0.0, Color32::WHITE);
+            (rgba(20, 27, 34, 225), crate::theme::LINE, crate::theme::TEXT)
+        };
+        crate::theme::plate(&hud, r, 7.0, fill, line);
+        if hov || on {
+            // The amber bar on the left edge, as on hovered menu buttons.
+            hud.rect_filled(egui::Rect::from_min_max(Pos2::new(r.min.x + 1.0, r.min.y + 7.0), Pos2::new(r.min.x + 4.0, r.max.y - 1.0)), 0.0, crate::theme::ACCENT);
         }
-        hud.text(Pos2::new(ix + 12.0, iy), Align2::LEFT_CENTER, word, font(14.0), Color32::WHITE);
+        // Pause bars or a play triangle, then the word.
+        let (ix, iy) = (r.min.x + 17.0, r.center().y);
+        if on {
+            hud.add(egui::Shape::convex_polygon(vec![Pos2::new(ix - 4.0, iy - 6.0), Pos2::new(ix + 6.0, iy), Pos2::new(ix - 4.0, iy + 6.0)], col, Stroke::NONE));
+        } else {
+            hud.rect_filled(rect(ix - 5.0, iy - 6.0, 3.5, 12.0), 0.0, col);
+            hud.rect_filled(rect(ix + 1.5, iy - 6.0, 3.5, 12.0), 0.0, col);
+        }
+        hud.text(Pos2::new(ix + 12.0, iy), Align2::LEFT_CENTER, word, wf, col);
         if hov && lmb_down {
             view.pause_toggle = true;
         }
@@ -3808,12 +3825,12 @@ pub fn ui_system(mut p: UiParams) -> Result {
         let name = game.players.iter().filter(|pl| pl.team == w).map(|pl| pl.name.as_str()).collect::<Vec<_>>().join(", ");
         text_c(sw * 0.5, sh * 0.3, tr!("hud_screens.game_over"), 72.0, Color32::WHITE);
         text_c(sw * 0.5, sh * 0.3 + 50.0, &tr!("hud_screens.won_by", name), 18.0, Color32::WHITE);
-        super::stats::stats_button(&ctx, view, sw, sh * 0.3 + 84.0);
+        super::stats::stats_button(&ctx, &mut view.stats, sw, sh * 0.3 + 84.0);
     } else if let Some(w) = game.winner {
         let (t, c) = if w == team { (tr!("hud_screens.victory"), rgba(110, 255, 130, 255)) } else { (tr!("hud_screens.defeat"), rgba(255, 95, 80, 255)) };
         text_c(sw * 0.5, sh * 0.3, t, 72.0, c);
         text_c(sw * 0.5, sh * 0.3 + 50.0, tr!("hud_screens.press_esc_for_the_menu"), 18.0, Color32::WHITE);
-        super::stats::stats_button(&ctx, view, sw, sh * 0.3 + 84.0);
+        super::stats::stats_button(&ctx, &mut view.stats, sw, sh * 0.3 + 84.0);
     } else if !player.alive {
         text_c(sw * 0.5, TOP + 44.0, tr!("hud_screens.commander_lost"), 20.0, rgba(255, 130, 105, 255));
     }
@@ -3846,48 +3863,6 @@ pub fn ui_system(mut p: UiParams) -> Result {
     }
 
     let top = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::new("top")));
-    if view.show_help {
-        let lines = [
-            tr!("hud_help.title"),
-            tr!("hud_help.left_click_drag_select_box_select"),
-            tr!("hud_help.right_click_move_attack_enemy_assist"),
-            tr!("hud_help.right_drag_a_line_spread_the"),
-            tr!("hud_help.pings_and_drawing"),
-            if faf { tr!("hud_help.faf_alternative_keys_w_move_alt") } else { tr!("hud_help.a_attack_move_p_patrol_s") },
-            if faf { tr!("hud_help.i_t_assist_repair_esc_stop") } else { tr!("hud_help.u_upgrade_pumps_factories_r_factory") },
-            if faf { tr!("hud_help.hotbuild_press_again_to_cycle_z") } else { tr!("hud_help.hotkey_preset_can_be_switched_to") },
-            if faf { tr!("hud_help.s_artillery_d_anti_air_y") } else { tr!("hud_help.ctrl_k_self_destruct_shift_0") },
-            tr!("hud_help.select_ctrl_a_air_ctrl_d"),
-            tr!("hud_help.ctrl_shift_d_a_nearest_land"),
-            tr!("hud_help.ctrl_r_distribute"),
-            tr!("hud_help.ctrl_move_in_step"),
-            tr!("hud_help.build_menu_click_then_click_the"),
-            tr!("hud_help.factory_menu_left_click_queues"),
-            tr!("hud_help.ctrl_0_9_set_group_0"),
-            tr!("hud_help.tab_pauses_resumes_the_selection"),
-            tr!("hud_help.wheel_zoom_arrows_or_middle_drag"),
-            tr!("hud_help.radar_is_blocked_by_hills_seen"),
-            tr!("hud_help.l_load_board_a_transport_k"),
-            tr!("hud_help.reclaim_click_a_wreck_tree_rock"),
-            tr!("hud_help.a_box_selects_the_army_engineers"),
-        ];
-        // Translated lines can be much longer than the English ones: wrap them to the box.
-        let w = (sw - 20.0).clamp(300.0, 1000.0);
-        let galleys: Vec<_> = lines
-            .iter()
-            .enumerate()
-            .map(|(k, l)| top.layout((*l).to_string(), font(13.5), if k == 0 { rgba(255, 230, 130, 255) } else { Color32::WHITE }, w - 28.0))
-            .collect();
-        let h = galleys.iter().map(|g| g.size().y + 4.0).sum::<f32>() + 16.0;
-        let r = rect(sw * 0.5 - w * 0.5, TOP + 50.0, w, h);
-        top.rect_filled(r, 4.0, rgba(12, 15, 20, 240));
-        let mut y = r.min.y + 10.0;
-        for g in galleys {
-            let gh = g.size().y + 4.0;
-            top.galley(Pos2::new(r.min.x + 14.0, y), g, Color32::WHITE);
-            y += gh;
-        }
-    }
     if view.menu_open {
         top.rect_filled(rect(0.0, 0.0, sw, sh), 0.0, rgba(0, 0, 0, 130));
         let (w, h) = (300.0, 292.0);
@@ -3924,9 +3899,12 @@ pub fn ui_system(mut p: UiParams) -> Result {
     }
     // Post-game statistics (button under the banner; Esc closes it before it opens the menu).
     if game.winner.is_none() {
-        view.stats_open = false;
+        view.stats.open = false;
     }
-    super::stats::stats_window(&ctx, view, game, defs, stats_esc);
+    if view.stats.open {
+        let sheet = crate::replay::StatsSheet::new(game, defs);
+        super::stats::stats_window(&ctx, &mut view.stats, &sheet, "", stats_esc);
+    }
     // Settings window (opened from the Esc menu).
     if view.settings_open {
         let adapter = p.adapter.as_ref().map_or("unknown".to_string(), |a| format!("{} ({:?})", a.name, a.backend));

@@ -3,6 +3,32 @@
 Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 (`scripts/release.sh` / `scripts/release.ps1` pick it up automatically).
 
+## v0.19.1
+
+New
+- Replays keep the post-game statistics: a replay has a Statistics button (greyed out for older replays that have no stats), and the replay list shows them without playing the game back.
+- Filling stations explode like energy storages (600 damage, 6.25 radius).
+
+Graphics
+- Building and unit textures are shared: owner colour, variant paint and wear are done in a shader. Full-size model textures and building wear stages are used on every graphics card, so the 10 GB texture budget is gone. The video memory the shared textures take is logged.
+- Building skirts reach the lowest ground under the walls as they stand.
+- Rubble heap core follows the terrain and is rebuilt when the ground under it changes (no floating rim or hole).
+- Ctrl+Shift reclaim view: spots lump together with camera distance, and icons grow with mass.
+
+Statistics window
+- Fills the whole screen with bigger graphs and stacked in/out histograms per player.
+- The pause and game statistics buttons use the main menu's plate style.
+
+Performance
+- The host simulation runs on its own thread, so the frame no longer waits for ticks. Replays play on the simulation thread too.
+- Visibility: per-cell viewer lists by reach; sight lines skip samples above ground and blockers.
+
+Changes
+- The F1 key, its help hints and the help overlay are removed (the overlay could not be reached).
+
+Tools
+- `--replaytest FILE` plays a recorded replay headless and checks its state fingerprints.
+
 ## v0.19.0
 
 New

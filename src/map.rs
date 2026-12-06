@@ -347,6 +347,8 @@ pub struct MapData {
 pub struct SightBlock<'a> {
     pub h: std::borrow::Cow<'a, [f32]>,
     pub id: Vec<u32>,
+    /// Per `TOP_BLOCK` block (`MapData::top_index`): nothing in `h` there is taller (empty: not known).
+    pub tall: Vec<f32>,
 }
 
 impl SightBlock<'_> {
@@ -731,6 +733,15 @@ impl MapData {
         }
         top
     }
+    /// Blocks of `top_grid` in all.
+    pub fn top_len(&self) -> usize {
+        let (bx, by) = self.top_side();
+        bx * by
+    }
+    /// The block of `top_grid` cell (cx, cy) is in.
+    pub fn top_index(&self, cx: usize, cy: usize) -> usize {
+        (cy / TOP_BLOCK) * self.top_side().0 + cx / TOP_BLOCK
+    }
     /// Blocks of `top_grid` across and deep.
     fn top_side(&self) -> (usize, usize) {
         (self.nx.div_ceil(TOP_BLOCK).max(1), self.ny.div_ceil(TOP_BLOCK).max(1))
@@ -755,9 +766,16 @@ impl MapData {
     /// but a sample point above its block's highest vertex needs no terrain height. An empty or
     /// wrong-sized `top` checks every sample.
     pub fn los_top(&self, a: Vec3, b: Vec3, top: &[f32]) -> bool {
+        self.walk_top(a, b, top, |p| self.height(p.x, p.z) > p.y).unwrap_or_else(|| self.los(a, b))
+    }
+
+    /// The samples of a line from `a` to `b` (those `los` takes), each tested by `blocked` unless it is
+    /// above `top`'s bound of its `TOP_BLOCK` block (plus `TOP_MARGIN`), where `blocked` must be false.
+    /// True if no sample is blocked; `None` if `top` is not one value per block.
+    fn walk_top(&self, a: Vec3, b: Vec3, top: &[f32], mut blocked: impl FnMut(Vec3) -> bool) -> Option<bool> {
         let (side, side_y) = self.top_side();
         if top.len() != side * side_y {
-            return self.los(a, b);
+            return None;
         }
         let d = b - a;
         let len = Vec2::new(d.x, d.z).length();
@@ -794,12 +812,77 @@ impl MapData {
                 i += 1;
                 continue;
             }
-            if self.height(p.x, p.z) > p.y {
-                return false;
+            if blocked(p) {
+                return Some(false);
             }
             i += 1;
         }
-        true
+        Some(true)
+    }
+
+    /// Per `TOP_BLOCK` block: `top` (as `los_top` takes it) plus the tallest blocker of `block` in it,
+    /// a bound nothing `sight_line` meets there reaches above. Empty if `top` is the wrong size.
+    pub fn sight_top(&self, top: &[f32], block: &SightBlock) -> Vec<f32> {
+        let (side, side_y) = self.top_side();
+        if top.len() != side * side_y {
+            return vec![];
+        }
+        let mut out = top.to_vec();
+        if block.h.is_empty() {
+            return out;
+        }
+        if block.tall.len() == out.len() {
+            for (o, t) in out.iter_mut().zip(&block.tall) {
+                *o += t;
+            }
+            return out;
+        }
+        if block.h.len() == self.cells() {
+            let mut tall = vec![0.0f32; top.len()];
+            for cy in 0..self.ny {
+                let row = &block.h[cy * self.nx..(cy + 1) * self.nx];
+                let base = (cy / TOP_BLOCK) * side;
+                for (cx, h) in row.iter().enumerate() {
+                    let t = &mut tall[base + cx / TOP_BLOCK];
+                    if *h > *t {
+                        *t = *h;
+                    }
+                }
+            }
+            for (o, t) in out.iter_mut().zip(tall) {
+                *o += t;
+            }
+        }
+        out
+    }
+
+    /// `sight_line` with a `sight_top` bound (the same answer: samples above it skip the work).
+    pub fn sight_line_top(&self, a: Vec3, b: Vec3, block: &SightBlock, terrain: bool, skip: [u32; 2], top: &[f32]) -> bool {
+        if !terrain && block.h.is_empty() {
+            return true;
+        }
+        let n = self.nx as i32;
+        let ends = [((a.x / CELL).floor() as i32, (a.z / CELL).floor() as i32), ((b.x / CELL).floor() as i32, (b.z / CELL).floor() as i32)];
+        self.walk_top(a, b, top, |p| self.sight_blocked(p, block, terrain, skip, n, &ends)).unwrap_or_else(|| self.sight_line(a, b, block, terrain, skip))
+    }
+
+    /// One sample of `sight_line`: does the ground or what stands on it rise above `p`?
+    fn sight_blocked(&self, p: Vec3, block: &SightBlock, terrain: bool, skip: [u32; 2], n: i32, ends: &[(i32, i32); 2]) -> bool {
+        let ground = self.height(p.x, p.z);
+        let (cx, cy) = ((p.x / CELL).floor() as i32, (p.z / CELL).floor() as i32);
+        let mut extra = 0.0;
+        if self.inside(cx, cy) && !ends.contains(&(cx, cy)) {
+            let c = (cy * n + cx) as usize;
+            extra = block.h.get(c).copied().unwrap_or(0.0);
+            if extra > 0.0 {
+                let id = block.id.get(c).copied().unwrap_or(0);
+                if id != 0 && skip.contains(&id) {
+                    extra = 0.0;
+                }
+            }
+        }
+        let h = if terrain || extra > 0.0 { ground + extra } else { f32::NEG_INFINITY };
+        h > p.y
     }
 
     /// Like `los`, but what stands on the ground (`SightBlock`: trees, rocks, wrecks, buildings) is
@@ -819,21 +902,7 @@ impl MapData {
         let ends = [((a.x / CELL).floor() as i32, (a.z / CELL).floor() as i32), ((b.x / CELL).floor() as i32, (b.z / CELL).floor() as i32)];
         for i in 1..steps {
             let p = a + d * (i as f32 / steps as f32);
-            let ground = self.height(p.x, p.z);
-            let (cx, cy) = ((p.x / CELL).floor() as i32, (p.z / CELL).floor() as i32);
-            let mut extra = 0.0;
-            if self.inside(cx, cy) && !ends.contains(&(cx, cy)) {
-                let c = (cy * n + cx) as usize;
-                extra = block.h.get(c).copied().unwrap_or(0.0);
-                if extra > 0.0 {
-                    let id = block.id.get(c).copied().unwrap_or(0);
-                    if id != 0 && skip.contains(&id) {
-                        extra = 0.0;
-                    }
-                }
-            }
-            let h = if terrain || extra > 0.0 { ground + extra } else { f32::NEG_INFINITY };
-            if h > p.y {
+            if self.sight_blocked(p, block, terrain, skip, n, &ends) {
                 return false;
             }
         }
