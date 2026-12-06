@@ -1513,8 +1513,18 @@ impl ModelCache {
             let r = self.roofs_of(defs, def, low, &albedo, parts, meshes);
             (roof_ref, wall_ref) = (r.roof_ref, r.wall_ref);
             let r = &self.roofs[&(def, low)];
+            // Alpha: 0 = plaster, 128..255 = roof, rising with how much of a coloured tile the texel is
+            // (`unit.wesl`: the roof paint covers exactly those). The weight is worked out here, from the texels
+            // before block compression: its chroma noise would paint slate roofs in blotches.
+            let brightness = defs.get(def).model.brightness;
             for (px, m) in albedo.pixels_mut().zip(r.mask.iter()) {
-                px[3] = *m;
+                px[3] = if *m == 255 {
+                    let c = [px[0] as f32 / 255.0 * brightness, px[1] as f32 / 255.0 * brightness, px[2] as f32 / 255.0 * brightness];
+                    let t = ((saturation(c) - 0.12) / 0.06).clamp(0.0, 1.0);
+                    (128.0 + 127.0 * t * t * (3.0 - 2.0 * t)).round() as u8
+                } else {
+                    0
+                };
             }
         } else {
             let w = albedo.width();
