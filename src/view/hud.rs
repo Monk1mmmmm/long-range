@@ -264,42 +264,6 @@ fn resample(path: &[V2], n: usize) -> Vec<(V2, V2)> {
     out
 }
 
-/// How close idle infantry must stand to a building for `auto_garrison` to send them in.
-const AUTO_GARRISON_RANGE: f32 = 12.0;
-
-/// The setting "infantry enter buildings nearby": idle own infantry walk into the nearest empty
-/// or own garrisonable building within `AUTO_GARRISON_RANGE` that still has room. It only issues
-/// ordinary `Load` commands, so the simulation stays the same on every machine.
-fn auto_garrison(fr: &Frame, me: u8, out: &mut Vec<Command>) {
-    let mut free: Vec<(u32, V2, i32)> = vec![];
-    for b in fr.infos.values() {
-        let d = fr.d(b.def);
-        if b.host != 0 || b.built.is_some() || b.hp <= 0.0 || !d.is_garrison() || !d.is_structure() {
-            continue;
-        }
-        if b.owner != NEUTRAL && fr.game.team_of(b.owner) != fr.team {
-            continue;
-        }
-        let held = fr.infos.values().filter(|r| r.host == b.id).count() as i32;
-        let room = d.transport.as_ref().map_or(0, |t| t.capacity as i32) - held;
-        if room > 0 {
-            free.push((b.id, b.pos, room));
-        }
-    }
-    if free.is_empty() {
-        return;
-    }
-    let mut men: Vec<&Info> = fr.infos.values().filter(|u| u.owner == me && u.host == 0 && u.built.is_none() && u.hp > 0.0 && u.orders.is_empty() && fr.d(u.def).is_infantry() && carriable(fr.d(u.def))).collect();
-    men.sort_by_key(|u| u.id);
-    for u in men {
-        let best = free.iter_mut().filter(|f| f.2 > 0 && f.1.dist(u.pos) <= AUTO_GARRISON_RANGE).min_by(|a, b| a.1.dist(u.pos).total_cmp(&b.1.dist(u.pos)));
-        if let Some(f) = best {
-            f.2 -= 1;
-            out.push(Command::Orders { ids: vec![u.id], orders: vec![Order::Load(f.0)], queue: false });
-        }
-    }
-}
-
 /// Everything the input and drawing helpers need, bundled.
 struct Frame<'a> {
     defs: &'a Defs,
@@ -1571,10 +1535,6 @@ pub fn ui_system(mut p: UiParams) -> Result {
     let hover = fr.hover(over_hud);
     let out = &mut p.out.0;
     let out_before = out.len();
-    if p.settings.auto_garrison && !reveal && game.tick >= view.auto_garrison_tick + 5 {
-        view.auto_garrison_tick = game.tick;
-        auto_garrison(&fr, me, out);
-    }
     let occ = if matches!(view.mode, Mode::Place(_)) { local_occ(map, defs, &infos, game, team, &p.mem, reveal, if shift { &[] } else { &view.sel }) } else { vec![] };
     let lmb_down = p.mouse.just_pressed(MouseButton::Left);
     let lmb_up = p.mouse.just_released(MouseButton::Left);
@@ -3865,37 +3825,39 @@ pub fn ui_system(mut p: UiParams) -> Result {
     let top = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::new("top")));
     if view.menu_open {
         top.rect_filled(rect(0.0, 0.0, sw, sh), 0.0, rgba(0, 0, 0, 130));
-        let (w, h) = (300.0, 292.0);
-        let (x, y) = (sw * 0.5 - w * 0.5, sh * 0.5 - h * 0.5);
-        top.rect_filled(rect(x, y, w, h), 5.0, rgba(20, 24, 31, 252));
-        top.rect_stroke(rect(x, y, w, h), 5.0, Stroke::new(1.5, line_c), StrokeKind::Inside);
-        top.text(Pos2::new(sw * 0.5, y + 26.0), Align2::CENTER_CENTER, tr!("hud_screens.menu"), font(22.0), Color32::WHITE);
         let pause_l = if view.paused.is_some() { tr!("hud_screens.resume_game") } else { tr!("hud_screens.pause_game") };
-        for (k, l) in [tr!("hud_screens.back_to_game"), pause_l, tr!("common.settings"), tr!("hud_screens.resign"), tr!("hud_screens.quit_to_main_menu")].iter().enumerate() {
-            let r = rect(x + 30.0, y + 52.0 + k as f32 * 46.0, w - 60.0, 36.0);
-            let hov = r.contains(mouse);
-            top.rect_filled(r, 3.0, if hov { rgba(64, 76, 94, 255) } else { rgba(34, 40, 50, 255) });
-            top.rect_stroke(r, 3.0, Stroke::new(1.0, if hov { Color32::WHITE } else { line_c }), StrokeKind::Inside);
-            top.text(r.center(), Align2::CENTER_CENTER, *l, font(16.0), Color32::WHITE);
-            if hov && lmb_down {
-                match k {
-                    0 => view.menu_open = false,
-                    1 => {
-                        view.pause_toggle = true;
-                        view.menu_open = false;
+        let rows = [tr!("hud_screens.back_to_game"), pause_l, tr!("common.settings"), tr!("hud_screens.resign"), tr!("hud_screens.quit_to_main_menu")];
+        let w = 300.0;
+        egui::Area::new(egui::Id::new("esc_menu")).order(egui::Order::Foreground).pivot(Align2::CENTER_CENTER).fixed_pos(Pos2::new(sw * 0.5, sh * 0.5)).show(&ctx, |ui| {
+            crate::theme::panel(ui, rgba(12, 16, 21, 240), |ui| {
+                ui.set_width(w - 40.0);
+                crate::theme::title(ui, &tr!("hud_screens.menu"), 22.0);
+                ui.add_space(14.0);
+                for (k, l) in rows.iter().enumerate() {
+                    if k > 0 {
+                        ui.add_space(8.0);
                     }
-                    2 => {
-                        view.settings_open = true;
-                        view.menu_open = false;
+                    if crate::theme::menu_button(ui, l, egui::vec2(w - 40.0, 36.0), false).clicked() {
+                        match k {
+                            0 => view.menu_open = false,
+                            1 => {
+                                view.pause_toggle = true;
+                                view.menu_open = false;
+                            }
+                            2 => {
+                                view.settings_open = true;
+                                view.menu_open = false;
+                            }
+                            3 => {
+                                out.push(Command::Resign);
+                                view.menu_open = false;
+                            }
+                            _ => view.quit = true,
+                        }
                     }
-                    3 => {
-                        out.push(Command::Resign);
-                        view.menu_open = false;
-                    }
-                    _ => view.quit = true,
                 }
-            }
-        }
+            });
+        });
     }
     // Post-game statistics (button under the banner; Esc closes it before it opens the menu).
     if game.winner.is_none() {
@@ -3909,10 +3871,12 @@ pub fn ui_system(mut p: UiParams) -> Result {
     if view.settings_open {
         let adapter = p.adapter.as_ref().map_or("unknown".to_string(), |a| format!("{} ({:?})", a.name, a.backend));
         let mut close = false;
-        egui::Window::new("settings").title_bar(false).resizable(false).anchor(Align2::CENTER_CENTER, [0.0, 0.0]).show(&ctx, |ui| {
+        egui::Window::new("settings").title_bar(false).resizable(false).frame(egui::Frame::NONE).anchor(Align2::CENTER_CENTER, [0.0, 0.0]).show(&ctx, |ui| {
             let h = (ctx.content_rect().height() - 40.0).max(100.0);
-            egui::ScrollArea::vertical().max_height(h).auto_shrink([true, true]).show(ui, |ui| {
-                close = crate::settings::settings_ui(ui, &mut p.settings, &p.started.0, &adapter, &p.render_errors.0, true);
+            crate::theme::panel(ui, rgba(12, 16, 21, 240), |ui| {
+                egui::ScrollArea::vertical().max_height(h).auto_shrink([true, true]).show(ui, |ui| {
+                    close = crate::settings::settings_ui(ui, &mut p.settings, &p.started.0, &adapter, &p.render_errors.0, true);
+                });
             });
         });
         if close || p.keys.just_pressed(KeyCode::Escape) {

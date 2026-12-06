@@ -48,8 +48,6 @@ pub struct Settings {
     /// Draw strategic icons of neutral map buildings (houses, civic, industrial). Off: their
     /// models only, at any zoom; a building a player garrisons takes that player's icon again.
     pub neutral_icons: bool,
-    /// Idle own infantry walk into an empty or own garrisonable building standing close by (`hud::auto_garrison`).
-    pub auto_garrison: bool,
     /// Energy storages built in a line or block (Shift-drag) stand one cell apart (`hud::build_spots`), as they explode violently.
     pub storage_gap: bool,
     /// Every game is recorded to `replays/` next to this file (`replay.rs`); the main menu plays them back.
@@ -89,7 +87,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { backend: "auto".into(), shadows: 2, antialiasing: "off".into(), vsync: true, fullscreen: false, hotkeys: "default".into(), name: String::new(), menu_icon: 17.0, icon_scale: 1.0, icon_dist: 150.0, model_lod: true, sfx_volume: 0.6, flora_detail: 1, projectile_px: 5.0, effects: 2, ghost_models: true, neutral_icons: true, auto_garrison: false, storage_gap: true, save_replays: true, language: String::new(), ui_scale: 1.0, sky: true, haze: true, clouds: true, terrain_detail: true, terrain_lod: true, building_detail: 1, grass_detail: 0, water_detail: 1, distance_blur: 0.0, weather_detail: 3, render_scale: 1.0 }
+        Settings { backend: "auto".into(), shadows: 2, antialiasing: "off".into(), vsync: true, fullscreen: false, hotkeys: "default".into(), name: String::new(), menu_icon: 17.0, icon_scale: 1.0, icon_dist: 150.0, model_lod: true, sfx_volume: 0.6, flora_detail: 1, projectile_px: 5.0, effects: 2, ghost_models: true, neutral_icons: true, storage_gap: true, save_replays: true, language: String::new(), ui_scale: 1.0, sky: true, haze: true, clouds: true, terrain_detail: true, terrain_lod: true, building_detail: 1, grass_detail: 0, water_detail: 1, distance_blur: 0.0, weather_detail: 3, render_scale: 1.0 }
     }
 }
 
@@ -945,8 +943,9 @@ pub const EFFECTS: [&str; 4] = [tx!("settings.effects_low"), tx!("settings.mediu
 pub fn settings_ui(ui: &mut egui::Ui, s: &mut Settings, started_with: &Settings, adapter: &str, errors: &[String], in_game: bool) -> bool {
     let before = s.clone();
     let mut close = false;
-    ui.heading(tr!("common.settings"));
-    ui.add_space(6.0);
+    ui.set_min_width(480.0);
+    crate::theme::title(ui, &tr!("common.settings"), 22.0);
+    ui.add_space(10.0);
     let mut tab: u8 = ui.data_mut(|d| d.get_temp(egui::Id::new("settings_tab"))).unwrap_or(0);
     ui.horizontal(|ui| {
         for (k, l) in [tr!("settings.tab_general"), tr!("settings.tab_graphics"), tr!("settings.tab_interface"), tr!("settings.tab_sound")].iter().enumerate() {
@@ -955,7 +954,6 @@ pub fn settings_ui(ui: &mut egui::Ui, s: &mut Settings, started_with: &Settings,
     });
     ui.data_mut(|d| d.insert_temp(egui::Id::new("settings_tab"), tab));
     ui.separator();
-    ui.set_min_width(480.0);
     match tab {
         0 => {
             egui::Grid::new("settings_general").num_columns(2).spacing([16.0, 8.0]).show(ui, |ui| {
@@ -977,9 +975,6 @@ pub fn settings_ui(ui: &mut egui::Ui, s: &mut Settings, started_with: &Settings,
             ui.selectable_value(&mut s.hotkeys, "default".to_string(), tr!("common.default"));
             ui.selectable_value(&mut s.hotkeys, "faf_alternative".to_string(), tr!("settings.faf_alternative"));
         });
-        ui.end_row();
-        ui.label(tr!("settings.auto_garrison")).on_hover_text(tr!("settings.auto_garrison_tip"));
-        ui.checkbox(&mut s.auto_garrison, tr!("settings.auto_garrison_on"));
         ui.end_row();
         ui.label(tr!("settings.storage_gap")).on_hover_text(tr!("settings.storage_gap_tip"));
         ui.checkbox(&mut s.storage_gap, tr!("settings.storage_gap_on"));
@@ -1183,10 +1178,11 @@ pub fn settings_ui(ui: &mut egui::Ui, s: &mut Settings, started_with: &Settings,
     }
     ui.add_space(8.0);
     ui.horizontal(|ui| {
-        if ui.button(tr!("settings.close")).clicked() {
+        if crate::theme::menu_button(ui, &tr!("settings.close"), egui::vec2(200.0, 34.0), false).clicked() {
             close = true;
         }
-        if needs_restart && ui.button(if in_game { tr!("settings.restart_now_in_game") } else { tr!("settings.restart_now") }).clicked() {
+        let restart_l = if in_game { tr!("settings.restart_now_in_game") } else { tr!("settings.restart_now") };
+        if needs_restart && crate::theme::menu_button(ui, &restart_l, egui::vec2(260.0, 34.0), false).clicked() {
             s.save();
             restart();
         }
