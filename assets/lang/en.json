@@ -239,7 +239,6 @@
     "preset": "Graphics preset",
     "preset_tip": "Sets shadows, trees and rocks, effects, terrain, sky, buildings, grass, water and anti-aliasing together. Changing one of them shows Custom.",
     "vram_cap": "This graphics card has {} MB of video memory, too little for the Ultra options (it ran out of memory and crashed): they are limited to High. Set LR_NOVRAMCAP=1 to lift the limit.",
-    "texture_budget": "This graphics card has {} MB of video memory: model textures are kept smaller (at most 512 px) with fewer damaged copies, at every level. Ultra keeps full textures and may run out of memory in long games.",
     "ultra_warning": "Ultra uses much more video memory. This card has {} MB: in long games with many players it can run out of memory and crash. Use High if that happens.",
     "ultra_warning_unknown": "Ultra uses much more video memory than High. Cards with 8 GB or less can run out of memory and crash in long games; use High if that happens.",
     "preset_low": "Low",

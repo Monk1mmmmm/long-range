@@ -701,12 +701,6 @@ static VRAM_MB: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new
 /// (the device was lost, then "Buffer ... is invalid" and a panic). `LR_NOVRAMCAP=1` switches the cap off.
 pub const ULTRA_MIN_VRAM_MB: u64 = 3000;
 
-/// Texture budget (MB): cards with less video memory than this hold model textures at most 512 texels a side,
-/// with fewer worn copies, at every detail level, Ultra included (Ultra keeps full textures and its wear
-/// stages, and the settings window warns about it). An 8 GB card ran out of memory in a long game with
-/// full textures at High, mostly from baked unit textures per owner colour and wear stage.
-pub const TEXTURE_BUDGET_MB: u64 = 10000;
-
 pub fn vram_mb() -> Option<u64> {
     Some(VRAM_MB.load(std::sync::atomic::Ordering::Relaxed)).filter(|&m| m > 0)
 }
@@ -717,14 +711,6 @@ pub fn vram_cap() -> Option<u64> {
         return None;
     }
     vram_mb().filter(|&m| m < ULTRA_MIN_VRAM_MB)
-}
-
-/// Some when the GPU is known to be under the texture budget (`TEXTURE_BUDGET_MB`): the memory in MB.
-pub fn texture_cap() -> Option<u64> {
-    if std::env::var_os("LR_NOVRAMCAP").is_some() {
-        return None;
-    }
-    vram_mb().filter(|&m| m < TEXTURE_BUDGET_MB)
 }
 
 impl Settings {
@@ -752,8 +738,6 @@ fn probe_vram(name: &str) {
             VRAM_MB.store(m, std::sync::atomic::Ordering::Relaxed);
             let note = if m < ULTRA_MIN_VRAM_MB {
                 " (too little for Ultra: Ultra options are capped at High)"
-            } else if m < TEXTURE_BUDGET_MB {
-                " (texture budget: model textures at most 512 px, fewer worn copies below Ultra)"
             } else {
                 ""
             };
@@ -1185,8 +1169,6 @@ pub fn settings_ui(ui: &mut egui::Ui, s: &mut Settings, started_with: &Settings,
             Some(mb) => ui.colored_label(amber, tr!("settings.ultra_warning", mb)),
             None => ui.colored_label(amber, tr!("settings.ultra_warning_unknown")),
         };
-    } else if let Some(mb) = texture_cap() {
-        ui.label(egui::RichText::new(tr!("settings.texture_budget", mb)).weak());
     }
     let needs_restart = s.backend != started_with.backend;
     if needs_restart {
