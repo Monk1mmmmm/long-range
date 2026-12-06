@@ -1371,7 +1371,7 @@ pub fn run() {
         .add_systems(Startup, setup)
         .insert_resource(crate::settings::Settings::load())
         .add_systems(EguiPrimaryContextPass, (crate::settings::apply_ui_scale, crate::theme::apply_theme, editor_ui))
-        .add_systems(Update, (crate::view::terrain::map_edge_sync, crate::view::sky::sky_sync));
+        .add_systems(Update, (crate::view::terrain::map_edge_sync, crate::view::sky::sky_sync, crate::view::flora::lod_gate));
     crate::settings::tolerate_render_errors(&mut app);
     crate::settings::add_window_icon(&mut app);
     crate::settings::gl_window_display(&mut app);

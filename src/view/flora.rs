@@ -12,7 +12,7 @@
 //! 1 = medium, 2 = high.
 //!
 //! Level of detail: at medium and high every chunk has two meshes, one at the chosen detail and
-//! one at low detail, and Bevy's `VisibilityRange` crossfades (dithered) from the first to the
+//! one at low detail, and our `lod_gate` switches from the first to the
 //! second as the camera's distance to the chunk crosses `LOD_FADE`. Each chunk mesh is built
 //! around the chunk's centre (its `Transform`), which is where that distance is measured from.
 //! Only the low-detail meshes exist for the whole map; the detailed ones are streamed in around the
@@ -34,7 +34,6 @@ use bevy::light::NotShadowCaster;
 use crate::data::{Defs, FeatureDef, FeatureShape};
 use crate::map::*;
 use bevy::asset::RenderAssetUsages;
-use bevy::camera::visibility::VisibilityRange;
 use bevy::mesh::PrimitiveTopology;
 use bevy::prelude::*;
 
@@ -93,6 +92,18 @@ pub struct FloraChunk {
     /// The low-detail mesh shown from `LOD_FADE` on (only when the detail setting is above low).
     pub far: bool,
 }
+
+/// Which of a chunk's two meshes this entity is, once it has a counterpart: `lod_gate` shows the detailed one up to the
+/// middle of `lod_fade` and the low-detail one beyond. (Bevy's `VisibilityRange` crossfade took the shadows off every
+/// chunk that carried it on Vulkan with GPU indirect drawing: observers saw no tree shadows.)
+#[derive(Component)]
+pub struct LodGate {
+    pub near: bool,
+}
+
+/// Marks a chunk `lod_gate` hid, so it is shown again when back in range (a chunk hidden for being empty has none).
+#[derive(Component)]
+pub struct LodHid;
 
 pub type FloraChunks<'w, 's> = Query<'w, 's, (Entity, &'static FloraChunk, &'static Mesh3d, &'static mut Visibility)>;
 
@@ -704,26 +715,40 @@ pub fn flora_material(materials: &mut Assets<StandardMaterial>, fog: Option<Hand
 
 /// The entity of one mesh of the chunk at cell (cx, cy). `range`: the crossfade between the two levels.
 #[allow(clippy::too_many_arguments)]
-fn chunk_entity(commands: &mut Commands, meshes: &mut Assets<Mesh>, view: &FloraView, mesh: Mesh, origin: Vec3, cx: usize, cy: usize, far: bool, range: Option<VisibilityRange>) -> Entity {
+fn chunk_entity(commands: &mut Commands, meshes: &mut Assets<Mesh>, view: &FloraView, mesh: Mesh, origin: Vec3, cx: usize, cy: usize, far: bool, gate: Option<LodGate>) -> Entity {
     let material = if !far && view.detail >= 3 { view.material_ds.clone() } else { view.material.clone() };
     let mut e = commands.spawn((Mesh3d(meshes.add(mesh)), MeshMaterial3d(material), Transform::from_translation(origin), Visibility::Inherited, FloraChunk { cx, cy, far }, GameScene));
     if view.detail == 0 {
         e.insert(NotShadowCaster);
     }
-    if let Some(r) = range {
+    if let Some(r) = gate {
         e.insert(r);
     }
     e.id()
 }
 
-/// Shown from the camera's distance `LOD_FADE` on, instead of the detailed mesh.
-fn vis_far(detail: u8) -> VisibilityRange {
-    VisibilityRange { start_margin: lod_fade(detail), end_margin: f32::MAX..f32::MAX, use_aabb: false }
-}
-
-/// Shown up to the camera's distance `LOD_FADE`.
-fn vis_near(detail: u8) -> VisibilityRange {
-    VisibilityRange { start_margin: 0.0..0.0, end_margin: lod_fade(detail), use_aabb: false }
+/// Shows each chunk's detailed or low-detail mesh by the camera's distance to the chunk (see `LodGate`).
+pub fn lod_gate(view: Option<Res<FloraView>>, mut commands: Commands, mut q: Query<(Entity, &Transform, &LodGate, &mut Visibility, Has<LodHid>)>) {
+    let Some(view) = view else { return };
+    let Some(cam) = view.cam else { return };
+    let r = lod_fade(view.detail);
+    let mid = 0.5 * (r.start + r.end);
+    for (e, t, g, mut vis, hid) in &mut q {
+        let d = t.translation.distance(cam);
+        if (d < mid) == g.near {
+            if hid {
+                commands.entity(e).remove::<LodHid>();
+                *vis = Visibility::Inherited;
+            }
+        } else {
+            if !hid {
+                commands.entity(e).insert(LodHid);
+            }
+            if *vis != Visibility::Hidden {
+                *vis = Visibility::Hidden;
+            }
+        }
+    }
 }
 
 /// Spawns the mesh entity of the chunk at cell (cx, cy), if it has features: with LOD the
@@ -803,6 +828,7 @@ fn rebuild_dirty(commands: &mut Commands, map: &MapData, defs: &Defs, view: &mut
                 }
             }
             None => {
+                commands.entity(e).remove::<LodHid>();
                 if *vis != Visibility::Hidden {
                     *vis = Visibility::Hidden;
                 }
@@ -856,6 +882,7 @@ fn finish_jobs(commands: &mut Commands, map: &MapData, view: &mut FloraView, chu
             }
             (Some((e, _)), None) => {
                 if let Ok((_, _, _, mut vis)) = chunks.get_mut(e) {
+                    commands.entity(e).remove::<LodHid>();
                     *vis = Visibility::Hidden;
                 }
                 view.near_verts.insert(job.at, 0);
@@ -866,8 +893,8 @@ fn finish_jobs(commands: &mut Commands, map: &MapData, view: &mut FloraView, chu
                 if view.near_verts.contains_key(&job.at) {
                     continue;
                 }
-                chunk_entity(commands, meshes, view, m, chunk_origin(map, job.at.0, job.at.1), job.at.0, job.at.1, false, Some(vis_near(view.detail)));
-                commands.entity(far).insert(vis_far(view.detail));
+                chunk_entity(commands, meshes, view, m, chunk_origin(map, job.at.0, job.at.1), job.at.0, job.at.1, false, Some(LodGate { near: true }));
+                commands.entity(far).insert(LodGate { near: false });
                 view.near_verts.insert(job.at, verts);
             }
             (None, None) => {}
@@ -942,7 +969,8 @@ fn stream_near(commands: &mut Commands, map: &MapData, defs: &Defs, view: &mut F
         view.jobs.retain(|j| j.at != at);
         if let Some(far) = far_of.get(&at) {
             // The low-detail mesh is now all there is: show it from every distance.
-            commands.entity(*far).remove::<VisibilityRange>();
+            commands.entity(*far).remove::<LodGate>().remove::<LodHid>();
+            commands.entity(*far).insert(Visibility::Inherited);
         }
     };
     for (e, at) in drop {
