@@ -334,19 +334,53 @@ fn tick_sync(mut view: ResMut<ViewState>, game: Res<Game>, time: Res<Time>, mut 
     }
 }
 
-/// A building on a slope: the lowest ground under its footprint lies `depth` below its base.
-#[derive(Component)]
-struct Foundation {
-    depth: f32,
+/// Height of the ground as `terrain::chunk_mesh` draws it: two triangles per cell, split along the diagonal from
+/// the cell's upper right to its lower left corner (`MapData::height` is bilinear and differs on twisted cells).
+fn drawn_height(map: &MapData, x: f32, z: f32) -> f32 {
+    let fx = (x / CELL).clamp(0.0, map.nx as f32 - 0.001);
+    let fz = (z / CELL).clamp(0.0, map.ny as f32 - 0.001);
+    let (ix, iz) = (fx as usize, fz as usize);
+    let (tx, tz) = (fx - ix as f32, fz - iz as f32);
+    let (a, b, c, d) = (map.vertex(ix, iz), map.vertex(ix + 1, iz), map.vertex(ix, iz + 1), map.vertex(ix + 1, iz + 1));
+    if tx + tz <= 1.0 {
+        a + (b - a) * tx + (c - a) * tz
+    } else {
+        d + (b - d) * (1.0 - tx) + (c - d) * (1.0 - tz)
+    }
 }
 
 /// Shows the skirt of a new building model on a slope, stretched from the model's base down to the ground
-/// (`models::Skirt`): its walls run on down as they are, the model itself is not stretched.
-fn foundation_fit(mut skirts: Query<(&ChildOf, &mut Transform, &mut Visibility), Added<models::Skirt>>, roots: Query<(&ChildOf, &Transform), Without<models::Skirt>>, found: Query<&Foundation>) {
-    for (c, mut t, mut vis) in &mut skirts {
+/// (`models::Skirt`): its walls run on down as they are, the model itself is not stretched. Each skirt part
+/// reaches down to the lowest ground under its own wall edges as they really stand (turned by the building's
+/// yaw, as wide as the model is: houses overhang their footprint squares), not under the footprint cells.
+#[allow(clippy::type_complexity)]
+fn foundation_fit(
+    mut skirts: Query<(&ChildOf, &Mesh3d, &mut Transform, &mut Visibility), Added<models::Skirt>>,
+    roots: Query<(&ChildOf, &Transform), Without<models::Skirt>>,
+    units: Query<(&Unit, &Body)>,
+    meshes: Res<Assets<Mesh>>,
+    map: Res<MapData>,
+    defs: Res<Defs>,
+) {
+    use bevy::mesh::VertexAttributeValues as V;
+    for (c, mesh, mut t, mut vis) in &mut skirts {
         let Ok((unit, rt)) = roots.get(c.parent()) else { continue };
-        if let Ok(f) = found.get(unit.parent()) {
-            t.scale.y = f.depth / rt.scale.y.max(1e-3);
+        let Ok((u, b)) = units.get(unit.parent()) else { continue };
+        let Some(V::Float32x3(pos)) = meshes.get(&mesh.0).and_then(|m| m.attribute(Mesh::ATTRIBUTE_POSITION)) else { continue };
+        let q = yaw_quat(b.yaw);
+        // Quads of `skirt_of`: top edge (first two corners) down to the bottom one.
+        let mut lo = f32::MAX;
+        for quad in pos.chunks_exact(4) {
+            let (p, r) = (q * (Vec3::from(quad[0]) * rt.scale), q * (Vec3::from(quad[1]) * rt.scale));
+            let steps = ((r - p).length() / 0.5).ceil().max(1.0) as u32;
+            for k in 0..=steps {
+                let at = p.lerp(r, k as f32 / steps as f32);
+                lo = lo.min(drawn_height(&map, b.pos.x + at.x, b.pos.y + at.z));
+            }
+        }
+        let depth = (b.y - lo + 0.15).min(defs.get(u.def).height() * 2.0);
+        if lo < f32::MAX && depth > 0.2 {
+            t.scale.y = depth / rt.scale.y.max(1e-3);
             *vis = Visibility::Inherited;
         }
     }
@@ -361,7 +395,6 @@ fn unit_visuals(
     roots: Query<&ModelRoot>,
     defs: Res<Defs>,
     game: Res<Game>,
-    map: Res<MapData>,
     mut cache: ResMut<ModelCache>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut images: ResMut<Assets<Image>>,
@@ -381,23 +414,6 @@ fn unit_visuals(
             .entity(e)
             .insert((Interp { prev: s, cur: s, pos: b.pos, y: b.y, yaw: b.yaw }, Transform::from_translation(b.p3()).with_rotation(yaw_quat(b.yaw)), Visibility::Hidden))
             .add_child(root);
-        // On a slope the low side of a building would hang in the air: its walls are carried down to the lowest
-        // ground under the footprint (`foundation_fit`).
-        let d = defs.get(u.def);
-        if d.is_structure() && d.footprint > 0 && !d.is_fieldwork() && d.height() > 0.0 {
-            let f = d.footprint;
-            let (x0, y0) = foot_origin(b.pos, f);
-            let mut lo = f32::MAX;
-            for y in y0..=y0 + f {
-                for x in x0..=x0 + f {
-                    lo = lo.min(map.vertex(x.clamp(0, map.nx as i32) as usize, y.clamp(0, map.ny as i32) as usize));
-                }
-            }
-            let depth = (b.y - lo + 0.1).min(d.height() * 2.0);
-            if depth > 0.15 {
-                commands.entity(e).insert(Foundation { depth });
-            }
-        }
         if let Some(a) = Animator::new(cache.model(&defs, u.def, &mut meshes)) {
             commands.entity(e).insert(a);
         }
