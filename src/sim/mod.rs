@@ -529,7 +529,8 @@ pub struct Game {
     /// style: free, while no armed unit of the building's side stands near it.
     #[serde(default)]
     pub infantry_capture: bool,
-    /// Lobby option (off by default): infantry dig trenches under themselves (`Order::DigIn`).
+    /// Infantry dig trenches under themselves (`Order::DigIn`). On by default; the lobby checkbox
+    /// is commented out in `main.rs`, so this is only switched off by `LR_DIGIN=0` for tests.
     #[serde(default)]
     pub dig_in: bool,
     /// Lobby option (off by default): every player gets the game speed slider; any of them may
