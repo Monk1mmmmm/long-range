@@ -2827,24 +2827,35 @@ pub fn ui_system(mut p: UiParams) -> Result {
     }
     {
         let on = view.paused.is_some();
-        let word = if on { tr!("common.resume") } else { tr!("common.pause") };
+        // Caps in the bold face, on the same cut-corner plate as the menu buttons (`theme::menu_button`).
+        let word = (if on { tr!("common.resume") } else { tr!("common.pause") }).to_uppercase();
+        let wf = crate::theme::bold_font(&ctx, 14.0);
         // Wide enough for the word in any language (Ukrainian "Продовжити" overflowed a fixed 86).
-        let tw = hud.fonts_mut(|f| f.layout_no_wrap(word.to_string(), font(14.0), Color32::WHITE).size().x);
-        let bw = (tw + 38.0).max(86.0);
+        let tw = hud.fonts_mut(|f| f.layout_no_wrap(word.clone(), wf.clone(), Color32::WHITE).size().x);
+        let bw = (tw + 46.0).max(100.0);
         let r = rect(clock.min.x - 14.0 - bw, 4.0, bw, TOP - 8.0);
         let hov = r.contains(mouse) && !view.menu_open && !view.settings_open;
-        let fill = if on { rgba(150, 110, 30, 255) } else if hov { rgba(64, 76, 94, 255) } else { rgba(34, 40, 50, 255) };
-        hud.rect_filled(r, 3.0, fill);
-        hud.rect_stroke(r, 3.0, Stroke::new(1.0, if hov { Color32::WHITE } else { line_c }), StrokeKind::Inside);
-        // Pause bars or a play triangle, then the word.
-        let (ix, iy) = (r.min.x + 14.0, r.center().y);
-        if on {
-            hud.add(egui::Shape::convex_polygon(vec![Pos2::new(ix - 4.0, iy - 6.0), Pos2::new(ix + 6.0, iy), Pos2::new(ix - 4.0, iy + 6.0)], Color32::WHITE, Stroke::NONE));
+        let (fill, line, col) = if on {
+            (rgba(64, 54, 30, 235), crate::theme::ACCENT, Color32::WHITE)
+        } else if hov {
+            (rgba(38, 52, 64, 235), crate::theme::LINE_HI, Color32::WHITE)
         } else {
-            hud.rect_filled(rect(ix - 5.0, iy - 6.0, 3.5, 12.0), 0.0, Color32::WHITE);
-            hud.rect_filled(rect(ix + 1.5, iy - 6.0, 3.5, 12.0), 0.0, Color32::WHITE);
+            (rgba(20, 27, 34, 225), crate::theme::LINE, crate::theme::TEXT)
+        };
+        crate::theme::plate(&hud, r, 7.0, fill, line);
+        if hov || on {
+            // The amber bar on the left edge, as on hovered menu buttons.
+            hud.rect_filled(egui::Rect::from_min_max(Pos2::new(r.min.x + 1.0, r.min.y + 7.0), Pos2::new(r.min.x + 4.0, r.max.y - 1.0)), 0.0, crate::theme::ACCENT);
         }
-        hud.text(Pos2::new(ix + 12.0, iy), Align2::LEFT_CENTER, word, font(14.0), Color32::WHITE);
+        // Pause bars or a play triangle, then the word.
+        let (ix, iy) = (r.min.x + 17.0, r.center().y);
+        if on {
+            hud.add(egui::Shape::convex_polygon(vec![Pos2::new(ix - 4.0, iy - 6.0), Pos2::new(ix + 6.0, iy), Pos2::new(ix - 4.0, iy + 6.0)], col, Stroke::NONE));
+        } else {
+            hud.rect_filled(rect(ix - 5.0, iy - 6.0, 3.5, 12.0), 0.0, col);
+            hud.rect_filled(rect(ix + 1.5, iy - 6.0, 3.5, 12.0), 0.0, col);
+        }
+        hud.text(Pos2::new(ix + 12.0, iy), Align2::LEFT_CENTER, word, wf, col);
         if hov && lmb_down {
             view.pause_toggle = true;
         }
