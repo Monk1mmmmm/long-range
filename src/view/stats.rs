@@ -405,8 +405,8 @@ pub fn stats_button(ctx: &egui::Context, view: &mut ViewState, sw: f32, y: f32) 
         return;
     }
     egui::Area::new(egui::Id::new("stats_button")).order(egui::Order::Foreground).pivot(Align2::CENTER_TOP).fixed_pos(Pos2::new(sw * 0.5, y)).show(ctx, |ui| {
-        let b = egui::Button::new(egui::RichText::new(tr!("hud_stats.button")).size(18.0).strong().color(Color32::WHITE)).min_size(egui::vec2(220.0, 38.0));
-        if ui.add(b).clicked() {
+        // The main menu's plate button (cut corners, bold caps, amber bar on hover).
+        if crate::theme::menu_button(ui, &tr!("hud_stats.button"), egui::vec2(260.0, 40.0), true).clicked() {
             view.stats_open = true;
         }
     });

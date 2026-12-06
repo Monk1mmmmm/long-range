@@ -1995,9 +1995,6 @@ pub fn ui_system(mut p: UiParams) -> Result {
     if p.keys.just_pressed(KeyCode::F10) {
         view.menu_open = !view.menu_open;
     }
-    if p.keys.just_pressed(KeyCode::F1) {
-        view.show_help = !view.show_help;
-    }
     // Pausing the whole game: Pause key or Ctrl+P (both presets), the top bar button, the menu.
     if p.keys.just_pressed(KeyCode::Pause) || (ctrl && p.keys.just_pressed(KeyCode::KeyP) && !ctx.egui_wants_keyboard_input()) {
         view.pause_toggle = true;
@@ -2827,24 +2824,35 @@ pub fn ui_system(mut p: UiParams) -> Result {
     }
     {
         let on = view.paused.is_some();
-        let word = if on { tr!("common.resume") } else { tr!("common.pause") };
+        // Caps in the bold face, on the same cut-corner plate as the menu buttons (`theme::menu_button`).
+        let word = (if on { tr!("common.resume") } else { tr!("common.pause") }).to_uppercase();
+        let wf = crate::theme::bold_font(&ctx, 14.0);
         // Wide enough for the word in any language (Ukrainian "Продовжити" overflowed a fixed 86).
-        let tw = hud.fonts_mut(|f| f.layout_no_wrap(word.to_string(), font(14.0), Color32::WHITE).size().x);
-        let bw = (tw + 38.0).max(86.0);
+        let tw = hud.fonts_mut(|f| f.layout_no_wrap(word.clone(), wf.clone(), Color32::WHITE).size().x);
+        let bw = (tw + 46.0).max(100.0);
         let r = rect(clock.min.x - 14.0 - bw, 4.0, bw, TOP - 8.0);
         let hov = r.contains(mouse) && !view.menu_open && !view.settings_open;
-        let fill = if on { rgba(150, 110, 30, 255) } else if hov { rgba(64, 76, 94, 255) } else { rgba(34, 40, 50, 255) };
-        hud.rect_filled(r, 3.0, fill);
-        hud.rect_stroke(r, 3.0, Stroke::new(1.0, if hov { Color32::WHITE } else { line_c }), StrokeKind::Inside);
-        // Pause bars or a play triangle, then the word.
-        let (ix, iy) = (r.min.x + 14.0, r.center().y);
-        if on {
-            hud.add(egui::Shape::convex_polygon(vec![Pos2::new(ix - 4.0, iy - 6.0), Pos2::new(ix + 6.0, iy), Pos2::new(ix - 4.0, iy + 6.0)], Color32::WHITE, Stroke::NONE));
+        let (fill, line, col) = if on {
+            (rgba(64, 54, 30, 235), crate::theme::ACCENT, Color32::WHITE)
+        } else if hov {
+            (rgba(38, 52, 64, 235), crate::theme::LINE_HI, Color32::WHITE)
         } else {
-            hud.rect_filled(rect(ix - 5.0, iy - 6.0, 3.5, 12.0), 0.0, Color32::WHITE);
-            hud.rect_filled(rect(ix + 1.5, iy - 6.0, 3.5, 12.0), 0.0, Color32::WHITE);
+            (rgba(20, 27, 34, 225), crate::theme::LINE, crate::theme::TEXT)
+        };
+        crate::theme::plate(&hud, r, 7.0, fill, line);
+        if hov || on {
+            // The amber bar on the left edge, as on hovered menu buttons.
+            hud.rect_filled(egui::Rect::from_min_max(Pos2::new(r.min.x + 1.0, r.min.y + 7.0), Pos2::new(r.min.x + 4.0, r.max.y - 1.0)), 0.0, crate::theme::ACCENT);
         }
-        hud.text(Pos2::new(ix + 12.0, iy), Align2::LEFT_CENTER, word, font(14.0), Color32::WHITE);
+        // Pause bars or a play triangle, then the word.
+        let (ix, iy) = (r.min.x + 17.0, r.center().y);
+        if on {
+            hud.add(egui::Shape::convex_polygon(vec![Pos2::new(ix - 4.0, iy - 6.0), Pos2::new(ix + 6.0, iy), Pos2::new(ix - 4.0, iy + 6.0)], col, Stroke::NONE));
+        } else {
+            hud.rect_filled(rect(ix - 5.0, iy - 6.0, 3.5, 12.0), 0.0, col);
+            hud.rect_filled(rect(ix + 1.5, iy - 6.0, 3.5, 12.0), 0.0, col);
+        }
+        hud.text(Pos2::new(ix + 12.0, iy), Align2::LEFT_CENTER, word, wf, col);
         if hov && lmb_down {
             view.pause_toggle = true;
         }
@@ -3846,48 +3854,6 @@ pub fn ui_system(mut p: UiParams) -> Result {
     }
 
     let top = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::new("top")));
-    if view.show_help {
-        let lines = [
-            tr!("hud_help.title"),
-            tr!("hud_help.left_click_drag_select_box_select"),
-            tr!("hud_help.right_click_move_attack_enemy_assist"),
-            tr!("hud_help.right_drag_a_line_spread_the"),
-            tr!("hud_help.pings_and_drawing"),
-            if faf { tr!("hud_help.faf_alternative_keys_w_move_alt") } else { tr!("hud_help.a_attack_move_p_patrol_s") },
-            if faf { tr!("hud_help.i_t_assist_repair_esc_stop") } else { tr!("hud_help.u_upgrade_pumps_factories_r_factory") },
-            if faf { tr!("hud_help.hotbuild_press_again_to_cycle_z") } else { tr!("hud_help.hotkey_preset_can_be_switched_to") },
-            if faf { tr!("hud_help.s_artillery_d_anti_air_y") } else { tr!("hud_help.ctrl_k_self_destruct_shift_0") },
-            tr!("hud_help.select_ctrl_a_air_ctrl_d"),
-            tr!("hud_help.ctrl_shift_d_a_nearest_land"),
-            tr!("hud_help.ctrl_r_distribute"),
-            tr!("hud_help.ctrl_move_in_step"),
-            tr!("hud_help.build_menu_click_then_click_the"),
-            tr!("hud_help.factory_menu_left_click_queues"),
-            tr!("hud_help.ctrl_0_9_set_group_0"),
-            tr!("hud_help.tab_pauses_resumes_the_selection"),
-            tr!("hud_help.wheel_zoom_arrows_or_middle_drag"),
-            tr!("hud_help.radar_is_blocked_by_hills_seen"),
-            tr!("hud_help.l_load_board_a_transport_k"),
-            tr!("hud_help.reclaim_click_a_wreck_tree_rock"),
-            tr!("hud_help.a_box_selects_the_army_engineers"),
-        ];
-        // Translated lines can be much longer than the English ones: wrap them to the box.
-        let w = (sw - 20.0).clamp(300.0, 1000.0);
-        let galleys: Vec<_> = lines
-            .iter()
-            .enumerate()
-            .map(|(k, l)| top.layout((*l).to_string(), font(13.5), if k == 0 { rgba(255, 230, 130, 255) } else { Color32::WHITE }, w - 28.0))
-            .collect();
-        let h = galleys.iter().map(|g| g.size().y + 4.0).sum::<f32>() + 16.0;
-        let r = rect(sw * 0.5 - w * 0.5, TOP + 50.0, w, h);
-        top.rect_filled(r, 4.0, rgba(12, 15, 20, 240));
-        let mut y = r.min.y + 10.0;
-        for g in galleys {
-            let gh = g.size().y + 4.0;
-            top.galley(Pos2::new(r.min.x + 14.0, y), g, Color32::WHITE);
-            y += gh;
-        }
-    }
     if view.menu_open {
         top.rect_filled(rect(0.0, 0.0, sw, sh), 0.0, rgba(0, 0, 0, 130));
         let (w, h) = (300.0, 292.0);
