@@ -186,6 +186,80 @@ fn column_chart(ui: &mut egui::Ui, size: egui::Vec2, title: &str, cats: &[(&str,
     }
 }
 
+/// One player's pair of stacked columns: in (earned below, reclaimed on top) and out (spent
+/// below, wasted on top). Same colour for the player, the top part lighter.
+struct Pair {
+    colour: Color32,
+    name: String,
+    /// `[column][part]`: column 0 = in, 1 = out; part 0 = earned / spent, 1 = reclaimed / wasted.
+    v: [[f64; 2]; 2],
+}
+
+fn light(c: Color32) -> Color32 {
+    let k = |x: u8| (x as f32 + (255.0 - x as f32) * 0.55) as u8;
+    Color32::from_rgb(k(c.r()), k(c.g()), k(c.b()))
+}
+
+/// Per player two stacked columns: what came in (earned + reclaimed) and what went out (spent +
+/// wasted). `parts` names the four pieces in the tooltip: earned, reclaimed, spent, wasted.
+fn stacked_chart(ui: &mut egui::Ui, size: egui::Vec2, title: &str, pairs: &[Pair], ends: [&str; 2], parts: [&str; 4]) {
+    let (resp, painter) = ui.allocate_painter(size, Sense::hover());
+    let r = resp.rect;
+    painter.rect_filled(r, 0.0, rgba(12, 15, 20, 255));
+    painter.text(Pos2::new(r.min.x + 10.0, r.min.y + 8.0), Align2::LEFT_TOP, title, font(14.0), GOLD);
+    let plot = egui::Rect::from_min_max(Pos2::new(r.min.x + 56.0, r.min.y + 46.0), Pos2::new(r.max.x - 14.0, r.max.y - 44.0));
+    let ymax = pairs.iter().flat_map(|p| p.v.iter().map(|c| c[0] + c[1])).fold(1.0, f64::max);
+    let (ystep, ytop) = nice_axis(ymax, 5.0);
+    let ypos = |y: f64| plot.max.y - plot.height() * (y / ytop) as f32;
+    let mut y = 0.0;
+    while y <= ytop + ystep * 0.01 {
+        let py = ypos(y);
+        painter.line_segment([Pos2::new(plot.min.x, py), Pos2::new(plot.max.x, py)], Stroke::new(1.0, if y == 0.0 { AXIS } else { GRID }));
+        painter.text(Pos2::new(plot.min.x - 6.0, py), Align2::RIGHT_CENTER, compact(y), font(11.0), DIM);
+        y += ystep;
+    }
+    let slot = plot.width() / pairs.len().max(1) as f32;
+    let col_w = (slot * 0.36).min(90.0);
+    let gap = (slot * 0.04).min(10.0);
+    for (k, pair) in pairs.iter().enumerate() {
+        let cx = plot.min.x + slot * (k as f32 + 0.5);
+        for (j, col) in pair.v.iter().enumerate() {
+            let x0 = if j == 0 { cx - gap - col_w } else { cx + gap };
+            let mut base = 0.0;
+            for (i, v) in col.iter().enumerate() {
+                let (y0, y1) = (ypos(base), ypos(base + v));
+                base += v;
+                if *v <= 0.0 {
+                    continue;
+                }
+                let rect = egui::Rect::from_min_max(Pos2::new(x0, y1.min(y0 - 1.0)), Pos2::new(x0 + col_w, y0));
+                painter.rect_filled(rect, 0.0, if i == 0 { pair.colour } else { light(pair.colour) });
+                if rect.height() >= 15.0 && col_w >= 38.0 {
+                    painter.text(rect.center(), Align2::CENTER_CENTER, compact(*v), font(11.0), if i == 0 { Color32::WHITE } else { Color32::BLACK });
+                }
+            }
+            let mid = x0 + col_w * 0.5;
+            let top = ypos(base).min(plot.max.y - 1.0);
+            if base > 0.0 && col_w >= 38.0 {
+                painter.text(Pos2::new(mid, top - 2.0), Align2::CENTER_BOTTOM, compact(base), font(11.0), TEXT);
+            }
+            painter.text(Pos2::new(mid, plot.max.y + 4.0), Align2::CENTER_TOP, ends[j], font(11.0), DIM);
+        }
+        painter.text(Pos2::new(cx, plot.max.y + 20.0), Align2::CENTER_TOP, &pair.name, font(13.0), pair.colour);
+    }
+    if let Some(m) = resp.hover_pos().filter(|m| plot.contains(*m)) {
+        let k = (((m.x - plot.min.x) / slot) as usize).min(pairs.len().saturating_sub(1));
+        if let Some(pair) = pairs.get(k) {
+            resp.on_hover_ui_at_pointer(|ui| {
+                ui.label(egui::RichText::new(&pair.name).strong().color(pair.colour));
+                for (n, v) in [(parts[0], pair.v[0][0]), (parts[1], pair.v[0][1]), (parts[2], pair.v[1][0]), (parts[3], pair.v[1][1])] {
+                    ui.label(egui::RichText::new(format!("{}: {}", n, compact(v))).color(TEXT));
+                }
+            });
+        }
+    }
+}
+
 fn legend(ui: &mut egui::Ui, players: &[(Color32, String)]) {
     ui.horizontal_wrapped(|ui| {
         for (c, n) in players {
@@ -201,25 +275,32 @@ fn tally(game: &StatsSheet, p: usize) -> Tally {
     game.total.get(p).copied().unwrap_or_default()
 }
 
-fn economy(ui: &mut egui::Ui, game: &StatsSheet, players: &[(Color32, String)], w: f32) {
+fn economy(ui: &mut egui::Ui, game: &StatsSheet, players: &[(Color32, String)], w: f32, h: f32) {
     legend(ui, players);
     ui.add_space(4.0);
     let half = ((w - 12.0) * 0.5).floor();
     ui.horizontal(|ui| {
         for (which, title) in [(0usize, tr!("hud_stats.mass_graph")), (1, tr!("hud_stats.energy_graph"))] {
             let lines: Vec<_> = players.iter().enumerate().map(|(p, (c, n))| (*c, n.clone(), curve(game, p, which))).collect();
-            line_chart(ui, egui::vec2(half, 230.0), title, &lines);
+            line_chart(ui, egui::vec2(half, (h * 0.5).max(260.0)), title, &lines);
         }
     });
     ui.add_space(6.0);
+    ui.label(egui::RichText::new(tr!("hud_stats.stack_note")).color(DIM));
+    ui.add_space(2.0);
     ui.horizontal(|ui| {
         for (which, title) in [(0usize, tr!("hud_stats.mass_columns")), (1, tr!("hud_stats.energy_columns"))] {
-            let pick = |t: Tally| -> [f64; 4] {
-                if which == 0 { [t.mass_in, t.mass_reclaimed, t.mass_spent, t.mass_wasted] } else { [t.energy_in, t.energy_reclaimed, t.energy_spent, t.energy_wasted] }
-            };
-            let names = [tr!("hud_stats.earned"), tr!("hud_stats.reclaimed"), tr!("hud_stats.spent"), tr!("hud_stats.wasted")];
-            let cats: Vec<(&str, Vec<f64>)> = (0..4).map(|k| (names[k], (0..players.len()).map(|p| pick(tally(game, p))[k]).collect())).collect();
-            column_chart(ui, egui::vec2(half, 230.0), title, &cats, players);
+            let pairs: Vec<Pair> = players
+                .iter()
+                .enumerate()
+                .map(|(p, (c, n))| {
+                    let t = tally(game, p);
+                    let v = if which == 0 { [[t.mass_in, t.mass_reclaimed], [t.mass_spent, t.mass_wasted]] } else { [[t.energy_in, t.energy_reclaimed], [t.energy_spent, t.energy_wasted]] };
+                    Pair { colour: *c, name: n.clone(), v }
+                })
+                .collect();
+            let parts = [tr!("hud_stats.earned"), tr!("hud_stats.reclaimed"), tr!("hud_stats.spent"), tr!("hud_stats.wasted")];
+            stacked_chart(ui, egui::vec2(half, (h * 0.45).max(260.0)), title, &pairs, [tr!("hud_stats.col_in"), tr!("hud_stats.col_out")], parts);
         }
     });
     ui.add_space(8.0);
@@ -274,7 +355,7 @@ fn units(ui: &mut egui::Ui, game: &StatsSheet, players: &[(Color32, String)], me
     ui.add_space(4.0);
     ui.horizontal(|ui| {
         let cw = (w * 0.45).floor();
-        column_chart(ui, egui::vec2(cw, 240.0), tr!("hud_stats.units_totals"), &cats, players);
+        column_chart(ui, egui::vec2(cw, 280.0), tr!("hud_stats.units_totals"), &cats, players);
         ui.vertical(|ui| {
             egui::Grid::new("stats_units_total").num_columns(4).spacing([18.0, 5.0]).striped(true).show(ui, |ui| {
                 ui.label("");
@@ -365,12 +446,9 @@ pub fn stats_window(ctx: &egui::Context, view: &mut StatsUi, game: &StatsSheet, 
     }
     let players: Vec<(Color32, String)> = game.players.iter().map(|pl| (Color32::from_rgb(pl.rgb[0], pl.rgb[1], pl.rgb[2]), pl.name.clone())).collect();
     let screen = ctx.content_rect();
-    let (w, h) = ((screen.width() - 60.0).clamp(560.0, 1180.0), (screen.height() - 50.0).max(300.0));
+    // The whole screen (less the window frame's margin and stroke).
+    let (w, h) = ((screen.width() - 16.0).max(560.0), (screen.height() - 16.0).max(300.0));
     let mut close = esc;
-    egui::Area::new(egui::Id::new("stats_dim")).order(egui::Order::Foreground).fixed_pos(screen.min).show(ctx, |ui| {
-        let (r, _) = ui.allocate_exact_size(screen.size(), Sense::click_and_drag());
-        ui.painter().rect_filled(r, 0.0, rgba(0, 0, 0, 170));
-    });
     egui::Window::new("game_stats").title_bar(false).resizable(false).collapsible(false).order(egui::Order::Foreground).anchor(Align2::CENTER_CENTER, [0.0, 0.0]).fixed_size([w, h]).show(ctx, |ui| {
         ui.horizontal(|ui| {
             ui.label(egui::RichText::new(tr!("hud_stats.title")).size(22.0).strong().color(Color32::WHITE));
@@ -393,7 +471,7 @@ pub fn stats_window(ctx: &egui::Context, view: &mut StatsUi, game: &StatsSheet, 
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             let inner = w - 40.0;
             if view.tab == 0 {
-                economy(ui, game, &players, inner);
+                economy(ui, game, &players, inner, h - 70.0);
             } else {
                 units(ui, game, &players, &mut view.metric, inner);
             }
