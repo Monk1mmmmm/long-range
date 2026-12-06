@@ -48,8 +48,6 @@ pub struct Settings {
     /// Draw strategic icons of neutral map buildings (houses, civic, industrial). Off: their
     /// models only, at any zoom; a building a player garrisons takes that player's icon again.
     pub neutral_icons: bool,
-    /// Idle own infantry walk into an empty or own garrisonable building standing close by (`hud::auto_garrison`).
-    pub auto_garrison: bool,
     /// Energy storages built in a line or block (Shift-drag) stand one cell apart (`hud::build_spots`), as they explode violently.
     pub storage_gap: bool,
     /// Every game is recorded to `replays/` next to this file (`replay.rs`); the main menu plays them back.
@@ -89,7 +87,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { backend: "auto".into(), shadows: 2, antialiasing: "off".into(), vsync: true, fullscreen: false, hotkeys: "default".into(), name: String::new(), menu_icon: 17.0, icon_scale: 1.0, icon_dist: 150.0, model_lod: true, sfx_volume: 0.6, flora_detail: 1, projectile_px: 5.0, effects: 2, ghost_models: true, neutral_icons: true, auto_garrison: false, storage_gap: true, save_replays: true, language: String::new(), ui_scale: 1.0, sky: true, haze: true, clouds: true, terrain_detail: true, terrain_lod: true, building_detail: 1, grass_detail: 0, water_detail: 1, distance_blur: 0.0, weather_detail: 3, render_scale: 1.0 }
+        Settings { backend: "auto".into(), shadows: 2, antialiasing: "off".into(), vsync: true, fullscreen: false, hotkeys: "default".into(), name: String::new(), menu_icon: 17.0, icon_scale: 1.0, icon_dist: 150.0, model_lod: true, sfx_volume: 0.6, flora_detail: 1, projectile_px: 5.0, effects: 2, ghost_models: true, neutral_icons: true, storage_gap: true, save_replays: true, language: String::new(), ui_scale: 1.0, sky: true, haze: true, clouds: true, terrain_detail: true, terrain_lod: true, building_detail: 1, grass_detail: 0, water_detail: 1, distance_blur: 0.0, weather_detail: 3, render_scale: 1.0 }
     }
 }
 
@@ -993,9 +991,6 @@ pub fn settings_ui(ui: &mut egui::Ui, s: &mut Settings, started_with: &Settings,
             ui.selectable_value(&mut s.hotkeys, "default".to_string(), tr!("common.default"));
             ui.selectable_value(&mut s.hotkeys, "faf_alternative".to_string(), tr!("settings.faf_alternative"));
         });
-        ui.end_row();
-        ui.label(tr!("settings.auto_garrison")).on_hover_text(tr!("settings.auto_garrison_tip"));
-        ui.checkbox(&mut s.auto_garrison, tr!("settings.auto_garrison_on"));
         ui.end_row();
         ui.label(tr!("settings.storage_gap")).on_hover_text(tr!("settings.storage_gap_tip"));
         ui.checkbox(&mut s.storage_gap, tr!("settings.storage_gap_on"));

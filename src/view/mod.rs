@@ -136,8 +136,6 @@ pub struct ViewState {
     pub mass_overflow: (bool, f64),
     /// Height of the screen in egui points, from the last HUD pass (model level of detail).
     pub screen_h: f32,
-    /// Game tick of the last automatic garrisoning pass (`hud::auto_garrison`).
-    pub auto_garrison_tick: u32,
     /// Playing back a replay: the controls the HUD shows (`hud::replay_bar`), shared with the session.
     pub replay: Option<ReplayBar>,
     /// Game speed chosen by the host (a game of AIs only); read by the session.
@@ -223,7 +221,6 @@ impl ViewState {
             mass_overflow: (false, -100.0),
             screen_h: 720.0,
             replay: None,
-            auto_garrison_tick: 0,
             host_speed: 1.0,
             host_speed_ui: false,
             speed_changed: false,
