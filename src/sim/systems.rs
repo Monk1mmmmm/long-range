@@ -5230,7 +5230,7 @@ fn on_leash(p: V2, home: V2, leash: f32) -> V2 {
 /// leash), decoys wander, and drones inside enemy jammers fall.
 #[allow(clippy::type_complexity, clippy::too_many_arguments)]
 fn drones(
-    mut q: Query<(&Unit, &mut Body, &mut Orders, Option<&mut Mover>, Option<&mut Bay>, Option<&Tether>, Option<&mut Jam>, Option<&mut Weapons>), (Without<UnderConstruction>, Without<Hosted>)>,
+    mut q: Query<(&Unit, &mut Body, &mut Orders, Option<&mut Mover>, Option<&mut Bay>, Option<&Tether>, Option<&mut Jam>, Option<&mut Weapons>), (Without<UnderConstruction>,)>,
     census: Res<Census>,
     defs: Res<Defs>,
     map: Res<MapData>,
@@ -5255,6 +5255,10 @@ fn drones(
         }
         let Some(mut bay) = bay else { continue };
         let Some(c) = census.get(u.id) else { continue };
+        // Inside a factory or transport the keeper launches nothing; a garrison rider (in a building) does.
+        if c.hosted && !census.get(c.host).is_some_and(|h| h.structure) {
+            continue;
+        }
         let d = defs.get(u.def);
         let lost = bay.out.len();
         bay.out.retain(|id| census.get(*id).is_some());
