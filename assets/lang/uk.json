@@ -1530,6 +1530,8 @@
     "body_move_accel_tip": "Швидкість, набрана чи втрачена за секунду.",
     "body_move_turn": "Швидкість повороту (°/с)",
     "body_move_turn_tip": "Як швидко розвертається на місці.",
+    "body_move_turn_accel": "Прискорення повороту (°/с²)",
+    "body_move_turn_accel_tip": "Наземні: як швидко поворот набирає і скидає швидкість. 0: одразу на повну.",
     "body_move_altitude": "Висота польоту",
     "body_move_altitude_tip": "Літаки: висота над землею.",
     "body_move_amphibious": "Амфібія",

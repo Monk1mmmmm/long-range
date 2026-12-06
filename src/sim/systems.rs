@@ -3001,6 +3001,7 @@ fn locomotion(
             MoveKind::Land => {
                 let Some(g) = m.goal else {
                     m.path.clear();
+                    m.yaw_rate = 0.0;
                     m.stuck = 0;
                     m.speed = 0.0;
                     body.vel = v2(0.0, 0.0);
@@ -3028,6 +3029,7 @@ fn locomotion(
                 let dist = to.len();
                 if dist < 0.03 {
                     m.speed = 0.0;
+                    m.yaw_rate = 0.0;
                     continue;
                 }
                 // Distance left along the whole path, for braking and the reverse decision.
@@ -3053,7 +3055,7 @@ fn locomotion(
                     m.reversing = false;
                 }
                 let face = if m.reversing { wrap(desired + PI) } else { desired };
-                body.yaw = turn_toward(body.yaw, face, turn * DT);
+                body.yaw = steer(body.yaw, face, turn, mv.turn_accel.to_radians(), &mut m.yaw_rate);
                 let off = wrap(face - body.yaw).abs();
                 let mut top = if m.reversing { mv.reverse } else { mv.speed } * wx_speed;
                 if m.pace > 0.0 {
@@ -3234,6 +3236,25 @@ struct Solution {
     pitch: f32,
     speed: f32,
     point: Vec3,
+}
+
+/// Turns `yaw` toward `face` at up to `turn` rad/s. With `accel` (rad/s², 0 = turn at full rate at once) the
+/// rate in `rate` builds up and dies down so the hull eases into and out of a swing, stopping on `face`.
+pub fn steer(yaw: f32, face: f32, turn: f32, accel: f32, rate: &mut f32) -> f32 {
+    if accel <= 0.0 {
+        *rate = 0.0;
+        return turn_toward(yaw, face, turn * DT);
+    }
+    let d = wrap(face - yaw);
+    // Fastest rate that can still be braked to nothing by the time the hull faces `face`.
+    let want = d.signum() * turn.min((2.0 * accel * d.abs()).sqrt());
+    *rate += (want - *rate).clamp(-accel * DT, accel * DT);
+    let step = *rate * DT;
+    if d.abs() < 1e-3 || (step * d > 0.0 && step.abs() >= d.abs()) {
+        *rate = 0.0;
+        return face;
+    }
+    wrap(yaw + step)
 }
 
 // **Leading** (`ahead`, `solve`): guns aim where the target will be when the shell gets there: its

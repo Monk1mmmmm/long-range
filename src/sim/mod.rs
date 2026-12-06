@@ -334,6 +334,9 @@ pub struct Mover {
     /// plane round its turn (`systems::ahead`).
     #[serde(default)]
     pub spin: f32,
+    /// Land units with `move.turn_accel`: how fast the hull turns now (rad/s, + = towards +yaw).
+    #[serde(default)]
+    pub yaw_rate: f32,
 }
 
 // **Debris** (`rules.debris`): single hit of at least `min_hit` of finished building's hp, and its

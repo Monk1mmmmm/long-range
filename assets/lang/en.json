@@ -1530,6 +1530,8 @@
     "body_move_accel_tip": "Speed gained or lost per second.",
     "body_move_turn": "Turn rate (deg/s)",
     "body_move_turn_tip": "How fast it turns on the spot.",
+    "body_move_turn_accel": "Turn acceleration (deg/s²)",
+    "body_move_turn_accel_tip": "Land units: how fast turning speeds up and slows down. 0: turns at full rate at once.",
     "body_move_altitude": "Flying height",
     "body_move_altitude_tip": "Aircraft: height above the ground.",
     "body_move_amphibious": "Amphibious",

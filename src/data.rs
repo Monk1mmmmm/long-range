@@ -711,6 +711,10 @@ pub struct Move {
     /// Degrees per second.
     #[serde(default)]
     pub turn: f32,
+    /// Land units: how fast the turn rate builds up and dies down, degrees per second squared (0: at once).
+    /// Heavy walkers such as the commander swing round smoothly instead of snapping to the turn rate.
+    #[serde(default)]
+    pub turn_accel: f32,
     #[serde(default)]
     pub altitude: f32,
     // **Armoured carriers** (requested; Tavria and Slavuta are ZAZ cars, `built_by` land): T1 Tavria (`apc`: 220 hp
