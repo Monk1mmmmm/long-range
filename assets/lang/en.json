@@ -905,7 +905,7 @@
     },
     "gas_station": {
       "name": "Filling Station",
-      "desc": "Public building."
+      "desc": "Public building. Explodes violently."
     },
     "khata": {
       "name": "Hut",
