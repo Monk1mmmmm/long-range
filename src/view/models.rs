@@ -1570,6 +1570,12 @@ impl ModelCache {
         m
     }
 
+    /// How many textures the models hold (albedo, gloss and normal maps) and their size in bytes.
+    pub fn texture_bytes(&self, images: &Assets<Image>) -> (usize, usize) {
+        let handles = self.tex.values().map(|t| &t.albedo).chain(self.gloss.values()).chain(self.normals.values().flatten()).chain(self.white.iter());
+        handles.filter_map(|h| images.get(h)).fold((0, 0), |(n, b), i| (n + 1, b + i.data.as_ref().map_or(0, |d| d.len())))
+    }
+
     /// Forgets unit materials no model shows any more (`used`: every material on an entity, `uused` the same for
     /// textured ones). A material is a few numbers, but dropping the last one of a model also frees the
     /// model's shared textures. Made again if needed.

@@ -1061,7 +1061,7 @@ impl Plugin for ViewPlugin {
 }
 
 /// Every 30 s: unit materials (and the shared textures of models nothing shows) no model uses any more are dropped (`ModelCache::prune`).
-fn prune_unit_mats(time: Res<Time>, mut clock: Local<f32>, mut cache: ResMut<ModelCache>, parts: Query<&MeshMaterial3d<StandardMaterial>>, uparts: Query<&MeshMaterial3d<models::UnitMaterial>>) {
+fn prune_unit_mats(time: Res<Time>, mut clock: Local<f32>, mut cache: ResMut<ModelCache>, images: Res<Assets<Image>>, parts: Query<&MeshMaterial3d<StandardMaterial>>, uparts: Query<&MeshMaterial3d<models::UnitMaterial>>) {
     *clock += time.delta_secs();
     if *clock < 30.0 {
         return;
@@ -1070,4 +1070,6 @@ fn prune_unit_mats(time: Res<Time>, mut clock: Local<f32>, mut cache: ResMut<Mod
     let used: std::collections::HashSet<_> = parts.iter().map(|m| m.0.id()).collect();
     let uused: std::collections::HashSet<_> = uparts.iter().map(|m| m.0.id()).collect();
     cache.prune(&used, &uused);
+    let (n, bytes) = cache.texture_bytes(&images);
+    info!("model textures: {n} shared images, {} MiB", bytes >> 20);
 }
