@@ -3,6 +3,17 @@
 Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 (`scripts/release.sh` / `scripts/release.ps1` pick it up automatically).
 
+## v0.19.2
+
+Fixes
+- DX12: GPU indirect drawing is off (shadow casters were drawn with other instances' transforms). `LR_INDIRECT=1` / `LR_NO_INDIRECT=1` switch it.
+- The window opens fullscreen directly; switching right after start broke the DX12 swap chain (black screen).
+- Trees: detailed and low-detail chunk meshes are switched by distance by the game itself, because Bevy's visibility ranges removed tree shadows on Vulkan.
+- Drone operators garrisoned in buildings can launch drones.
+
+Graphics
+- Carpet floaters: raked, chamfered pontoons with struts, plated like the hull.
+
 ## v0.19.1
 
 New
