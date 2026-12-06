@@ -961,8 +961,9 @@ pub const EFFECTS: [&str; 4] = [tx!("settings.effects_low"), tx!("settings.mediu
 pub fn settings_ui(ui: &mut egui::Ui, s: &mut Settings, started_with: &Settings, adapter: &str, errors: &[String], in_game: bool) -> bool {
     let before = s.clone();
     let mut close = false;
-    ui.heading(tr!("common.settings"));
-    ui.add_space(6.0);
+    ui.set_min_width(480.0);
+    crate::theme::title(ui, &tr!("common.settings"), 22.0);
+    ui.add_space(10.0);
     let mut tab: u8 = ui.data_mut(|d| d.get_temp(egui::Id::new("settings_tab"))).unwrap_or(0);
     ui.horizontal(|ui| {
         for (k, l) in [tr!("settings.tab_general"), tr!("settings.tab_graphics"), tr!("settings.tab_interface"), tr!("settings.tab_sound")].iter().enumerate() {
@@ -971,7 +972,6 @@ pub fn settings_ui(ui: &mut egui::Ui, s: &mut Settings, started_with: &Settings,
     });
     ui.data_mut(|d| d.insert_temp(egui::Id::new("settings_tab"), tab));
     ui.separator();
-    ui.set_min_width(480.0);
     match tab {
         0 => {
             egui::Grid::new("settings_general").num_columns(2).spacing([16.0, 8.0]).show(ui, |ui| {
@@ -1201,10 +1201,11 @@ pub fn settings_ui(ui: &mut egui::Ui, s: &mut Settings, started_with: &Settings,
     }
     ui.add_space(8.0);
     ui.horizontal(|ui| {
-        if ui.button(tr!("settings.close")).clicked() {
+        if crate::theme::menu_button(ui, &tr!("settings.close"), egui::vec2(200.0, 34.0), false).clicked() {
             close = true;
         }
-        if needs_restart && ui.button(if in_game { tr!("settings.restart_now_in_game") } else { tr!("settings.restart_now") }).clicked() {
+        let restart_l = if in_game { tr!("settings.restart_now_in_game") } else { tr!("settings.restart_now") };
+        if needs_restart && crate::theme::menu_button(ui, &restart_l, egui::vec2(260.0, 34.0), false).clicked() {
             s.save();
             restart();
         }

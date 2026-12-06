@@ -2853,9 +2853,11 @@ fn menu_ui(world: &mut World) {
         let errors = world.get_resource::<RenderErrors>().map(|e| e.0.clone()).unwrap_or_default();
         let adapter = longrange::settings::adapter_line(world);
         let mut close = false;
-        egui::Window::new("settings").title_bar(false).resizable(false).anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0]).show(&ctx, |ui| {
-            egui::ScrollArea::vertical().max_height((screen.height() - 40.0).max(100.0)).auto_shrink([true, true]).show(ui, |ui| {
-                close = settings_ui(ui, &mut s, &started, &adapter, &errors, false);
+        egui::Window::new("settings").title_bar(false).resizable(false).frame(egui::Frame::NONE).anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0]).show(&ctx, |ui| {
+            longrange::theme::panel(ui, egui::Color32::from_rgba_unmultiplied(12, 16, 21, 240), |ui| {
+                egui::ScrollArea::vertical().max_height((screen.height() - 40.0).max(100.0)).auto_shrink([true, true]).show(ui, |ui| {
+                    close = settings_ui(ui, &mut s, &started, &adapter, &errors, false);
+                });
             });
         });
         if s != *world.resource::<Settings>() {
