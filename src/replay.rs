@@ -10,9 +10,13 @@
 //! `TAG_START` (`ReplayStart`, deflated), then `TAG_TURNS` chunks (`Chunk`) written while the game
 //! runs (a crash loses only the last seconds) and `TAG_END` when it ends. The list reads the info and
 //! only the first four bytes of each chunk (its end tick), so it never decodes a map.
+//! `TAG_STATS` (`StatsSheet` as JSON, the newest one counts) comes before the end frame: the
+//! post-game statistics, readable from the replay list without playing the game back, so also
+//! replays another version cannot play (JSON: fields added or dropped later still read).
 use crate::data::DataPack;
 use crate::map::MapData;
-use crate::sim::{Command, Game, Snapshot};
+use crate::data::Defs;
+use crate::sim::{Command, Count, Game, Snapshot, Tally, STATS_EVERY};
 use serde::{Deserialize, Serialize};
 use std::fs::File;
 use std::io::{BufReader, BufWriter, Read, Seek, SeekFrom, Write};
@@ -26,6 +30,7 @@ const TAG_INFO: u8 = 1;
 const TAG_START: u8 = 2;
 const TAG_TURNS: u8 = 3;
 const TAG_END: u8 = 4;
+const TAG_STATS: u8 = 5;
 /// Ticks between the state fingerprints a replay keeps: playing back checks against them.
 pub const HASH_EVERY: u32 = 300;
 /// The newest turns stay in memory this many ticks before they are written: a client that
@@ -70,6 +75,65 @@ impl ReplayInfo {
         let players = game.players.iter().map(|p| ReplayPlayer { name: p.name.clone(), team: p.team, color: p.color, faction: p.faction, is_ai: p.is_ai, ai_kind: p.ai_kind }).collect();
         let date = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
         ReplayInfo { version: env!("CARGO_PKG_VERSION").into(), format: FORMAT, date, map: map.into(), mode: game.mode, preset: preset.into(), players, recorder }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Default, Debug)]
+#[serde(default)]
+pub struct SheetPlayer {
+    pub name: String,
+    /// Colour (sRGB).
+    pub rgb: [u8; 3],
+}
+
+/// One unit type's counts for one player.
+#[derive(Serialize, Deserialize, Clone, Default, Debug)]
+#[serde(default)]
+pub struct SheetUnit {
+    pub player: u8,
+    /// Unit id and its name in the game data (`i18n::data_text` translates it).
+    pub id: String,
+    pub name: String,
+    pub count: Count,
+}
+
+/// The post-game statistics (`sim::Stats`) on their own: names and colours instead of indices into
+/// game data, so the statistics window shows them without the game (replay list, `TAG_STATS`).
+#[derive(Serialize, Deserialize, Clone, Default, Debug)]
+#[serde(default)]
+pub struct StatsSheet {
+    /// Game time they cover.
+    pub tick: u32,
+    pub players: Vec<SheetPlayer>,
+    pub total: Vec<Tally>,
+    /// Ticks between the points of `series`.
+    pub every: u32,
+    pub series: Vec<Vec<[f32; 2]>>,
+    pub units: Vec<SheetUnit>,
+}
+
+impl StatsSheet {
+    pub fn new(game: &Game, defs: &Defs) -> StatsSheet {
+        let pc = &defs.rules.player_colors;
+        let players = game
+            .players
+            .iter()
+            .map(|pl| {
+                let c = if pc.is_empty() { [1.0; 3] } else { pc[pl.color as usize % pc.len()] };
+                SheetPlayer { name: pl.name.clone(), rgb: [(c[0] * 255.0) as u8, (c[1] * 255.0) as u8, (c[2] * 255.0) as u8] }
+            })
+            .collect();
+        let units = game
+            .stats
+            .units
+            .iter()
+            .filter(|(k, _)| (k.1 as usize) < defs.units.len())
+            .map(|(&(p, d), c)| {
+                let u = defs.get(d);
+                SheetUnit { player: p, id: u.id.clone(), name: u.name.clone(), count: *c }
+            })
+            .collect();
+        StatsSheet { tick: game.tick, players, total: game.stats.total.clone(), every: STATS_EVERY, series: game.stats.series.clone(), units }
     }
 }
 
@@ -147,6 +211,8 @@ pub struct Recorder {
     end: u32,
     written: u32,
     done: bool,
+    /// The newest statistics (`stats`), written by `finish`.
+    sheet: Option<StatsSheet>,
 }
 
 impl Recorder {
@@ -176,7 +242,7 @@ impl Recorder {
         })()
         .map_err(|e| e.to_string())?;
         let t = start.state.game.tick;
-        Ok(Recorder { out: Some(out), path, tail: vec![], hashes: vec![], first: t, end: t, written: t, done: false })
+        Ok(Recorder { out: Some(out), path, tail: vec![], hashes: vec![], first: t, end: t, written: t, done: false, sheet: None })
     }
 
     /// The commands of `tick` (called for every tick, also those without commands).
@@ -198,6 +264,11 @@ impl Recorder {
         if tick > self.written {
             self.hashes.push((tick, hash));
         }
+    }
+
+    /// The game's statistics so far: the newest go into the file when it is finished.
+    pub fn stats(&mut self, sheet: StatsSheet) {
+        self.sheet = Some(sheet);
     }
 
     /// The game carries on from `tick` (a new host's state): what was recorded after it is dropped.
@@ -240,6 +311,11 @@ impl Recorder {
             return;
         }
         self.write(self.end);
+        if let (Some(out), Some(sheet)) = (self.out.as_mut(), self.sheet.take()) {
+            if let Ok(b) = serde_json::to_vec(&sheet) {
+                let _ = write_frame(out, TAG_STATS, &b);
+            }
+        }
         if let Some(out) = self.out.as_mut() {
             let end = End { tick: self.end, winner };
             if let Ok(b) = bincode::serialize(&end) {
@@ -270,6 +346,8 @@ pub struct Summary {
     /// It has an end frame (else the game was cut off: crash, closed window).
     pub finished: bool,
     pub size: u64,
+    /// It holds post-game statistics (`stats`).
+    pub has_stats: bool,
 }
 
 impl Summary {
@@ -309,7 +387,7 @@ pub fn summary(path: &Path) -> std::io::Result<Summary> {
     let mut b = vec![0u8; len as usize];
     r.read_exact(&mut b)?;
     let info: ReplayInfo = bincode::deserialize(&b).map_err(|e| bad(&e.to_string()))?;
-    let (mut ticks, mut winner, mut finished) = (0, None, false);
+    let (mut ticks, mut winner, mut finished, mut has_stats) = (0, None, false, false);
     let mut pos = r.stream_position()?;
     while let Some((len, tag)) = read_head(&mut r)? {
         pos += 5;
@@ -333,12 +411,35 @@ pub fn summary(path: &Path) -> std::io::Result<Summary> {
                 }
             }
             _ => {
+                has_stats |= tag == TAG_STATS;
                 r.seek(SeekFrom::Start(pos + len as u64))?;
             }
         }
         pos += len as u64;
     }
-    Ok(Summary { path: path.to_path_buf(), info, ticks, winner, finished, size })
+    Ok(Summary { path: path.to_path_buf(), info, ticks, winner, finished, size, has_stats })
+}
+
+/// The newest statistics a replay holds (any version or format: only the frames are read).
+pub fn stats(path: &Path) -> Result<StatsSheet, String> {
+    let data = std::fs::read(path).map_err(|e| e.to_string())?;
+    if data.len() < 8 || &data[..8] != MAGIC {
+        return Err("not a replay".into());
+    }
+    let (mut at, mut last) = (8usize, None);
+    while at + 5 <= data.len() {
+        let len = u32::from_le_bytes([data[at], data[at + 1], data[at + 2], data[at + 3]]) as usize;
+        let tag = data[at + 4];
+        at += 5;
+        if at + len > data.len() {
+            break;
+        }
+        if tag == TAG_STATS {
+            last = Some(&data[at..at + len]);
+        }
+        at += len;
+    }
+    serde_json::from_slice(last.ok_or("no statistics")?).map_err(|e| e.to_string())
 }
 
 /// Every replay in `dir`, newest first.
@@ -530,10 +631,17 @@ mod tests {
         let s = summary(&rec.path).unwrap();
         assert!(!s.finished && s.ticks >= 1000 - TAIL * 3 && s.ticks <= 1000);
         rec.rewind(990);
+        let mut sheet = StatsSheet { tick: 990, every: STATS_EVERY, ..Default::default() };
+        sheet.players.push(SheetPlayer { name: "A".into(), rgb: [1, 2, 3] });
+        sheet.units.push(SheetUnit { player: 0, id: "tank".into(), name: "Tank".into(), count: Count { built: 4, killed: 1, lost: 2 } });
+        rec.stats(sheet);
         rec.finish(Some(1));
+        let back = stats(&rec.path).unwrap();
+        assert_eq!((back.tick, back.players[0].rgb, back.units[0].count.built), (990, [1, 2, 3], 4));
         let path = rec.path.clone();
         let s = &list(&dir)[0];
         assert_eq!((s.ticks, s.winner, s.finished, s.info.players[0].name.as_str(), s.info.map.as_str()), (990, Some(1), true, "A", "Some map"));
+        assert!(s.has_stats);
         let l = load(&path).unwrap();
         assert_eq!(l.end, 990);
         assert_eq!(l.turns.len(), 990 / 7);

@@ -560,6 +560,7 @@ pub const STATS_EVERY: u32 = 100;
 
 /// One player's resource flow over the whole game (cumulative).
 #[derive(Clone, Copy, Serialize, Deserialize, Default, Debug)]
+#[serde(default)]
 pub struct Tally {
     /// Produced by extractors and generators.
     pub mass_in: f64,
@@ -577,6 +578,7 @@ pub struct Tally {
 
 /// Units of one type a player built, destroyed (of the enemy's) and lost.
 #[derive(Clone, Copy, Serialize, Deserialize, Default, Debug)]
+#[serde(default)]
 pub struct Count {
     pub built: u32,
     pub killed: u32,

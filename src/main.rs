@@ -801,12 +801,15 @@ struct ReplayList {
     selected: Option<usize>,
     /// The delete button was pressed once: the next press deletes.
     confirm: bool,
+    /// The statistics window: the sheet shown (with the game's name), and its state.
+    stats: Option<(replay::StatsSheet, String)>,
+    stats_ui: view::stats::StatsUi,
 }
 
 impl ReplayList {
     fn new() -> ReplayList {
         let items = replay::list(&replay::dir());
-        ReplayList { selected: (!items.is_empty()).then_some(0), items, confirm: false }
+        ReplayList { selected: (!items.is_empty()).then_some(0), items, confirm: false, stats: None, stats_ui: Default::default() }
     }
 }
 
@@ -923,6 +926,23 @@ fn replays_ui(ui: &mut egui::Ui, l: &mut ReplayList, message: &str, width: f32, 
                 }
             }
         }
+        let has = sel.map_or(false, |k| l.items[k].has_stats);
+        let b = ui.add_enabled(has, egui::Button::new(tr!("replays.stats")).min_size(egui::vec2(150.0, 38.0)));
+        if b.clicked() {
+            if let Some(k) = sel {
+                let r = &l.items[k];
+                match replay::stats(&r.path) {
+                    Ok(sheet) => {
+                        l.stats = Some((sheet, format!("{} - {}", r.info.map, replay_age(r.info.date))));
+                        l.stats_ui.open = true;
+                    }
+                    Err(e) => warn!("replay statistics {}: {e}", r.path.display()),
+                }
+            }
+        }
+        if sel.is_some() && !has {
+            b.on_disabled_hover_text(tr!("replays.no_stats_tip"));
+        }
         if ui.add(egui::Button::new(tr!("replays.refresh")).min_size(egui::vec2(120.0, 38.0))).clicked() {
             *l = ReplayList::new();
         }
@@ -939,6 +959,14 @@ fn replays_ui(ui: &mut egui::Ui, l: &mut ReplayList, message: &str, width: f32, 
     if !message.is_empty() {
         ui.add_space(8.0);
         ui.colored_label(Color32::from_rgb(255, 120, 105), message);
+    }
+    if let Some((sheet, title)) = &l.stats {
+        let ctx = ui.ctx().clone();
+        let esc = ctx.input(|i| i.key_pressed(egui::Key::Escape));
+        view::stats::stats_window(&ctx, &mut l.stats_ui, sheet, title, esc);
+        if !l.stats_ui.open {
+            l.stats = None;
+        }
     }
     act
 }
@@ -1508,6 +1536,7 @@ fn session_frame(world: &mut World) {
                         rec.push(*tick, cmds.iter().map(|(p, _, c)| (*p, c.clone())).collect());
                         if tick % replay::HASH_EVERY == 0 {
                             rec.hash(*tick, state_hash(&make_snapshot(world)));
+                            rec.stats(replay::StatsSheet::new(world.resource::<Game>(), world.resource::<Defs>()));
                         }
                     }
                     if !remote.is_empty() {
@@ -1658,8 +1687,12 @@ fn session_frame(world: &mut World) {
                         for (t, c) in sim.log.drain(..) {
                             rec.push(t, c);
                         }
+                        let hashed = !sim.log_hashes.is_empty();
                         for (t, h) in sim.log_hashes.drain(..) {
                             rec.hash(t, h);
+                        }
+                        if hashed {
+                            rec.stats(replay::StatsSheet::new(world.resource::<Game>(), world.resource::<Defs>()));
                         }
                     } else {
                         sim.log.clear();
@@ -1726,6 +1759,9 @@ fn session_frame(world: &mut World) {
     if let Some(msg) = over {
         if let Screen::Game(s) = &mut app.screen {
             if let Some(rec) = s.rec.as_mut() {
+                if let (Some(g), Some(d)) = (world.get_resource::<Game>(), world.get_resource::<Defs>()) {
+                    rec.stats(replay::StatsSheet::new(g, d));
+                }
                 rec.finish(world.get_resource::<Game>().and_then(|g| g.winner));
             }
         }
