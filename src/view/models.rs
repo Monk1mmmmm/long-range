@@ -368,17 +368,8 @@ fn read_anim(a: gltf::Animation, kind: AnimKind, blob: &[u8], parts: &[ModelPart
     Some(Arc::new(anim))
 }
 
-/// Model textures, at most 512 texels a side on cards under the texture budget (`settings::texture_cap`, at
-/// every detail level): a quarter of the memory, the difference hard to see at RTS zoom.
 fn read_rgba(rel: &str) -> Option<image::RgbaImage> {
-    let img = image::open(asset_root().join(rel)).ok()?.into_rgba8();
-    const SMALL: u32 = 512;
-    if crate::settings::texture_cap().is_some() && img.width().max(img.height()) > SMALL {
-        let k = SMALL as f32 / img.width().max(img.height()) as f32;
-        let (w, h) = (((img.width() as f32 * k) as u32).max(1), ((img.height() as f32 * k) as u32).max(1));
-        return Some(image::imageops::resize(&img, w, h, image::imageops::FilterType::Triangle));
-    }
-    Some(img)
+    Some(image::open(asset_root().join(rel)).ok()?.into_rgba8())
 }
 
 fn to_image(img: &image::RgbaImage, srgb: bool) -> Image {
@@ -1317,7 +1308,7 @@ impl ModelCache {
     }
 
     /// Highest worn copy a model may show (`WEAR_STAGES`). Buildings only: Ultra building detail keeps all
-    /// stages, High one (battered), lower levels none; under the texture budget none below Ultra. Units never
+    /// stages, High one (battered), lower levels none. Units never
     /// get worn copies (one baked set per owner colour and stage was most of the video memory), their damage
     /// shows on the HUD and as the flat sooty paint of `flat_mat`.
     pub fn wear_limit(&self, defs: &Defs, def: DefId) -> u8 {
@@ -1326,7 +1317,7 @@ impl ModelCache {
         }
         match self.detail {
             d if d >= 3 => WEAR_STAGES - 1,
-            2 if crate::settings::texture_cap().is_none() => 1,
+            2 => 1,
             _ => 0,
         }
     }
