@@ -2638,25 +2638,34 @@ pub fn ui_system(mut p: UiParams) -> Result {
     }
     // Ctrl+Shift: how much mass lies around, summed per spot.
     if ctrl && shift && !matches!(view.mode, Mode::Place(_)) {
+        // Spots lump together the further the camera is: the bucket side grows with its distance
+        // (12 units close up, ~5 % of the distance when zoomed out), so the icons never pile up.
+        let side = (view.cam_dist * 0.05).max(12.0);
         let mut piles: HashMap<(i32, i32), (f32, V2)> = HashMap::new();
         // Rocks count too (trees hold mostly energy).
         let rocks = features.list.iter().filter(|f| f.left > 0.0).filter_map(|f| defs.rules.features.get(f.def as usize).map(|d| (f.pos, d.mass * f.left))).filter(|r| r.1 >= 1.0);
         for (pos, mass) in wrecks.iter().map(|w| (w.1, w.2)).chain(rocks) {
-            let e = piles.entry(((pos.x / 12.0) as i32, (pos.y / 12.0) as i32)).or_insert((0.0, v2(0.0, 0.0)));
+            let e = piles.entry(((pos.x / side).floor() as i32, (pos.y / side).floor() as i32)).or_insert((0.0, v2(0.0, 0.0)));
             e.0 += mass;
             e.1 = e.1 + pos * mass;
         }
+        // Small ones first, so the big piles are drawn on top.
+        let mut piles: Vec<(f32, V2)> = piles.into_values().collect();
+        piles.sort_by(|a, b| a.0.total_cmp(&b.0));
         let tex = p.assets.order_icons(&ctx);
-        for (mass, at) in piles.values() {
+        for (mass, at) in &piles {
             let pos = *at * (1.0 / mass.max(0.001));
             if let Some((sp, _)) = w2s(view, pos.at(map.h(pos) + 1.0)) {
+                // The more mass at the spot, the bigger the icon (about 1x at 50, 1.7x at 1000, 2.4x at 10000).
+                let k = (0.75 + (1.0 + mass / 150.0).ln() * 0.34).clamp(0.9, 3.0);
                 let t = format!("{mass:.0}");
-                let wd = t.len() as f32 * 7.5 + 24.0;
-                bg.rect_filled(egui::Rect::from_center_size(sp, egui::vec2(wd, 18.0)), 4.0, rgba(0, 0, 0, 170));
+                let (fs, h) = (13.0 * k, 18.0 * k);
+                let wd = t.len() as f32 * 7.5 * k + 24.0 * k;
+                bg.rect_filled(egui::Rect::from_center_size(sp, egui::vec2(wd, h)), 4.0 * k, rgba(0, 0, 0, 170));
                 if let Some(tx) = tex.get("mass") {
-                    bg.image(tx.id(), egui::Rect::from_center_size(Pos2::new(sp.x - wd * 0.5 + 10.0, sp.y), egui::vec2(14.0, 14.0)), UV, rgba(190, 215, 240, 255));
+                    bg.image(tx.id(), egui::Rect::from_center_size(Pos2::new(sp.x - wd * 0.5 + 10.0 * k, sp.y), egui::vec2(14.0 * k, 14.0 * k)), UV, rgba(190, 215, 240, 255));
                 }
-                bg.text(Pos2::new(sp.x + 8.0, sp.y), Align2::CENTER_CENTER, t, FontId::proportional(13.0), rgba(210, 230, 250, 255));
+                bg.text(Pos2::new(sp.x + 8.0 * k, sp.y), Align2::CENTER_CENTER, t, FontId::proportional(fs), rgba(210, 230, 250, 255));
             }
         }
     }
