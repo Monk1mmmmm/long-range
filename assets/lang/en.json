@@ -204,6 +204,8 @@
     "delete": "Delete",
     "delete_confirm": "Really delete?",
     "refresh": "Refresh",
+    "stats": "Statistics",
+    "no_stats_tip": "This replay holds no statistics: it was recorded before replays kept them.",
     "load_failed": "Could not open the replay: {}"
   },
   "settings": {
