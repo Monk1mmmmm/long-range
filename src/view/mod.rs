@@ -104,6 +104,9 @@ pub struct ViewState {
     pub mmb_last: Option<Vec2>,
     pub last_tick: u32,
     pub tick_time: f64,
+    /// Smoothed real time between new states (one tick at normal speed, less when the game runs
+    /// faster): the interpolation spreads each step over it.
+    pub tick_span: f64,
     pub settings_open: bool,
     /// Post-game statistics window (`stats`): open, tab (0 economy, 1 units), unit table metric (0 built, 1 killed, 2 lost).
     pub stats_open: bool,
@@ -174,6 +177,11 @@ pub fn load_preset() -> u8 {
 }
 
 impl ViewState {
+    /// How far the view is from the previous state to the newest one (0-1) at time `now`.
+    pub fn tick_alpha(&self, now: f64) -> f32 {
+        ((now - self.tick_time) / self.tick_span.max(1e-3)).clamp(0.0, 1.0) as f32
+    }
+
     pub fn new(me: u8, start: V2) -> ViewState {
         ViewState {
             me,
@@ -205,6 +213,7 @@ impl ViewState {
             mmb_last: None,
             last_tick: u32::MAX,
             tick_time: 0.0,
+            tick_span: DT as f64,
             settings_open: false,
             stats_open: false,
             stats_tab: 0,
@@ -325,7 +334,10 @@ fn tick_sync(mut view: ResMut<ViewState>, game: Res<Game>, time: Res<Time>, mut 
         return;
     }
     view.last_tick = game.tick;
-    view.tick_time = time.elapsed_secs_f64();
+    let now = time.elapsed_secs_f64();
+    let gap = (now - view.tick_time).clamp(1.0 / 240.0, DT as f64);
+    view.tick_span = view.tick_span * 0.7 + gap * 0.3;
+    view.tick_time = now;
     for (b, mut i) in &mut q {
         i.prev = i.cur;
         i.cur = (b.pos, b.y, b.yaw);
@@ -658,7 +670,7 @@ fn unit_transforms(
     settings: Res<crate::settings::Settings>,
     mut q: Query<(&Unit, &Intel, &mut Interp, &mut Transform, &mut Visibility, Has<Hosted>, Option<&UnderConstruction>)>,
 ) {
-    let alpha = (((time.elapsed_secs_f64() - view.tick_time) / DT as f64) as f32).clamp(0.0, 1.0);
+    let alpha = view.tick_alpha(time.elapsed_secs_f64());
     let team = game.team_of(view.me);
     let reveal = intel::reveal(&game, view.me);
     for (u, intel, mut i, mut t, mut vis, hosted, uc) in &mut q {

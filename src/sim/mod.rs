@@ -1298,8 +1298,15 @@ pub fn fall_yaw(fall: u8) -> f32 {
 pub fn sight_block<'a>(features: &'a Features, wrecks: &WreckList, mounds: &[(V2, f32, f32)], buildings: impl Iterator<Item = (u32, DefId, V2)>, defs: &Defs, map: &MapData) -> crate::map::SightBlock<'a> {
     use std::borrow::Cow;
     let mut h: Cow<'a, [f32]> = Cow::Borrowed(&[]);
+    // A bound of `h` per `TOP_BLOCK` block (`SightBlock::tall`): raised with every cell set below.
+    let mut tall = vec![0.0f32; map.top_len()];
     if defs.rules.sight_blocked_by_reclaimables && features.sight.len() == map.cells() {
         h = Cow::Borrowed(&features.sight[..]);
+        if features.sight_tall.len() == tall.len() {
+            tall.copy_from_slice(&features.sight_tall);
+        } else {
+            tall.clear();
+        }
         if !wrecks.0.is_empty() || !mounds.is_empty() {
             let mut v = features.sight.clone();
             for w in &wrecks.0 {
@@ -1312,6 +1319,9 @@ pub fn sight_block<'a>(features: &'a Features, wrecks: &WreckList, mounds: &[(V2
                 if map.inside(cx, cy) {
                     let c = map.idx(cx, cy);
                     v[c] = v[c].max(wh);
+                    if let Some(t) = tall.get_mut(map.top_index(cx as usize, cy as usize)) {
+                        *t = t.max(wh);
+                    }
                 }
             }
             // A rubble mound is an object too: every cell under it blocks sight at the mound's height there.
@@ -1325,7 +1335,11 @@ pub fn sight_block<'a>(features: &'a Features, wrecks: &WreckList, mounds: &[(V2
                         }
                         let p = v2((cx as f32 + 0.5) * CELL, (cy as f32 + 0.5) * CELL);
                         let k = map.idx(cx, cy);
-                        v[k] = v[k].max(mound_add(r, mh, p.dist(c)));
+                        let mh = mound_add(r, mh, p.dist(c));
+                        v[k] = v[k].max(mh);
+                        if let Some(t) = tall.get_mut(map.top_index(cx as usize, cy as usize)) {
+                            *t = t.max(mh);
+                        }
                     }
                 }
             }
@@ -1353,12 +1367,15 @@ pub fn sight_block<'a>(features: &'a Features, wrecks: &WreckList, mounds: &[(V2
                         let c = map.idx(x, y);
                         hv[c] = hv[c].max(d.height());
                         id[c] = uid;
+                        if let Some(t) = tall.get_mut(map.top_index(x as usize, y as usize)) {
+                            *t = t.max(d.height());
+                        }
                     }
                 }
             }
         }
     }
-    crate::map::SightBlock { h, id }
+    crate::map::SightBlock { h, id, tall }
 }
 
 /// Size of a cell of the features' spatial grid, in world units.
@@ -1385,6 +1402,9 @@ pub struct Features {
     pub version: u64,
     /// Per map cell: height of the tallest standing feature (blocks sight, see `sight_block`).
     pub sight: Vec<f32>,
+    /// Per `map::TOP_BLOCK` block: the tallest of `sight` at the start. Features only fall or go,
+    /// and one coming back is as tall as before, so `sight` never exceeds it (`SightBlock::tall`).
+    sight_tall: Vec<f32>,
     grid: Vec<Vec<u32>>,
     /// Grid cells across and deep.
     gn: usize,
@@ -1413,6 +1433,13 @@ impl Features {
                 if let Some(s) = f.sight.get_mut(cell as usize) {
                     *s = s.max(height);
                 }
+            }
+        }
+        f.sight_tall = vec![0.0; map.top_len()];
+        for cy in 0..map.ny {
+            for cx in 0..map.nx {
+                let t = &mut f.sight_tall[map.top_index(cx, cy)];
+                *t = t.max(f.sight[cy * map.nx + cx]);
             }
         }
         f
@@ -2267,6 +2294,63 @@ pub fn join_game(world: &mut World, mut map: MapData, s: &Snapshot) {
     world.insert_resource(Limbo::default());
     restore(world, s);
     flush_limbo(world);
+}
+
+/// A world of its own for the simulation going on in `world`, which keeps its copy for the view
+/// (`mirror` brings it up to date): the same state, data and map, set up the way a client joining
+/// the game is (so it simulates exactly as `world` would), with its own `SimTick` schedule. The
+/// host's AIs and turn log move over: only the world that simulates has them.
+pub fn fork_world(world: &mut World) -> World {
+    world.flush();
+    let snap = make_snapshot(world);
+    let mut map = world.resource::<MapData>().clone();
+    if let Some(g) = world.get_resource::<Ground>() {
+        map.heights = g.base.clone();
+    }
+    let mut w = World::new();
+    w.insert_resource(world.resource::<Defs>().clone());
+    w.init_resource::<systems::RadarLosCache>();
+    join_game(&mut w, map, &snap);
+    if let Some(a) = world.remove_resource::<crate::ai::Ais>() {
+        w.insert_resource(a);
+    }
+    if let Some(t) = world.remove_resource::<TurnLog>() {
+        w.insert_resource(t);
+    }
+    if world.contains_resource::<systems::SimProfile>() {
+        w.insert_resource(systems::SimProfile::default());
+    }
+    let mut s = Schedule::new(SimTick);
+    s.set_executor(bevy::ecs::schedule::SingleThreadedExecutor::new());
+    systems::add_to(&mut s);
+    w.add_schedule(s);
+    w
+}
+
+/// Brings the view's copy of the game (`view`) up to the state of the world that simulates it
+/// (`sim`, made by `fork_world`): units, shells, wrecks, terrain, trees, the game, plus the visual
+/// events of the ticks since the last time and what the view reads that is not state (wreck list,
+/// tick timings).
+pub fn mirror(view: &mut World, sim: &mut World) {
+    let snap = make_snapshot(sim);
+    restore(view, &snap);
+    flush_limbo(view);
+    let fx = sim.get_resource_mut::<FxLog>().map(|mut f| std::mem::take(&mut f.pending)).unwrap_or_default();
+    if let Some(mut f) = view.get_resource_mut::<FxLog>() {
+        f.pending.extend(fx);
+    }
+    let mut q = view.query::<&Wreck>();
+    let rows: Vec<WreckRow> = q.iter(view).filter(|w| !w.falling).map(|w| (w.id, w.pos, w.mass, w.def, w.piece, w.revive_at, w.heap)).collect();
+    if let Some(mut list) = view.get_resource_mut::<WreckList>() {
+        list.0 = rows;
+        list.finish();
+    }
+    if let Some(mut p) = sim.get_resource_mut::<systems::SimProfile>() {
+        let ran = std::mem::take(&mut *p);
+        if let Some(mut mine) = view.get_resource_mut::<systems::SimProfile>() {
+            mine.add(&ran);
+        }
+    }
 }
 
 /// Registers the simulation schedule and its systems.

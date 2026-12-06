@@ -124,7 +124,7 @@ pub fn projectile_visuals(
         };
         commands.entity(e).insert((Mesh3d(assets.shell.clone()), MeshMaterial3d(mat.clone()), Transform::from_translation(p.pos.v()).with_scale(scale), Visibility::Hidden, NotShadowCaster, ProjVisual { trail: 0.0, base: scale, mat, far: false }));
     }
-    let alpha = (((time.elapsed_secs_f64() - view.tick_time) / DT as f64) as f32).clamp(0.0, 1.0);
+    let alpha = view.tick_alpha(time.elapsed_secs_f64());
     for (p, mut t, mut vis, mut pv, mut mat) in &mut q {
         let vel = p.vel.v();
         let pos = p.pos.v() - vel * (DT * (1.0 - alpha));
