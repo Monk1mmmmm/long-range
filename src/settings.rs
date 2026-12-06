@@ -648,6 +648,7 @@ pub fn apply_ui_scale(settings: Res<Settings>, mut contexts: bevy_egui::EguiCont
 pub fn apply_settings(
     mut settings: ResMut<Settings>,
     adapter: Option<Res<bevy::render::renderer::RenderAdapterInfo>>,
+    device: Option<Res<bevy::render::renderer::RenderDevice>>,
     mut probed: Local<bool>,
     mut commands: Commands,
     cameras: Query<(Entity, &Msaa, Has<bevy::anti_alias::fxaa::Fxaa>), With<MainCamera>>,
@@ -658,6 +659,9 @@ pub fn apply_settings(
         if let Some(a) = adapter {
             *probed = true;
             probe_vram(&a.name);
+            let bc = device.is_some_and(|d| d.features().contains(bevy::render::render_resource::WgpuFeatures::TEXTURE_COMPRESSION_BC)) && std::env::var_os("LR_NOBC").is_none();
+            BLOCK_COMPRESSION.store(bc, std::sync::atomic::Ordering::Relaxed);
+            info!("block-compressed textures: {}", if bc { "on" } else { "off" });
         }
     }
     if vram_cap().is_some() && settings.ultra_levels() {
@@ -700,6 +704,19 @@ static VRAM_MB: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new
 /// reflection pass, the big ultra tree meshes and the shadow maps together ran a GT 730 out of memory
 /// (the device was lost, then "Buffer ... is invalid" and a panic). `LR_NOVRAMCAP=1` switches the cap off.
 pub const ULTRA_MIN_VRAM_MB: u64 = 3000;
+
+/// The graphics card reads block-compressed textures (BC1-BC5; every desktop card does, `view::models::texture`).
+/// `LR_NOBC=1` switches it off.
+static BLOCK_COMPRESSION: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn block_compression() -> bool {
+    BLOCK_COMPRESSION.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+#[cfg(test)]
+pub fn set_block_compression(on: bool) {
+    BLOCK_COMPRESSION.store(on, std::sync::atomic::Ordering::Relaxed);
+}
 
 pub fn vram_mb() -> Option<u64> {
     Some(VRAM_MB.load(std::sync::atomic::Ordering::Relaxed)).filter(|&m| m > 0)
