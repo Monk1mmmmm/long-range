@@ -469,14 +469,11 @@ fn to_image(img: &image::RgbaImage, srgb: bool) -> Image {
     )
 }
 
-/// Same image with a full mipmap chain and anisotropic filtering: far buildings no longer shimmer
-/// and close ones stay sharp at a slant (`Settings::building_detail` high).
-pub(super) fn to_image_mips(img: &image::RgbaImage, srgb: bool) -> Image {
-    use bevy::image::{ImageFilterMode, ImageSampler, ImageSamplerDescriptor};
+/// Every level of the mipmap chain of `img` (box filter), the picture itself first.
+fn mip_chain(img: &image::RgbaImage) -> Vec<(u32, u32, Vec<u8>)> {
     let (mut w, mut h) = img.dimensions();
-    let mut data = img.as_raw().clone();
     let mut cur = img.as_raw().clone();
-    let mut levels = 1;
+    let mut out = vec![(w, h, cur.clone())];
     while w > 1 || h > 1 {
         let (nw, nh) = ((w / 2).max(1), (h / 2).max(1));
         let mut next = vec![0u8; (nw * nh * 4) as usize];
@@ -492,21 +489,80 @@ pub(super) fn to_image_mips(img: &image::RgbaImage, srgb: bool) -> Image {
                 }
             }
         }
-        data.extend_from_slice(&next);
+        out.push((nw, nh, next.clone()));
         cur = next;
         (w, h) = (nw, nh);
-        levels += 1;
     }
-    let mut im = to_image(img, srgb);
-    im.data = Some(data);
-    im.texture_descriptor.mip_level_count = levels;
-    im.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
+    out
+}
+
+/// Mipmapped, anisotropic sampling for the textures of buildings and units.
+fn mip_sampler() -> bevy::image::ImageSampler {
+    use bevy::image::{ImageFilterMode, ImageSampler, ImageSamplerDescriptor};
+    ImageSampler::Descriptor(ImageSamplerDescriptor {
         mag_filter: ImageFilterMode::Linear,
         min_filter: ImageFilterMode::Linear,
         mipmap_filter: ImageFilterMode::Linear,
         anisotropy_clamp: 8,
         ..default()
-    });
+    })
+}
+
+/// Same image with a full mipmap chain and anisotropic filtering: far buildings no longer shimmer
+/// and close ones stay sharp at a slant (`Settings::building_detail` high).
+pub(super) fn to_image_mips(img: &image::RgbaImage, srgb: bool) -> Image {
+    let chain = mip_chain(img);
+    let mut im = to_image(img, srgb);
+    im.data = Some(chain.iter().flat_map(|(_, _, d)| d.iter().copied()).collect());
+    im.texture_descriptor.mip_level_count = chain.len() as u32;
+    im.sampler = mip_sampler();
+    im
+}
+
+/// How a texture is block-compressed (`texture`): what it holds decides the format.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Pack {
+    /// Opaque colour (alpha forced to 255): 4 bits a texel, an eighth of RGBA.
+    Colour,
+    /// Colour and alpha: 8 bits a texel, a quarter of RGBA.
+    ColourAlpha,
+    /// Two channels (red, green; a normal map's x and y, the shader works z out): 8 bits a texel.
+    TwoChannel,
+}
+
+/// A texture in video memory: block-compressed (BC1 / BC3 / BC5) when the card can (`settings::block_compression`)
+/// and the picture's sides are multiples of 4, plain RGBA otherwise; with a mipmap chain when `mips`.
+/// Every model texture goes through here: the compressed ones take a quarter to an eighth of the memory, and
+/// the colour hardly changes at RTS zoom.
+pub(super) fn texture(img: &image::RgbaImage, srgb: bool, mips: bool, pack: Pack) -> Image {
+    use texpresso::{Algorithm, Format, Params};
+    let (w, h) = img.dimensions();
+    if !crate::settings::block_compression() || w % 4 != 0 || h % 4 != 0 {
+        return if mips { to_image_mips(img, srgb) } else { to_image(img, srgb) };
+    }
+    let (format, fmt) = match pack {
+        Pack::Colour => (if srgb { TextureFormat::Bc1RgbaUnormSrgb } else { TextureFormat::Bc1RgbaUnorm }, Format::Bc1),
+        Pack::ColourAlpha => (if srgb { TextureFormat::Bc3RgbaUnormSrgb } else { TextureFormat::Bc3RgbaUnorm }, Format::Bc3),
+        Pack::TwoChannel => (TextureFormat::Bc5RgUnorm, Format::Bc5),
+    };
+    let chain = if mips { mip_chain(img) } else { vec![(w, h, img.as_raw().clone())] };
+    // Weighing red, green and blue alike keeps the colour of dark texels, which the mod's textures are made of.
+    // The picture itself is fitted with the slow, careful search; its smaller levels (a third of the work) with the fast one.
+    let params = |level: usize| Params { algorithm: if level == 0 { Algorithm::ClusterFit } else { Algorithm::RangeFit }, weights: texpresso::COLOUR_WEIGHTS_UNIFORM, weigh_colour_by_alpha: false };
+    let mut data = Vec::new();
+    for (level, (lw, lh, mut px)) in chain.iter().cloned().enumerate() {
+        if pack == Pack::Colour {
+            px.chunks_exact_mut(4).for_each(|p| p[3] = 255);
+        }
+        let at = data.len();
+        data.resize(at + fmt.compressed_size(lw as usize, lh as usize), 0);
+        fmt.compress(&px, lw as usize, lh as usize, params(level), &mut data[at..]);
+    }
+    let mut im = Image::new(Extent3d { width: w, height: h, depth_or_array_layers: 1 }, TextureDimension::D2, data, format, RenderAssetUsages::default());
+    im.texture_descriptor.mip_level_count = chain.len() as u32;
+    if mips {
+        im.sampler = mip_sampler();
+    }
     im
 }
 
@@ -1457,8 +1513,18 @@ impl ModelCache {
             let r = self.roofs_of(defs, def, low, &albedo, parts, meshes);
             (roof_ref, wall_ref) = (r.roof_ref, r.wall_ref);
             let r = &self.roofs[&(def, low)];
+            // Alpha: 0 = plaster, 128..255 = roof, rising with how much of a coloured tile the texel is
+            // (`unit.wesl`: the roof paint covers exactly those). The weight is worked out here, from the texels
+            // before block compression: its chroma noise would paint slate roofs in blotches.
+            let brightness = defs.get(def).model.brightness;
             for (px, m) in albedo.pixels_mut().zip(r.mask.iter()) {
-                px[3] = *m;
+                px[3] = if *m == 255 {
+                    let c = [px[0] as f32 / 255.0 * brightness, px[1] as f32 / 255.0 * brightness, px[2] as f32 / 255.0 * brightness];
+                    let t = ((saturation(c) - 0.12) / 0.06).clamp(0.0, 1.0);
+                    (128.0 + 127.0 * t * t * (3.0 - 2.0 * t)).round() as u8
+                } else {
+                    0
+                };
             }
         } else {
             let w = albedo.width();
@@ -1467,7 +1533,7 @@ impl ModelCache {
             }
         }
         let set = TexSet {
-            albedo: images.add(if high { to_image_mips(&albedo, false) } else { to_image(&albedo, false) }),
+            albedo: images.add(texture(&albedo, false, high, Pack::ColourAlpha)),
             roof_alpha,
             roof_ref,
             wall_ref,
@@ -1487,7 +1553,7 @@ impl ModelCache {
         let vehicle = !d.is_structure() && !d.is_infantry();
         // Buildings: only texels on walls can be windows (slate roofs are blue-grey too).
         let surfaces = if d.is_structure() { self.roofs_of(defs, def, low, &albedo, parts, meshes).mask.clone() } else { vec![] };
-        let h = images.add(to_image_mips(&gloss_map(&albedo, vehicle, &surfaces), false));
+        let h = images.add(texture(&gloss_map(&albedo, vehicle, &surfaces), false, true, Pack::Colour));
         self.gloss.insert((def, low, high), h.clone());
         Some(h)
     }
@@ -1543,7 +1609,7 @@ impl ModelCache {
         let normal = if low {
             None
         } else {
-            self.normals.entry((def, high)).or_insert_with(|| md.normal.as_deref().and_then(read_rgba).map(|n| images.add(if high { to_image_mips(&n, false) } else { to_image(&n, false) }))).clone()
+            self.normals.entry((def, high)).or_insert_with(|| md.normal.as_deref().and_then(read_rgba).map(|n| images.add(texture(&n, false, high, Pack::TwoChannel)))).clone()
         };
         let base = StandardMaterial {
             base_color: if set.is_some() { Color::WHITE } else { Color::srgb(rgb[0], rgb[1], rgb[2]) },
@@ -1742,7 +1808,7 @@ impl ModelCache {
                     px[j] = (px[j] as f32 * k * t).clamp(0.0, 255.0) as u8;
                 }
             }
-            images.add(to_image_mips(&a, true))
+            images.add(texture(&a, true, true, Pack::Colour))
         });
         let m = materials.add(StandardMaterial {
             base_color: Color::srgb(0.85, 0.8, 0.76),
@@ -1761,7 +1827,7 @@ impl ModelCache {
         if let Some(m) = self.wreck.get(&(def, low)) {
             return m.clone();
         }
-        let tex = defs.get(def).model.paths(low).1.map(|s| s.as_str()).and_then(read_rgba).map(|a| images.add(to_image(&a, true)));
+        let tex = defs.get(def).model.paths(low).1.map(|s| s.as_str()).and_then(read_rgba).map(|a| images.add(texture(&a, true, false, Pack::Colour)));
         let m = materials.add(StandardMaterial { base_color: Color::srgb(0.55, 0.45, 0.4), base_color_texture: tex, perceptual_roughness: 0.95, ..default() });
         self.wreck.insert((def, low), m.clone());
         m
@@ -2260,6 +2326,44 @@ pub fn spawn_model_dim(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Block-compressed model textures: the right size for the whole mipmap chain, and the picture comes back
+    /// close to the original.
+    #[test]
+    fn compressed_textures_keep_the_picture() {
+        use texpresso::Format;
+        crate::settings::set_block_compression(true);
+        let rgba = |name: &str| image::open(asset_root().join("models").join(name)).unwrap().into_rgba8();
+        for (name, pack, fmt, max_err) in [("civ_house1_albedo.png", Pack::ColourAlpha, Format::Bc3, 14.0), ("bastion_albedo.png", Pack::Colour, Format::Bc1, 14.0), ("bastion_normal.png", Pack::TwoChannel, Format::Bc5, 8.0)] {
+            let img = rgba(name);
+            let started = std::time::Instant::now();
+            let tex = texture(&img, false, true, pack);
+            let took = started.elapsed();
+            let (w, h) = img.dimensions();
+            let levels = mip_chain(&img);
+            let want: usize = levels.iter().map(|(lw, lh, _)| fmt.compressed_size(*lw as usize, *lh as usize)).sum();
+            let data = tex.data.as_ref().unwrap();
+            assert_eq!(data.len(), want, "{name}");
+            assert_eq!(tex.texture_descriptor.mip_level_count as usize, levels.len());
+            // Decode the top level and compare.
+            let mut out = vec![0u8; (w * h * 4) as usize];
+            fmt.decompress(&data[..fmt.compressed_size(w as usize, h as usize)], w as usize, h as usize, &mut out);
+            let channels = if pack == Pack::TwoChannel { 2 } else { 3 };
+            let mut err = 0.0f64;
+            for (a, b) in img.as_raw().chunks_exact(4).zip(out.chunks_exact(4)) {
+                for c in 0..channels {
+                    err += (a[c] as f64 - b[c] as f64).abs();
+                }
+            }
+            let mean = err / (w * h) as f64 / channels as f64;
+            println!("{name}: {:?} {} KiB (plain {} KiB), mean error {mean:.2} of 255, {took:?}", tex.texture_descriptor.format, data.len() / 1024, levels.iter().map(|l| l.2.len()).sum::<usize>() / 1024);
+            assert!(mean < max_err, "{name}: mean error {mean}");
+        }
+        // Not a multiple of 4 on a side: stays plain.
+        let odd = image::RgbaImage::from_pixel(30, 30, image::Rgba([10, 20, 30, 255]));
+        assert_eq!(texture(&odd, false, true, Pack::ColourAlpha).texture_descriptor.format, TextureFormat::Rgba8Unorm);
+        crate::settings::set_block_compression(false);
+    }
 
     /// Building models get skirts (their ground-level walls carried down), with valid indices.
     #[test]

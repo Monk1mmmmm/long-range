@@ -24,6 +24,7 @@ flate2 = "1"
 zstd = { version = "0.13", default-features = false }
 sha1_smol = "1"
 image = { version = "0.25", default-features = false, features = ["png"] }
+texpresso = { version = "2", default-features = false, features = ["rayon"] }
 
 # build.rs: the Windows program icon (res/longrange.rc).
 [build-dependencies]

@@ -146,10 +146,12 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
             // Models made for a theme keep their own materials; only a little tint.
             c = c * vec3<f32>(0.94 + 0.12 * lattice(1, 0, sd), 0.94 + 0.12 * lattice(2, 0, sd), 0.94 + 0.12 * lattice(3, 0, sd));
         } else {
-            let roofy = select(0.0, sstep(0.7, 0.95, t.a), (flags & F_ROOF_ALPHA) != 0u);
+            // Roof map (alpha): 0 plaster, 128..255 roof, the upper half = how much of it is coloured tile.
+            let roofy = select(0.0, sstep(0.25, 0.4, t.a), (flags & F_ROOF_ALPHA) != 0u);
+            let tile = select(0.0, clamp((t.a - 0.5) * 2.0, 0.0, 1.0), (flags & F_ROOF_ALPHA) != 0u);
             let paint_roof = c + (params.roof.rgb * l / params.roof.w - c) * 0.9;
             let paint_wall = c + (params.wall.rgb * l / params.wall.w - c) * 0.85;
-            let roof_w = sstep(0.12, 0.18, sat);
+            let roof_w = select(sstep(0.12, 0.18, sat), tile, (flags & F_ROOF_ALPHA) != 0u);
             let wall_w = sstep(0.45, 0.55, l) * (1.0 - sstep(0.27, 0.33, sat));
             let on_roof = mix(c, paint_roof, roof_w);
             let on_wall = mix(c, paint_wall, wall_w);
