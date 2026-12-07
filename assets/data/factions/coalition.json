@@ -2311,6 +2311,7 @@
    "tier": 3,
    "hp": 680,
    "armor": "MediumTank",
+   "radar": 120,
    "cost": {
     "mass": 620,
     "energy": 6000,
