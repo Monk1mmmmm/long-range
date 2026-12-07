@@ -14,6 +14,7 @@ use longrange::netplay::{ClientSim, HostSim};
 use longrange::replay::{self, Playback, Recorder, ReplayInfo, ReplayStart};
 use longrange::sim::*;
 use longrange::sim::Command;
+use longrange::simrun::SimRun;
 use longrange::view::{self, bench::Bench, terrain::MainCamera, LocalCommands, ViewState};
 
 const SIZES: [(usize, &str); 3] = [(192, tx!("lobby.size_small")), (256, tx!("lobby.size_medium")), (384, tx!("lobby.size_large"))];
@@ -77,7 +78,7 @@ struct HostLobby {
     reveal_props: bool,
     /// Infantry capture enemy buildings other than factories (`Game.infantry_capture`).
     infantry_capture: bool,
-    /// Infantry dig trenches under themselves (`Game.dig_in`, off by default).
+    /// Infantry dig trenches under themselves (`Game.dig_in`, on by default; no lobby checkbox).
     dig_in: bool,
     /// Every player gets the game speed slider (`Game.speed_control`, off by default).
     speed_control: bool,
@@ -216,9 +217,10 @@ impl HostLobby {
         if self.infantry_capture {
             t += &tr!("lobby.summary_infantry_capture", tr!("lobby.yes"));
         }
-        if self.dig_in {
-            t += &tr!("lobby.summary_dig_in", tr!("lobby.yes"));
-        }
+        // Infantry dig-in is always on now, so the summary does not list it (lobby checkbox below).
+        // if self.dig_in {
+        //     t += &tr!("lobby.summary_dig_in", tr!("lobby.yes"));
+        // }
         if self.speed_control {
             t += &tr!("lobby.summary_speed_control", tr!("lobby.yes"));
         }
@@ -433,7 +435,9 @@ enum Role {
     /// `away`: players whose connection broke (or who are expected back after this machine took
     /// over as host). `quiet`: seconds since each connection was last heard from. `ai_reclaim`:
     /// the lobby's AI option, passed on to whoever takes over next.
-    Host { host: Host, remote: Vec<(u32, u8)>, sim: HostSim, away: Away, quiet: Vec<(u32, f32)>, ai_reclaim: bool },
+    /// `run`: the simulation on its own thread (`sim_thread`; none: it runs in the app's world, as
+    /// for the benchmark). `idle`: seconds of frames that went by while it was busy.
+    Host { host: Host, remote: Vec<(u32, u8)>, sim: HostSim, away: Away, quiet: Vec<(u32, f32)>, ai_reclaim: bool, run: Option<SimRun>, idle: f32 },
     /// `heard`: seconds since the last frame from the host. `rejoin`: the connection being made
     /// again, to the same host or to the player taking over. `skip`: players who could not take
     /// over. `verify`: reconnected to the same host, its full state has not come yet (a host that
@@ -443,13 +447,20 @@ enum Role {
     Replay(Box<ReplayRun>),
 }
 
-/// A replay being watched (`replay::Playback` plus the controls' state).
+/// A replay being watched: the controls' state. Its `replay::Playback` is a resource of the world that
+/// simulates it: the simulation thread's (`run`, as a host's), or the app's world without one.
 struct ReplayRun {
-    pb: Playback,
+    /// The replay's first and last tick, and where it first differed from the recording.
+    first: u32,
+    end: u32,
+    desync: Option<u32>,
     speed: f32,
     paused: bool,
     /// Jumping to this tick.
     seek: Option<u32>,
+    run: Option<SimRun>,
+    /// Frame time that passed while the simulation thread was busy.
+    idle: f32,
 }
 
 /// A host that sends nothing for this long (turns arrive ten times a second, pongs every
@@ -558,7 +569,8 @@ fn take_over(world: &mut World, sim: &mut ClientSim, me: u8, name: &str) -> Resu
     let list: Vec<(u8, f32)> = sim.peers.iter().map(|p| p.0).filter(|&p| p != me).map(|p| (p, REJOIN_WAIT_SECS)).collect();
     host.set_away(list.len() as u8);
     let away = Away { pause: !list.is_empty(), list };
-    Ok(Role::Host { host, remote: vec![], sim: hsim, away, quiet: vec![], ai_reclaim: sim.ai_reclaim })
+    let run = sim_thread(world);
+    Ok(Role::Host { host, remote: vec![], sim: hsim, away, quiet: vec![], ai_reclaim: sim.ai_reclaim, run, idle: 0.0 })
 }
 
 /// Tells every client who would take over if this host left.
@@ -584,6 +596,71 @@ fn welcome(world: &mut World, host: &Host, remote: &mut Vec<(u32, u8)>, quiet: &
     }
     if speed != 1.0 {
         host.send_msg(id, &S2C::Speed(speed));
+    }
+}
+
+/// The host's simulation on a thread of its own (`simrun`), with the app's world kept as the view's
+/// copy. None without a view (headless tests), for the benchmark (it times the ticks in the frame)
+/// and with `LR_SIMTHREAD=0`.
+fn sim_thread(world: &mut World) -> Option<SimRun> {
+    if !world.contains_resource::<ViewState>() || world.contains_resource::<Bench>() || std::env::var("LR_SIMTHREAD").is_ok_and(|v| v == "0") {
+        return None;
+    }
+    Some(SimRun::new(fork_world(world)))
+}
+
+/// What a batch of ticks on the simulation thread left behind (a resource of the simulation world
+/// until the session collects it): the host's scheduler, each tick's turn with the replay's state
+/// fingerprint when one is due, and the ticks it had no time for.
+#[derive(Resource)]
+struct Ran {
+    sim: HostSim,
+    turns: Vec<(S2C, Option<(u64, replay::StatsSheet)>)>,
+    left: u32,
+}
+
+/// Most wall time a batch of ticks on the simulation thread runs for before the view gets the state
+/// (at a high game speed; at normal speed a batch is the one tick due).
+const BATCH_SECS: f32 = 0.05;
+
+/// Runs up to `n` host ticks on `w`, the first with `cmds`, until `stop` says to stop.
+fn host_ticks(w: &mut World, sim: &mut HostSim, cmds: Vec<(u8, Command)>, n: u32, hashing: bool, rec: bool, mut stop: impl FnMut(&mut World) -> bool) -> (Vec<(S2C, Option<(u64, replay::StatsSheet)>)>, u32) {
+    let mut cmds = Some(cmds);
+    let mut turns = vec![];
+    for k in 0..n {
+        if k > 0 && stop(w) {
+            return (turns, n - k);
+        }
+        let turn = sim.tick(w, cmds.take().unwrap_or_default(), hashing);
+        let hash = match &turn {
+            // The fingerprint and the post-game statistics (so a replay that ends early still has them).
+            S2C::Turn { tick, .. } if rec && tick % replay::HASH_EVERY == 0 => Some((
+                state_hash(&make_snapshot(w)),
+                replay::StatsSheet::new(w.resource::<Game>(), w.resource::<Defs>()),
+            )),
+            _ => None,
+        };
+        turns.push((turn, hash));
+    }
+    (turns, 0)
+}
+
+/// A host tick's turn goes to the clients and into the replay (with the state fingerprint `hash`).
+fn deliver(host: &Host, remote: &[(u32, u8)], rec: Option<&mut Recorder>, turn: &S2C, hash: Option<(u64, replay::StatsSheet)>) {
+    if let (Some(rec), S2C::Turn { tick, cmds }) = (rec, turn) {
+        rec.push(*tick, cmds.iter().map(|(p, _, c)| (*p, c.clone())).collect());
+        if let Some((h, sheet)) = hash {
+            rec.hash(*tick, h);
+            rec.stats(sheet);
+        }
+    }
+    if !remote.is_empty() {
+        if let Ok(data) = bincode::serialize(turn) {
+            let f = frame(TAG_MSG, data);
+            for (conn, _) in remote {
+                host.send(*conn, &f);
+            }
+        }
     }
 }
 
@@ -628,8 +705,17 @@ fn start_replay(world: &mut World, path: &std::path::Path, base: &Defs) -> Resul
     }
     world.insert_resource(if defs.hash == base.hash { base.clone() } else { defs });
     let pb = Playback::begin(world, l);
+    let (first, end) = (pb.first, pb.end);
     view::start_view(world, OBSERVER, true);
-    Ok(Session { role: Role::Replay(Box::new(ReplayRun { pb, speed: 1.0, paused: false, seek: None })), acc: 0.0, paused: None, held: vec![], speed_sent: 1.0, rec: None })
+    let mut run = sim_thread(world);
+    match run.as_mut() {
+        Some(r) => r.world().insert_resource(pb),
+        None => world.insert_resource(pb),
+    }
+    // LR_SPEED: the speed it starts at (as the slider sets it, x0.25-x32).
+    let speed = std::env::var("LR_SPEED").ok().and_then(|s| s.parse::<f32>().ok()).unwrap_or(1.0).clamp(0.25, 32.0);
+    let r = ReplayRun { first, end, desync: None, speed, paused: false, seek: None, run, idle: 0.0 };
+    Ok(Session { role: Role::Replay(Box::new(r)), acc: 0.0, paused: None, held: vec![], speed_sent: 1.0, rec: None })
 }
 
 /// The preset editor: a preset is a named copy of the game data that can be changed freely.
@@ -801,12 +887,15 @@ struct ReplayList {
     selected: Option<usize>,
     /// The delete button was pressed once: the next press deletes.
     confirm: bool,
+    /// The statistics window: the sheet shown (with the game's name), and its state.
+    stats: Option<(replay::StatsSheet, String)>,
+    stats_ui: view::stats::StatsUi,
 }
 
 impl ReplayList {
     fn new() -> ReplayList {
         let items = replay::list(&replay::dir());
-        ReplayList { selected: (!items.is_empty()).then_some(0), items, confirm: false }
+        ReplayList { selected: (!items.is_empty()).then_some(0), items, confirm: false, stats: None, stats_ui: Default::default() }
     }
 }
 
@@ -923,6 +1012,23 @@ fn replays_ui(ui: &mut egui::Ui, l: &mut ReplayList, message: &str, width: f32, 
                 }
             }
         }
+        let has = sel.map_or(false, |k| l.items[k].has_stats);
+        let b = ui.add_enabled(has, egui::Button::new(tr!("replays.stats")).min_size(egui::vec2(150.0, 38.0)));
+        if b.clicked() {
+            if let Some(k) = sel {
+                let r = &l.items[k];
+                match replay::stats(&r.path) {
+                    Ok(sheet) => {
+                        l.stats = Some((sheet, format!("{} - {}", r.info.map, replay_age(r.info.date))));
+                        l.stats_ui.open = true;
+                    }
+                    Err(e) => warn!("replay statistics {}: {e}", r.path.display()),
+                }
+            }
+        }
+        if sel.is_some() && !has {
+            b.on_disabled_hover_text(tr!("replays.no_stats_tip"));
+        }
         if ui.add(egui::Button::new(tr!("replays.refresh")).min_size(egui::vec2(120.0, 38.0))).clicked() {
             *l = ReplayList::new();
         }
@@ -939,6 +1045,14 @@ fn replays_ui(ui: &mut egui::Ui, l: &mut ReplayList, message: &str, width: f32, 
     if !message.is_empty() {
         ui.add_space(8.0);
         ui.colored_label(Color32::from_rgb(255, 120, 105), message);
+    }
+    if let Some((sheet, title)) = &l.stats {
+        let ctx = ui.ctx().clone();
+        let esc = ctx.input(|i| i.key_pressed(egui::Key::Escape));
+        view::stats::stats_window(&ctx, &mut l.stats_ui, sheet, title, esc);
+        if !l.stats_ui.open {
+            l.stats = None;
+        }
     }
     act
 }
@@ -1010,7 +1124,7 @@ fn new_lobby(name: &str, defs: &Defs) -> Result<HostLobby, String> {
         tab: 0,
         reveal_props: true,
         infantry_capture: true,
-        dig_in: false,
+        dig_in: true,
         speed_control: false,
         eco_public: false,
         rubble_blocks: defs.rules.rubble_blocks_paths,
@@ -1138,27 +1252,90 @@ fn start_game(world: &mut World, mut l: HostLobby) -> Result<Session, String> {
     l.host.set_started("");
     view::start_view(world, me, true);
     let quiet = remote.iter().map(|r| (r.0, 0.0)).collect();
-    Ok(Session { role: Role::Host { host: l.host, remote, sim, away: Away::default(), quiet, ai_reclaim }, acc: 0.0, paused: None, held: vec![], speed_sent: 1.0, rec })
+    let run = sim_thread(world);
+    Ok(Session { role: Role::Host { host: l.host, remote, sim, away: Away::default(), quiet, ai_reclaim, run, idle: 0.0 }, acc: 0.0, paused: None, held: vec![], speed_sent: 1.0, rec })
+}
+
+/// Most wall time a batch of a replay's jump runs for on the simulation thread.
+const SEEK_BATCH_SECS: f32 = 0.25;
+
+/// What a batch of replay ticks on the simulation thread left behind: how many ticks it played.
+#[derive(Resource)]
+struct Played(u32);
+
+/// Plays the replay on `w` (its `Playback` resource): to tick `seek` (quietly, going back to a kept
+/// state first when it lies behind), otherwise up to `n` ticks; before each tick `stop` may end it.
+/// Returns the ticks played.
+fn replay_ticks(w: &mut World, seek: Option<u32>, n: u32, stop: impl Fn() -> bool) -> u32 {
+    w.resource_scope(|w, mut pb: Mut<Playback>| {
+        let mut played = 0;
+        if let Some(t) = seek {
+            pb.rewind(w, t);
+            while Playback::tick(w) < t && !stop() {
+                pb.step(w, true);
+                played += 1;
+            }
+        } else {
+            while played < n && Playback::tick(w) < pb.end && !stop() {
+                pb.step(w, false);
+                played += 1;
+            }
+        }
+        played
+    })
 }
 
 /// One frame of a replay: plays on at its speed, jumps where the time line asks, and keeps the
-/// HUD's replay bar up to date.
-fn replay_update(world: &mut World, r: &mut ReplayRun, acc: &mut f32, toggle: bool) {
+/// HUD's replay bar up to date. With the simulation thread (`r.run`), the ticks run there in
+/// batches as a host's do, and the view gets the state (`mirror`) once a batch is done; `busy`: one
+/// still runs, so this frame only draws.
+fn replay_update(world: &mut World, r: &mut ReplayRun, acc: &mut f32, toggle: bool, busy: bool) {
     // Simulation time per frame is limited, so a fast speed in a big game slows down instead of freezing.
     const BUDGET: std::time::Duration = std::time::Duration::from_millis(40);
-    let dt = world.resource::<Time>().delta_secs().min(0.25);
+    if busy {
+        return;
+    }
+    let dt = world.resource::<Time>().delta_secs().min(0.25) + std::mem::take(&mut r.idle);
+    // The batch the simulation thread finished: the view gets its state.
+    if let Some(run) = r.run.as_mut() {
+        if let Some(Played(n)) = run.world().remove_resource::<Played>() {
+            mirror(world, run.world());
+            *acc -= n as f32 * DT;
+            if *acc > DT * 3.0 {
+                *acc = 0.0;
+            }
+        }
+    }
+    // The simulation world: the thread's (home now) or the app's.
+    macro_rules! sw {
+        () => {
+            match r.run.as_mut() {
+                Some(run) => run.world(),
+                None => &mut *world,
+            }
+        };
+    }
+    let tick = Playback::tick(sw!());
+    r.desync = sw!().resource::<Playback>().desync;
+    if r.seek.is_some_and(|t| tick >= t) {
+        r.seek = None;
+    }
+    if r.seek.is_none() && !r.paused && tick >= r.end {
+        r.paused = true;
+        *acc = 0.0;
+    }
     if toggle {
         r.paused = !r.paused;
         // Play at the end: from the start again.
-        if !r.paused && Playback::tick(world) >= r.pb.end {
-            r.seek = Some(r.pb.first);
+        if !r.paused && tick >= r.end {
+            r.seek = Some(r.first);
         }
     }
     let mut vision = None;
     if let Some(mut v) = world.get_resource_mut::<ViewState>() {
         if let Some(bar) = v.replay.as_mut() {
             if let Some(t) = bar.want_seek.take() {
-                r.seek = Some(t);
+                r.seek = Some(t.clamp(r.first, r.end));
             }
             if let Some(sp) = bar.want_speed.take() {
                 r.speed = sp;
@@ -1177,43 +1354,53 @@ fn replay_update(world: &mut World, r: &mut ReplayRun, acc: &mut f32, toggle: bo
         world.insert_resource(view::intel::IntelMemory::default());
         world.insert_resource(view::intel::FogGrid::new(n));
     }
-    let clock = std::time::Instant::now();
-    if let Some(t) = r.seek {
-        let t = t.clamp(r.pb.first, r.pb.end);
-        r.pb.rewind(world, t);
-        while Playback::tick(world) < t && clock.elapsed() < BUDGET {
-            r.pb.step(world, true);
-        }
-        if Playback::tick(world) >= t {
-            r.seek = None;
-        }
+    let seek = r.seek;
+    let mut n = 0;
+    if seek.is_some() {
         *acc = 0.0;
     } else if !r.paused {
         *acc += dt * r.speed;
-        while *acc >= DT && Playback::tick(world) < r.pb.end && clock.elapsed() < BUDGET {
-            *acc -= DT;
-            r.pb.step(world, false);
-        }
-        if *acc > DT * 3.0 {
-            *acc = 0.0;
-        }
-        if Playback::tick(world) >= r.pb.end {
-            r.paused = true;
-            *acc = 0.0;
+        n = (*acc / DT).floor().max(0.0) as u32;
+    }
+    if seek.is_some() || n > 0 {
+        match r.run.as_mut() {
+            Some(run) => run.launch(move |w, stop| {
+                // A jump shows nothing on the way, so its batches may run longer (fewer pauses
+                // waiting for a frame to collect them).
+                let secs = if seek.is_some() { SEEK_BATCH_SECS } else { BATCH_SECS };
+                let clock = std::time::Instant::now();
+                let played = replay_ticks(w, seek, n, || stop.load(std::sync::atomic::Ordering::Relaxed) || clock.elapsed().as_secs_f32() > secs);
+                w.insert_resource(Played(played));
+            }),
+            None => {
+                let clock = std::time::Instant::now();
+                let played = replay_ticks(world, seek, n, || clock.elapsed() >= BUDGET);
+                *acc -= played as f32 * DT;
+                if *acc > DT * 3.0 {
+                    *acc = 0.0;
+                }
+                flush_limbo(world);
+            }
         }
     }
-    flush_limbo(world);
-    let tick = Playback::tick(world);
+    // The view's tick: what was played up to the last batch done.
+    let tick = world.resource::<Game>().tick;
+    if r.run.is_none() {
+        r.desync = world.resource::<Playback>().desync;
+        if r.seek.is_some_and(|t| tick >= t) {
+            r.seek = None;
+        }
+    }
     if let Some(mut v) = world.get_resource_mut::<ViewState>() {
         v.paused = r.paused.then_some(OBSERVER);
         let bar = v.replay.get_or_insert_with(Default::default);
         bar.tick = tick;
-        bar.first = r.pb.first;
-        bar.end = r.pb.end;
+        bar.first = r.first;
+        bar.end = r.end;
         bar.speed = r.speed;
         bar.paused = r.paused;
         bar.seeking = r.seek.is_some();
-        bar.desync = r.pb.desync;
+        bar.desync = r.desync;
     }
 }
 
@@ -1223,6 +1410,7 @@ fn leave_game(world: &mut World) {
     world.remove_resource::<Ais>();
     world.remove_resource::<ClientAi>();
     world.remove_resource::<TurnLog>();
+    world.remove_resource::<Playback>();
 }
 
 /// Runs the simulation once per frame before rendering: the host at its own pace, a client
@@ -1258,14 +1446,60 @@ fn session_frame(world: &mut World) {
     let mut quitting = false;
     if let Screen::Game(s) = &mut app.screen {
         let me = world.get_resource::<ViewState>().map_or(0, |v| v.me);
-        let local: Vec<Command> = world.get_resource_mut::<LocalCommands>().map(|mut c| c.0.drain(..).collect()).unwrap_or_default();
-        let toggle = world.get_resource_mut::<ViewState>().map_or(false, |mut v| std::mem::take(&mut v.pause_toggle));
+        // The host's simulation thread is still busy with its ticks: this frame only draws (the
+        // commands, pause clicks and marks wait for the next frame that finds it done).
+        let busy = match &mut s.role {
+            Role::Host { run: Some(run), idle, .. } => {
+                let busy = !run.ready();
+                if busy {
+                    *idle += world.resource::<Time>().delta_secs().min(0.25);
+                }
+                busy
+            }
+            Role::Replay(r) => {
+                let busy = r.run.as_mut().is_some_and(|run| !run.ready());
+                if busy {
+                    r.idle += world.resource::<Time>().delta_secs().min(0.25);
+                }
+                busy
+            }
+            _ => false,
+        };
+        let local: Vec<Command> = if busy { vec![] } else { world.get_resource_mut::<LocalCommands>().map(|mut c| c.0.drain(..).collect()).unwrap_or_default() };
+        let toggle = !busy && world.get_resource_mut::<ViewState>().map_or(false, |mut v| std::mem::take(&mut v.pause_toggle));
         // Pings and drawings: the local player's go out, the others' are shown (`view::marks`).
-        let my_marks: Vec<Mark> = world.get_resource_mut::<view::marks::Marks>().map(|mut m| std::mem::take(&mut m.out)).unwrap_or_default();
+        let my_marks: Vec<Mark> = if busy { vec![] } else { world.get_resource_mut::<view::marks::Marks>().map(|mut m| std::mem::take(&mut m.out)).unwrap_or_default() };
         let mut heard_marks: Vec<(u8, Mark)> = vec![];
         match &mut s.role {
-            Role::Host { host, remote, sim, away, quiet, ai_reclaim } => {
-                let dt = world.resource::<Time>().delta_secs().min(0.25);
+            Role::Host { host, remote, sim, away, quiet, ai_reclaim, run, idle } => 'host: {
+                if busy {
+                    break 'host;
+                }
+                let dt = world.resource::<Time>().delta_secs().min(0.25) + std::mem::take(idle);
+                // The simulation world: on the simulation thread's run, home now, or the app's world.
+                macro_rules! sw {
+                    () => {
+                        match run.as_mut() {
+                            Some(r) => r.world(),
+                            None => &mut *world,
+                        }
+                    };
+                }
+                // The ticks the simulation thread ran since the last frame: the turns go out (in
+                // order, before anything this frame adds), and the view gets the new state.
+                if let Some(r) = run.as_mut() {
+                    if let Some(ran) = r.world().remove_resource::<Ran>() {
+                        *sim = ran.sim;
+                        s.acc += ran.left as f32 * DT;
+                        let ticked = !ran.turns.is_empty();
+                        for (turn, hash) in ran.turns {
+                            deliver(host, remote, s.rec.as_mut(), &turn, hash);
+                        }
+                        if ticked {
+                            mirror(world, r.world());
+                        }
+                    }
+                }
                 let mut cmds: Vec<(u8, Command)> = std::mem::take(&mut s.held);
                 if me != OBSERVER {
                     cmds.extend(local.into_iter().map(|c| (me, c)));
@@ -1297,7 +1531,7 @@ fn session_frame(world: &mut World) {
                     match ev {
                         HostEvent::Msg(id, C2S::Cmd { tick, seq, cmd }) => {
                             if let Some((_, p)) = remote.iter().find(|r| r.0 == id && r.1 != OBSERVER) {
-                                sim.command(world, *p, tick, seq, cmd);
+                                sim.command(sw!(), *p, tick, seq, cmd);
                             }
                         }
                         HostEvent::Msg(id, C2S::Ping(t)) => host.send_msg(id, &S2C::Pong(t)),
@@ -1321,11 +1555,11 @@ fn session_frame(world: &mut World) {
                         }
                         HostEvent::Msg(id, C2S::Hash { tick, hash }) => {
                             if let Some((_, p)) = remote.iter().find(|r| r.0 == id) {
-                                let now = world.resource::<Game>().tick;
+                                let now = sw!().resource::<Game>().tick;
                                 if !sim.matches(tick, hash) && sim.repair_due(id, tick, now) {
                                     // That machine computed something else: hand it our state.
                                     warn!("player {p} diverged at tick {tick}; sending the full state");
-                                    if let Ok(data) = bincode::serialize(&make_snapshot(world)) {
+                                    if let Ok(data) = bincode::serialize(&make_snapshot(sw!())) {
                                         host.send(id, &frame(TAG_SNAP, data));
                                     }
                                 }
@@ -1348,7 +1582,7 @@ fn session_frame(world: &mut World) {
                                     host.kick(conn);
                                 }
                                 info!("player {player} reconnected");
-                                welcome(world, host, remote, quiet, s.paused, s.speed_sent, id, player);
+                                welcome(sw!(), host, remote, quiet, s.paused, s.speed_sent, id, player);
                                 peers_changed = true;
                             } else {
                                 host.send_msg(id, &S2C::Kicked(tx!("connection.kicked_not_in_game").into()));
@@ -1367,7 +1601,7 @@ fn session_frame(world: &mut World) {
                                     let defs = world.resource::<Defs>();
                                     let data = (data_hash != defs.hash).then(|| data_for_others(defs));
                                     host.send_msg(id, &S2C::Start { map: start_map(world), you: player, data });
-                                    welcome(world, host, remote, quiet, s.paused, s.speed_sent, id, player);
+                                    welcome(sw!(), host, remote, quiet, s.paused, s.speed_sent, id, player);
                                     peers_changed = true;
                                 }
                                 None => host.send_msg(id, &S2C::Kicked(tx!("connection.kicked_started").into())),
@@ -1494,33 +1728,43 @@ fn session_frame(world: &mut World) {
                 }
                 let mut n = 0;
                 while s.acc >= DT && n < cap {
-                    if ff && std::time::Instant::now() > deadline {
-                        s.acc = 0.0;
-                        break;
-                    }
                     s.acc -= DT;
                     n += 1;
-                    let turn = sim.tick(world, std::mem::take(&mut cmds), !remote.is_empty());
-                    if ff {
-                        bench_ff_report(world);
-                    }
-                    if let (Some(rec), S2C::Turn { tick, cmds }) = (s.rec.as_mut(), &turn) {
-                        rec.push(*tick, cmds.iter().map(|(p, _, c)| (*p, c.clone())).collect());
-                        if tick % replay::HASH_EVERY == 0 {
-                            rec.hash(*tick, state_hash(&make_snapshot(world)));
-                        }
-                    }
-                    if !remote.is_empty() {
-                        if let Ok(data) = bincode::serialize(&turn) {
-                            let f = frame(TAG_MSG, data);
-                            for (conn, _) in remote.iter() {
-                                host.send(*conn, &f);
-                            }
-                        }
-                    }
                 }
                 if n == cap {
                     s.acc = 0.0;
+                }
+                let (hashing, rec) = (!remote.is_empty(), s.rec.is_some());
+                if n > 0 {
+                    let cmds = std::mem::take(&mut cmds);
+                    match run.as_mut() {
+                        // Off to the simulation thread; the next frame that finds it done sends the turns.
+                        Some(r) => {
+                            let mut hs = std::mem::take(sim);
+                            r.launch(move |w, stop| {
+                                let clock = std::time::Instant::now();
+                                let (turns, left) = host_ticks(w, &mut hs, cmds, n as u32, hashing, rec, |_| stop.load(std::sync::atomic::Ordering::Relaxed) || clock.elapsed().as_secs_f32() > BATCH_SECS);
+                                w.insert_resource(Ran { sim: hs, turns, left });
+                            });
+                        }
+                        None => {
+                            // The benchmark's fast-forward: a report after each tick, no more than 100 ms a frame.
+                            let (turns, left) = host_ticks(world, sim, cmds, n as u32, hashing, rec, |w| {
+                                if ff {
+                                    bench_ff_report(w);
+                                }
+                                ff && std::time::Instant::now() > deadline
+                            });
+                            if left > 0 {
+                                s.acc = 0.0;
+                            } else if ff {
+                                bench_ff_report(world);
+                            }
+                            for (turn, hash) in turns {
+                                deliver(host, remote, s.rec.as_mut(), &turn, hash);
+                            }
+                        }
+                    }
                 }
                 // Commands given while no tick was due wait for the next one, each still under its
                 // own player (a leaver's `Resign` must not become the host's).
@@ -1658,8 +1902,12 @@ fn session_frame(world: &mut World) {
                         for (t, c) in sim.log.drain(..) {
                             rec.push(t, c);
                         }
+                        let hashed = !sim.log_hashes.is_empty();
                         for (t, h) in sim.log_hashes.drain(..) {
                             rec.hash(t, h);
+                        }
+                        if hashed {
+                            rec.stats(replay::StatsSheet::new(world.resource::<Game>(), world.resource::<Defs>()));
                         }
                     } else {
                         sim.log.clear();
@@ -1703,7 +1951,7 @@ fn session_frame(world: &mut World) {
                     v.net_note = note;
                 }
             }
-            Role::Replay(r) => replay_update(world, r, &mut s.acc, toggle),
+            Role::Replay(r) => replay_update(world, r, &mut s.acc, toggle, busy),
         }
         view::marks::heard(world, heard_marks);
         if let Some(role) = promoted {
@@ -1726,6 +1974,9 @@ fn session_frame(world: &mut World) {
     if let Some(msg) = over {
         if let Screen::Game(s) = &mut app.screen {
             if let Some(rec) = s.rec.as_mut() {
+                if let (Some(g), Some(d)) = (world.get_resource::<Game>(), world.get_resource::<Defs>()) {
+                    rec.stats(replay::StatsSheet::new(g, d));
+                }
                 rec.finish(world.get_resource::<Game>().and_then(|g| g.winner));
             }
         }
@@ -2210,7 +2461,8 @@ fn menu_ui(world: &mut World) {
         playable.get((k + 1) % playable.len().max(1)).copied().unwrap_or(0) as u8
     };
     // LR_HOST=1 opens a host lobby at once (it starts with an AI once a player joined), LR_JOIN=<ip>
-    // joins that host at once: testing multiplayer without clicking through the menus.
+    // joins that host at once: testing multiplayer without clicking through the menus. LR_REPLAY=<file>
+    // watches that replay at once.
     static AUTO_NET: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
     if matches!(app.screen, Screen::Menu) && AUTO_NET.swap(false, std::sync::atomic::Ordering::Relaxed) {
         if std::env::var("LR_HOST").is_ok() {
@@ -2222,6 +2474,14 @@ fn menu_ui(world: &mut World) {
             match Client::connect(&addr, &app.name, defs.hash) {
                 Ok(client) => next = Some(Screen::ClientLobby(ClientLobby { client, info: None, pending: None, tex: None, have_map: None })),
                 Err(e) => app.message = e.to_string(),
+            }
+        } else if let Ok(path) = std::env::var("LR_REPLAY") {
+            match start_replay(world, std::path::Path::new(&path), &app.base_defs) {
+                Ok(s) => next = Some(Screen::Game(s)),
+                Err(e) => {
+                    restore_defs(world, &app.base_defs);
+                    app.message = tr!("replays.load_failed", e);
+                }
             }
         }
     }
@@ -2578,9 +2838,10 @@ fn menu_ui(world: &mut World) {
                                 if ui.checkbox(&mut l.infantry_capture, tr!("lobby.infantry_capture")).on_hover_text(tr!("lobby.infantry_capture_tip")).changed() {
                                     l.dirty = true;
                                 }
-                                if ui.checkbox(&mut l.dig_in, tr!("lobby.dig_in")).on_hover_text(tr!("lobby.dig_in_tip")).changed() {
-                                    l.dirty = true;
-                                }
+                                // Infantry dig-in is a default now: no checkbox (`HostLobby.dig_in` stays true).
+                                // if ui.checkbox(&mut l.dig_in, tr!("lobby.dig_in")).on_hover_text(tr!("lobby.dig_in_tip")).changed() {
+                                //     l.dirty = true;
+                                // }
                                 if ui.checkbox(&mut l.speed_control, tr!("lobby.speed_control")).on_hover_text(tr!("lobby.speed_control_tip")).changed() {
                                     l.dirty = true;
                                 }
@@ -2853,9 +3114,11 @@ fn menu_ui(world: &mut World) {
         let errors = world.get_resource::<RenderErrors>().map(|e| e.0.clone()).unwrap_or_default();
         let adapter = longrange::settings::adapter_line(world);
         let mut close = false;
-        egui::Window::new("settings").title_bar(false).resizable(false).anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0]).show(&ctx, |ui| {
-            egui::ScrollArea::vertical().max_height((screen.height() - 40.0).max(100.0)).auto_shrink([true, true]).show(ui, |ui| {
-                close = settings_ui(ui, &mut s, &started, &adapter, &errors, false);
+        egui::Window::new("settings").title_bar(false).resizable(false).frame(egui::Frame::NONE).anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0]).show(&ctx, |ui| {
+            longrange::theme::panel(ui, egui::Color32::from_rgba_unmultiplied(12, 16, 21, 240), |ui| {
+                egui::ScrollArea::vertical().max_height((screen.height() - 40.0).max(100.0)).auto_shrink([true, true]).show(ui, |ui| {
+                    close = settings_ui(ui, &mut s, &started, &adapter, &errors, false);
+                });
             });
         });
         if s != *world.resource::<Settings>() {
@@ -3087,7 +3350,8 @@ fn setup(mut commands: Commands) {
 
 /// Developer aid: `LR_SHOT=<file.png>,<game seconds>[,<unit id>[,<camera distance>]]` saves one
 /// screenshot of a running game and quits. With a unit id ("land_factory"), the local player's
-/// units of that type are selected first, so the selection panel is in the picture. A fifth field
+/// units of that type are selected first, so the selection panel is in the picture. `esc` or `settings`
+/// in that field opens the Esc menu or the settings window instead. A fifth field
 /// `shore` points the camera at a steep shore near the map centre (water checks), `x:z` at that point.
 #[allow(clippy::too_many_arguments)]
 fn dev_screenshot(mut commands: Commands, game: Option<Res<Game>>, view: Option<ResMut<ViewState>>, defs: Res<Defs>, units: Query<&Unit>, time: Res<Time>, map: Option<Res<MapData>>, mut state: Local<(u8, f32)>, mut exit: MessageWriter<AppExit>) {
@@ -3127,6 +3391,12 @@ fn dev_screenshot(mut commands: Commands, game: Option<Res<Game>>, view: Option<
         0 if game.tick as f32 * DT >= *at => {
             if let Some(d) = defs.id(select) {
                 view.sel = units.iter().filter(|u| u.owner == view.me && u.def == d).map(|u| u.id).collect();
+            }
+            // `esc` / `settings` open the in-game menu or its settings window instead of selecting.
+            match select.as_str() {
+                "esc" => view.menu_open = true,
+                "settings" => view.settings_open = true,
+                _ => {}
             }
             if *dist > 0.0 {
                 view.cam_dist = *dist;
@@ -3248,8 +3518,8 @@ fn selftest() {
     // The lobby options "infantry capture buildings" (on by default, LR_INFCAP=0: off) and
     // "rubble blocks paths" (from the data, LR_RUBBLE=0/1 overrides).
     world.resource_mut::<Game>().infantry_capture = std::env::var("LR_INFCAP").as_deref() != Ok("0");
-    // "Infantry dig in" (off by default, LR_DIGIN=1: on).
-    world.resource_mut::<Game>().dig_in = std::env::var("LR_DIGIN").as_deref() == Ok("1");
+    // "Infantry dig in" is on by default (no lobby checkbox; LR_DIGIN=0 switches it off).
+    world.resource_mut::<Game>().dig_in = std::env::var("LR_DIGIN").as_deref() != Ok("0");
     let rubble = std::env::var("LR_RUBBLE").map_or(world.resource::<Defs>().rules.rubble_blocks_paths, |v| v != "0");
     world.resource_mut::<Game>().rubble_blocks = rubble;
     // LR_WEATHER=rain (an id of `rules.weather`).
@@ -6765,6 +7035,28 @@ fn check_replay(defs: &Defs, map: &MapData, start: &Snapshot, turns: Vec<replay:
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// `--replaytest FILE.lrr`: plays a recorded replay to its end headless and checks it against the
+/// state fingerprints it holds (a game recorded by another version, or a simulation that is not
+/// deterministic, shows the first tick that differs).
+fn replaytest(path: &str) {
+    let l = replay::load(std::path::Path::new(path)).unwrap_or_else(|e| panic!("{path}: {e}"));
+    let (end, prints) = (l.end, l.hashes.len());
+    let mut app = headless(Defs::from_pack(l.start.pack.clone()).expect("replay data"));
+    let w = app.world_mut();
+    let mut pb = Playback::begin(w, l);
+    let clock = std::time::Instant::now();
+    while Playback::tick(w) < end && pb.desync.is_none() {
+        pb.step(w, false);
+    }
+    match pb.desync {
+        None => println!("replay OK: {end} ticks, {prints} fingerprints all equal ({:.1} s)", clock.elapsed().as_secs_f32()),
+        Some(t) => {
+            println!("replay differs from tick {t} on ({end} ticks, {prints} fingerprints)");
+            std::process::exit(1);
+        }
+    }
+}
+
 /// Developer aid: `--icons FILE.png` draws every strategic icon, order icon and mouse cursor
 /// (at 64 and 32 px) into one picture.
 fn icon_sheet(path: &str) {
@@ -6970,6 +7262,9 @@ fn main() {
     }
     if args.iter().any(|a| a == "--nettest") {
         return nettest();
+    }
+    if let Some(k) = args.iter().position(|a| a == "--replaytest") {
+        return replaytest(args.get(k + 1).map_or("", |s| s.as_str()));
     }
     if let Some(k) = args.iter().position(|a| a == "--ground") {
         // Every ground texture side by side, with its measured average colour.

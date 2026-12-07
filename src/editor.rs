@@ -14,7 +14,7 @@ use bevy_egui::{egui, EguiContexts, EguiPrimaryContextPass};
 use crate::data::{asset_root, DefId, Defs};
 use crate::i18n::tr;
 use crate::map::*;
-use crate::view::models::{spawn_model, ModelCache};
+use crate::view::models::{spawn_model, ModelCache, UnitMaterial};
 use crate::data::FeatureClass;
 use crate::view::flora::{rebuild_flora, spawn_flora, FloraChunks, FloraView};
 use crate::view::terrain::{spawn_scene, update_chunks, GameScene, GroundSnap, MainCamera, TerrainChunk, WaterPlane};
@@ -504,7 +504,7 @@ fn paint_features(map: &mut MapData, defs: &Defs, rng: &mut Rng, paint: Paint, s
 }
 
 #[allow(clippy::too_many_arguments)]
-fn rebuild(commands: &mut Commands, ed: &mut Editor, map: &mut MapData, defs: &Defs, old: &Query<Entity, With<GameScene>>, cache: &mut ModelCache, meshes: &mut Assets<Mesh>, materials: &mut Assets<StandardMaterial>, images: &mut Assets<Image>, flora: &mut FloraView) {
+fn rebuild(commands: &mut Commands, ed: &mut Editor, map: &mut MapData, defs: &Defs, old: &Query<Entity, With<GameScene>>, cache: &mut ModelCache, meshes: &mut Assets<Mesh>, materials: &mut Assets<StandardMaterial>, umats: &mut Assets<UnitMaterial>, images: &mut Assets<Image>, flora: &mut FloraView) {
     for e in old.iter() {
         commands.entity(e).despawn();
     }
@@ -526,7 +526,7 @@ fn rebuild(commands: &mut Commands, ed: &mut Editor, map: &mut MapData, defs: &D
                 (k as u8, defs.rules.player_colors[k % defs.rules.player_colors.len()])
             }
         };
-        let root = spawn_model(commands, cache, defs, d, ci, rgb, false, None, meshes, images, materials);
+        let root = spawn_model(commands, cache, defs, d, ci, rgb, false, None, meshes, images, materials, umats);
         let h = map.h(p.pos);
         commands.spawn((Transform::from_translation(p.pos.at(h)).with_rotation(yaw_quat(p.yaw)), Visibility::Visible, GroundSnap(0.0), GameScene)).add_child(root);
     }
@@ -545,7 +545,7 @@ fn editor_ui(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut images: ResMut<Assets<Image>>,
-    (keys, buttons): (Res<ButtonInput<KeyCode>>, Res<ButtonInput<MouseButton>>),
+    (keys, buttons, mut umats): (Res<ButtonInput<KeyCode>>, Res<ButtonInput<MouseButton>>, ResMut<Assets<UnitMaterial>>),
     mut wheel: MessageReader<MouseWheel>,
     time: Res<Time>,
     mut gizmos: Gizmos,
@@ -1042,7 +1042,7 @@ fn editor_ui(
     }
     // Only structural changes (new map, load, objects, deposits) respawn the scene.
     if full_rebuild || ed.dirty {
-        rebuild(&mut commands, ed, map, &defs, &old, &mut cache, &mut meshes, &mut materials, &mut images, &mut flora);
+        rebuild(&mut commands, ed, map, &defs, &old, &mut cache, &mut meshes, &mut materials, &mut umats, &mut images, &mut flora);
     } else {
         flora.cam = camera.iter().next().map(|t| t.translation);
         flora.frustum = frusta.iter().next().copied();
@@ -1330,6 +1330,7 @@ pub fn run() {
         }).set(crate::settings::render_plugin(&crate::settings::Settings::load())).set(crate::settings::log_plugin()))
         .add_plugins(bevy_egui::EguiPlugin::default())
         .add_plugins(SurfacePlugin)
+        .add_plugins(crate::view::models::ModelPlugin)
         .add_plugins(crate::view::water::WaterPlugin)
         // Nothing uses Bevy's fixed timestep (see main.rs).
         .insert_resource(Time::<bevy::time::Fixed>::from_seconds(1.0))
@@ -1370,7 +1371,7 @@ pub fn run() {
         .add_systems(Startup, setup)
         .insert_resource(crate::settings::Settings::load())
         .add_systems(EguiPrimaryContextPass, (crate::settings::apply_ui_scale, crate::theme::apply_theme, editor_ui))
-        .add_systems(Update, (crate::view::terrain::map_edge_sync, crate::view::sky::sky_sync));
+        .add_systems(Update, (crate::view::terrain::map_edge_sync, crate::view::sky::sky_sync, crate::view::flora::lod_gate));
     crate::settings::tolerate_render_errors(&mut app);
     crate::settings::add_window_icon(&mut app);
     crate::settings::gl_window_display(&mut app);

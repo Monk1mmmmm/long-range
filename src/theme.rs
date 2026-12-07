@@ -151,6 +151,15 @@ pub fn menu_button(ui: &mut egui::Ui, text: &str, size: egui::Vec2, primary: boo
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
+/// Runs `body` on a flat cut-corner plate (the menus' shape) that grows with what it holds. Used by the
+/// in-game menu and settings window, and by the main menu's settings window.
+pub fn panel<R>(ui: &mut egui::Ui, fill: Color32, body: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    let slot = ui.painter().add(egui::Shape::Noop);
+    let out = egui::Frame::NONE.inner_margin(egui::Margin::same(20)).show(ui, body);
+    ui.painter().set(slot, plate_shape(out.response.rect, 14.0, fill, LINE));
+    out.inner
+}
+
 /// The menu backdrop picture scaled to cover the screen, darkened by `dim` (0-255) for busy screens.
 pub fn backdrop(ctx: &egui::Context, tex: Option<&egui::TextureHandle>, dim: u8) {
     let screen = ctx.content_rect();

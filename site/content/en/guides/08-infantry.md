@@ -63,7 +63,7 @@ Field works are cover for every side. An enemy squad uses your trenches if it ge
 
 ### Dig in
 
-The lobby option **Infantry dig in** (off by default) gives infantry a shovel button. They stop and dig a trench piece in the cell they stand in, for free. Several men in one cell dig faster. Shift queues it after their other orders.
+Infantry always can dig in: it gives them a shovel button. They stop and dig a trench piece in the cell they stand in, for free. Several men in one cell dig faster. Shift queues it after their other orders.
 
 ## Using infantry
 

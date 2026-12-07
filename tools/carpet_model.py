@@ -25,21 +25,62 @@ for m in j["meshes"]:
         bin_[o:o + acc["count"] * 8] = a.astype("<f4").tobytes()
 
 
-def box(x0, x1, y0, y1, z0, z1):
+PANEL = (275 / 512, 180 / 1024, 485 / 512, 295 / 1024)  # hull top plate of the mod's texture: bevelled grey plating
+
+
+def solid(rings):
+    """Convex solid from two rings of 3D points (same count, same order): side quads + two caps, flat normals, UVs on the
+    hull plating, winding fixed to point away from the centre."""
     P, N, U, I = [], [], [], []
-    faces = [((1, 0, 0), [(x1, y0, z1), (x1, y0, z0), (x1, y1, z0), (x1, y1, z1)]),
-             ((-1, 0, 0), [(x0, y0, z0), (x0, y0, z1), (x0, y1, z1), (x0, y1, z0)]),
-             ((0, 1, 0), [(x0, y1, z1), (x1, y1, z1), (x1, y1, z0), (x0, y1, z0)]),
-             ((0, -1, 0), [(x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1)]),
-             ((0, 0, 1), [(x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)]),
-             ((0, 0, -1), [(x1, y0, z0), (x0, y0, z0), (x0, y1, z0), (x1, y1, z0)])]
-    for n, q in faces:
+    pts = np.array(rings[0] + rings[1], float)
+    c = pts.mean(0)
+    n = len(rings[0])
+    faces = [rings[0], rings[1][::-1]] + [[rings[0][i], rings[0][(i + 1) % n], rings[1][(i + 1) % n], rings[1][i]] for i in range(n)]
+    u0, v0, u1, v1 = PANEL
+    for f in faces:
+        f = [np.array(q, float) for q in f]
+        nn = np.cross(f[1] - f[0], f[2] - f[0])
+        nn /= np.linalg.norm(nn)
+        if np.dot(nn, np.mean(f, 0) - c) < 0:
+            f = f[::-1]
+            nn = -nn
         k = len(P)
-        P += q
-        N += [n] * 4
-        U += [(0.1, 0.6), (0.4, 0.6), (0.4, 0.9), (0.1, 0.9)]
-        I += [k, k + 1, k + 2, k, k + 2, k + 3]
+        P += [tuple(q) for q in f]
+        N += [tuple(nn)] * len(f)
+        uv = [(u0, v1), (u1, v1), (u1, v0), (u0, v0)]
+        if len(f) == 4:
+            U += uv
+        else:  # cap: plan view of its own outline over the plating's flat middle
+            zs, ys = [q[2] for q in f], [q[1] for q in f]
+            U += [(u0 + (u1 - u0) * (0.15 + 0.7 * (q[2] - min(zs)) / (max(zs) - min(zs))),
+                   v0 + (v1 - v0) * (0.25 + 0.5 * (q[1] - min(ys)) / (max(ys) - min(ys)))) for q in f]
+        for i in range(1, len(f) - 1):
+            I += [k, k + i, k + i + 1]
     return np.array(P, "<f4"), np.array(N, "<f4"), np.array(U, "<f4"), np.array(I, "<u2")
+
+
+def merge(parts):
+    P, N, U, I, o = [], [], [], [], 0
+    for p, n, u, i in parts:
+        P.append(p); N.append(n); U.append(u); I.append(i + o)
+        o += len(p)
+    return np.concatenate(P), np.concatenate(N), np.concatenate(U), np.concatenate(I).astype("<u2")
+
+
+def pontoon(s):
+    """Sloped-bow flotation float in the Overtaker's angular style: raked bow and stern, chamfered outer top edge, held to the hull by two struts."""
+    prof = [(-5.6, 0.45), (-5.15, 0.15), (3.0, 0.15), (4.1, 0.85), (3.5, 1.7), (-5.15, 1.7), (-5.6, 1.25)]  # (z, y)
+    xi, xo = s * 3.6, s * 4.75
+    inner = [(xi, y, z) for z, y in prof]
+    outer = []
+    for z, y in prof:
+        k = 0.5 if y > 1.0 else 0.0  # top corners pulled in: chamfer
+        outer.append((xo - s * k, y, z))
+    parts = [solid([inner, outer])]
+    for z in (-3.4, 1.4):  # struts to the hull
+        parts.append(solid([[(s * 3.2, 0.6, z - 0.35), (s * 3.2, 1.25, z - 0.35), (s * 3.2, 1.25, z + 0.35), (s * 3.2, 0.6, z + 0.35)],
+                            [(xi, 0.6, z - 0.35), (xi, 1.25, z - 0.35), (xi, 1.25, z + 0.35), (xi, 0.6, z + 0.35)]]))
+    return merge(parts)
 
 
 def add(arr, typ, ct, target=None, minmax=False):
@@ -58,8 +99,7 @@ def add(arr, typ, ct, target=None, minmax=False):
 
 
 for name, s in (("Sponson_Left", -1), ("Sponson_Right", 1)):
-    x0, x1 = sorted((s * 3.7, s * 4.7))
-    P, N, U, I = box(x0, x1, 0.15, 1.7, -5.6, 3.6)
+    P, N, U, I = pontoon(s)
     prim = {"attributes": {"POSITION": add(P, "VEC3", 5126, 34962, True), "NORMAL": add(N, "VEC3", 5126, 34962),
                            "TEXCOORD_0": add(U, "VEC2", 5126, 34962)}, "indices": add(I, "SCALAR", 5123, 34963), "material": 0}
     j["meshes"].append({"name": name, "primitives": [prim]})

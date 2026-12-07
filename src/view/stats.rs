@@ -2,11 +2,11 @@
 //! player produced, reclaimed, spent and wasted (graphs over time, column charts, a table), and
 //! what they built, destroyed and lost, in total and by unit type. Everything comes from
 //! `Game.stats`, which the simulation keeps (`sim::Stats`), so replays and observers see it too.
+//! The window draws a `replay::StatsSheet` (the same numbers without the game): in a game one made
+//! from `Game.stats`, in the replay list the one the file kept (`replay::stats`).
 
-use super::ViewState;
-use crate::data::Defs;
-use crate::i18n::unit_name;
-use crate::sim::*;
+use crate::replay::StatsSheet;
+use crate::sim::{Count, Tally};
 use bevy_egui::egui::{self, Align2, Color32, FontId, Pos2, Sense, Stroke};
 
 fn rgba(r: u8, g: u8, b: u8, a: u8) -> Color32 {
@@ -54,22 +54,25 @@ fn nice_axis(max: f64, n: f64) -> (f64, f64) {
     (step, (max / step).ceil().max(1.0) * step)
 }
 
-fn colour(defs: &Defs, pl: &Player) -> Color32 {
-    let c = defs.rules.player_colors[pl.color as usize % defs.rules.player_colors.len()];
-    Color32::from_rgb((c[0] * 255.0) as u8, (c[1] * 255.0) as u8, (c[2] * 255.0) as u8)
+/// Whether the window is open, and which tab and metric it shows.
+#[derive(Clone, Copy, Default, Debug)]
+pub struct StatsUi {
+    pub open: bool,
+    pub tab: u8,
+    pub metric: u8,
 }
 
 /// One player's cumulative production over time: (seconds, amount), from the samples taken every
 /// `STATS_EVERY` ticks and, last, the total now. `which` 0 = mass, 1 = energy.
-fn curve(game: &Game, p: usize, which: usize) -> Vec<(f32, f32)> {
+fn curve(game: &StatsSheet, p: usize, which: usize) -> Vec<(f32, f32)> {
     let mut pts = vec![(0.0, 0.0)];
-    if let Some(s) = game.stats.series.get(p) {
+    if let Some(s) = game.series.get(p) {
         for (i, v) in s.iter().enumerate() {
-            pts.push(((i as u32 + 1) as f32 * STATS_EVERY as f32 / 10.0, v[which]));
+            pts.push(((i as u32 + 1) as f32 * game.every.max(1) as f32 / 10.0, v[which]));
         }
     }
     let end = game.tick as f32 / 10.0;
-    let t = game.stats.total.get(p).copied().unwrap_or_default();
+    let t = tally(game, p);
     let now = if which == 0 { t.mass_in } else { t.energy_in } as f32;
     if pts.last().map_or(true, |l| l.0 < end) {
         pts.push((end, now));
@@ -183,6 +186,80 @@ fn column_chart(ui: &mut egui::Ui, size: egui::Vec2, title: &str, cats: &[(&str,
     }
 }
 
+/// One player's pair of stacked columns: in (earned below, reclaimed on top) and out (spent
+/// below, wasted on top). Same colour for the player, the top part lighter.
+struct Pair {
+    colour: Color32,
+    name: String,
+    /// `[column][part]`: column 0 = in, 1 = out; part 0 = earned / spent, 1 = reclaimed / wasted.
+    v: [[f64; 2]; 2],
+}
+
+fn light(c: Color32) -> Color32 {
+    let k = |x: u8| (x as f32 + (255.0 - x as f32) * 0.55) as u8;
+    Color32::from_rgb(k(c.r()), k(c.g()), k(c.b()))
+}
+
+/// Per player two stacked columns: what came in (earned + reclaimed) and what went out (spent +
+/// wasted). `parts` names the four pieces in the tooltip: earned, reclaimed, spent, wasted.
+fn stacked_chart(ui: &mut egui::Ui, size: egui::Vec2, title: &str, pairs: &[Pair], ends: [&str; 2], parts: [&str; 4]) {
+    let (resp, painter) = ui.allocate_painter(size, Sense::hover());
+    let r = resp.rect;
+    painter.rect_filled(r, 0.0, rgba(12, 15, 20, 255));
+    painter.text(Pos2::new(r.min.x + 10.0, r.min.y + 8.0), Align2::LEFT_TOP, title, font(14.0), GOLD);
+    let plot = egui::Rect::from_min_max(Pos2::new(r.min.x + 56.0, r.min.y + 46.0), Pos2::new(r.max.x - 14.0, r.max.y - 44.0));
+    let ymax = pairs.iter().flat_map(|p| p.v.iter().map(|c| c[0] + c[1])).fold(1.0, f64::max);
+    let (ystep, ytop) = nice_axis(ymax, 5.0);
+    let ypos = |y: f64| plot.max.y - plot.height() * (y / ytop) as f32;
+    let mut y = 0.0;
+    while y <= ytop + ystep * 0.01 {
+        let py = ypos(y);
+        painter.line_segment([Pos2::new(plot.min.x, py), Pos2::new(plot.max.x, py)], Stroke::new(1.0, if y == 0.0 { AXIS } else { GRID }));
+        painter.text(Pos2::new(plot.min.x - 6.0, py), Align2::RIGHT_CENTER, compact(y), font(11.0), DIM);
+        y += ystep;
+    }
+    let slot = plot.width() / pairs.len().max(1) as f32;
+    let col_w = (slot * 0.36).min(90.0);
+    let gap = (slot * 0.04).min(10.0);
+    for (k, pair) in pairs.iter().enumerate() {
+        let cx = plot.min.x + slot * (k as f32 + 0.5);
+        for (j, col) in pair.v.iter().enumerate() {
+            let x0 = if j == 0 { cx - gap - col_w } else { cx + gap };
+            let mut base = 0.0;
+            for (i, v) in col.iter().enumerate() {
+                let (y0, y1) = (ypos(base), ypos(base + v));
+                base += v;
+                if *v <= 0.0 {
+                    continue;
+                }
+                let rect = egui::Rect::from_min_max(Pos2::new(x0, y1.min(y0 - 1.0)), Pos2::new(x0 + col_w, y0));
+                painter.rect_filled(rect, 0.0, if i == 0 { pair.colour } else { light(pair.colour) });
+                if rect.height() >= 15.0 && col_w >= 38.0 {
+                    painter.text(rect.center(), Align2::CENTER_CENTER, compact(*v), font(11.0), if i == 0 { Color32::WHITE } else { Color32::BLACK });
+                }
+            }
+            let mid = x0 + col_w * 0.5;
+            let top = ypos(base).min(plot.max.y - 1.0);
+            if base > 0.0 && col_w >= 38.0 {
+                painter.text(Pos2::new(mid, top - 2.0), Align2::CENTER_BOTTOM, compact(base), font(11.0), TEXT);
+            }
+            painter.text(Pos2::new(mid, plot.max.y + 4.0), Align2::CENTER_TOP, ends[j], font(11.0), DIM);
+        }
+        painter.text(Pos2::new(cx, plot.max.y + 20.0), Align2::CENTER_TOP, &pair.name, font(13.0), pair.colour);
+    }
+    if let Some(m) = resp.hover_pos().filter(|m| plot.contains(*m)) {
+        let k = (((m.x - plot.min.x) / slot) as usize).min(pairs.len().saturating_sub(1));
+        if let Some(pair) = pairs.get(k) {
+            resp.on_hover_ui_at_pointer(|ui| {
+                ui.label(egui::RichText::new(&pair.name).strong().color(pair.colour));
+                for (n, v) in [(parts[0], pair.v[0][0]), (parts[1], pair.v[0][1]), (parts[2], pair.v[1][0]), (parts[3], pair.v[1][1])] {
+                    ui.label(egui::RichText::new(format!("{}: {}", n, compact(v))).color(TEXT));
+                }
+            });
+        }
+    }
+}
+
 fn legend(ui: &mut egui::Ui, players: &[(Color32, String)]) {
     ui.horizontal_wrapped(|ui| {
         for (c, n) in players {
@@ -194,29 +271,36 @@ fn legend(ui: &mut egui::Ui, players: &[(Color32, String)]) {
     });
 }
 
-fn tally(game: &Game, p: usize) -> Tally {
-    game.stats.total.get(p).copied().unwrap_or_default()
+fn tally(game: &StatsSheet, p: usize) -> Tally {
+    game.total.get(p).copied().unwrap_or_default()
 }
 
-fn economy(ui: &mut egui::Ui, game: &Game, players: &[(Color32, String)], w: f32) {
+fn economy(ui: &mut egui::Ui, game: &StatsSheet, players: &[(Color32, String)], w: f32, h: f32) {
     legend(ui, players);
     ui.add_space(4.0);
     let half = ((w - 12.0) * 0.5).floor();
     ui.horizontal(|ui| {
         for (which, title) in [(0usize, tr!("hud_stats.mass_graph")), (1, tr!("hud_stats.energy_graph"))] {
             let lines: Vec<_> = players.iter().enumerate().map(|(p, (c, n))| (*c, n.clone(), curve(game, p, which))).collect();
-            line_chart(ui, egui::vec2(half, 230.0), title, &lines);
+            line_chart(ui, egui::vec2(half, (h * 0.5).max(260.0)), title, &lines);
         }
     });
     ui.add_space(6.0);
+    ui.label(egui::RichText::new(tr!("hud_stats.stack_note")).color(DIM));
+    ui.add_space(2.0);
     ui.horizontal(|ui| {
         for (which, title) in [(0usize, tr!("hud_stats.mass_columns")), (1, tr!("hud_stats.energy_columns"))] {
-            let pick = |t: Tally| -> [f64; 4] {
-                if which == 0 { [t.mass_in, t.mass_reclaimed, t.mass_spent, t.mass_wasted] } else { [t.energy_in, t.energy_reclaimed, t.energy_spent, t.energy_wasted] }
-            };
-            let names = [tr!("hud_stats.earned"), tr!("hud_stats.reclaimed"), tr!("hud_stats.spent"), tr!("hud_stats.wasted")];
-            let cats: Vec<(&str, Vec<f64>)> = (0..4).map(|k| (names[k], (0..players.len()).map(|p| pick(tally(game, p))[k]).collect())).collect();
-            column_chart(ui, egui::vec2(half, 230.0), title, &cats, players);
+            let pairs: Vec<Pair> = players
+                .iter()
+                .enumerate()
+                .map(|(p, (c, n))| {
+                    let t = tally(game, p);
+                    let v = if which == 0 { [[t.mass_in, t.mass_reclaimed], [t.mass_spent, t.mass_wasted]] } else { [[t.energy_in, t.energy_reclaimed], [t.energy_spent, t.energy_wasted]] };
+                    Pair { colour: *c, name: n.clone(), v }
+                })
+                .collect();
+            let parts = [tr!("hud_stats.earned"), tr!("hud_stats.reclaimed"), tr!("hud_stats.spent"), tr!("hud_stats.wasted")];
+            stacked_chart(ui, egui::vec2(half, (h * 0.45).max(260.0)), title, &pairs, [tr!("hud_stats.col_in"), tr!("hud_stats.col_out")], parts);
         }
     });
     ui.add_space(8.0);
@@ -259,9 +343,9 @@ fn economy(ui: &mut egui::Ui, game: &Game, players: &[(Color32, String)], w: f32
     });
 }
 
-fn units(ui: &mut egui::Ui, game: &Game, defs: &Defs, players: &[(Color32, String)], metric: &mut u8, w: f32) {
+fn units(ui: &mut egui::Ui, game: &StatsSheet, players: &[(Color32, String)], metric: &mut u8, w: f32) {
     let n = players.len();
-    let sum = |p: usize, f: fn(&Count) -> u32| -> f64 { game.stats.units.iter().filter(|(k, _)| k.0 as usize == p).map(|(_, c)| f(c) as f64).sum() };
+    let sum = |p: usize, f: fn(&Count) -> u32| -> f64 { game.units.iter().filter(|u| u.player as usize == p).map(|u| f(&u.count) as f64).sum() };
     let cats: Vec<(&str, Vec<f64>)> = vec![
         (tr!("hud_stats.built"), (0..n).map(|p| sum(p, |c| c.built)).collect()),
         (tr!("hud_stats.killed"), (0..n).map(|p| sum(p, |c| c.killed)).collect()),
@@ -271,7 +355,7 @@ fn units(ui: &mut egui::Ui, game: &Game, defs: &Defs, players: &[(Color32, Strin
     ui.add_space(4.0);
     ui.horizontal(|ui| {
         let cw = (w * 0.45).floor();
-        column_chart(ui, egui::vec2(cw, 240.0), tr!("hud_stats.units_totals"), &cats, players);
+        column_chart(ui, egui::vec2(cw, 280.0), tr!("hud_stats.units_totals"), &cats, players);
         ui.vertical(|ui| {
             egui::Grid::new("stats_units_total").num_columns(4).spacing([18.0, 5.0]).striped(true).show(ui, |ui| {
                 ui.label("");
@@ -303,21 +387,20 @@ fn units(ui: &mut egui::Ui, game: &Game, defs: &Defs, players: &[(Color32, Strin
         1 => c.killed,
         _ => c.lost,
     };
-    let mut rows: Vec<(DefIdRow, Vec<u32>)> = vec![];
-    for (&(p, def), c) in &game.stats.units {
-        if (p as usize) >= n {
+    // (first index in `game.units`, unit) and counts by player.
+    let mut rows: Vec<((usize, &crate::replay::SheetUnit), Vec<u32>)> = vec![];
+    for (k, u) in game.units.iter().enumerate() {
+        let p = u.player as usize;
+        let v = pick(&u.count);
+        if p >= n || v == 0 {
             continue;
         }
-        let v = pick(c);
-        if v == 0 {
-            continue;
-        }
-        match rows.iter_mut().find(|r| r.0 .0 == def) {
-            Some(r) => r.1[p as usize] += v,
+        match rows.iter_mut().find(|r| r.0 .1.id == u.id) {
+            Some(r) => r.1[p] += v,
             None => {
                 let mut counts = vec![0; n];
-                counts[p as usize] = v;
-                rows.push((DefIdRow(def), counts));
+                counts[p] = v;
+                rows.push(((k, u), counts));
             }
         }
     }
@@ -336,8 +419,9 @@ fn units(ui: &mut egui::Ui, game: &Game, defs: &Defs, players: &[(Color32, Strin
         }
         ui.label(egui::RichText::new(tr!("hud_stats.total")).strong().color(GOLD));
         ui.end_row();
-        for (DefIdRow(def), counts) in &rows {
-            ui.add_sized([name_w, 18.0], egui::Label::new(egui::RichText::new(unit_name(defs.get(*def))).color(TEXT)).truncate());
+        for ((_, u), counts) in &rows {
+            let name = crate::i18n::data_text(&format!("units.{}.name", u.id), &u.name);
+            ui.add_sized([name_w, 18.0], egui::Label::new(egui::RichText::new(name).color(TEXT)).truncate());
             for (p, v) in counts.iter().enumerate() {
                 let (r, _) = ui.allocate_exact_size(egui::vec2(cell_w, 18.0), Sense::hover());
                 if *v > 0 {
@@ -354,30 +438,29 @@ fn units(ui: &mut egui::Ui, game: &Game, defs: &Defs, players: &[(Color32, Strin
     });
 }
 
-/// A unit type in a table row (a plain `DefId` would be a bare number in the tuples above).
-struct DefIdRow(crate::data::DefId);
-
-/// The window: shown while `view.stats_open`. Esc or the close button shuts it.
-pub fn stats_window(ctx: &egui::Context, view: &mut ViewState, game: &Game, defs: &Defs, esc: bool) {
-    if !view.stats_open {
+/// The window: shown while `view.open`. Esc or the close button shuts it. `subtitle`: shown
+/// after the game time (the replay list names the game).
+pub fn stats_window(ctx: &egui::Context, view: &mut StatsUi, game: &StatsSheet, subtitle: &str, esc: bool) {
+    if !view.open {
         return;
     }
-    let players: Vec<(Color32, String)> = game.players.iter().map(|pl| (colour(defs, pl), pl.name.clone())).collect();
+    let players: Vec<(Color32, String)> = game.players.iter().map(|pl| (Color32::from_rgb(pl.rgb[0], pl.rgb[1], pl.rgb[2]), pl.name.clone())).collect();
     let screen = ctx.content_rect();
-    let (w, h) = ((screen.width() - 60.0).clamp(560.0, 1180.0), (screen.height() - 50.0).max(300.0));
+    // The whole screen (less the window frame's margin and stroke).
+    let (w, h) = ((screen.width() - 16.0).max(560.0), (screen.height() - 16.0).max(300.0));
     let mut close = esc;
-    egui::Area::new(egui::Id::new("stats_dim")).order(egui::Order::Foreground).fixed_pos(screen.min).show(ctx, |ui| {
-        let (r, _) = ui.allocate_exact_size(screen.size(), Sense::click_and_drag());
-        ui.painter().rect_filled(r, 0.0, rgba(0, 0, 0, 170));
-    });
     egui::Window::new("game_stats").title_bar(false).resizable(false).collapsible(false).order(egui::Order::Foreground).anchor(Align2::CENTER_CENTER, [0.0, 0.0]).fixed_size([w, h]).show(ctx, |ui| {
         ui.horizontal(|ui| {
             ui.label(egui::RichText::new(tr!("hud_stats.title")).size(22.0).strong().color(Color32::WHITE));
             ui.add_space(12.0);
             ui.label(egui::RichText::new(clock(game.tick as f32 / 10.0)).size(16.0).color(DIM));
+            if !subtitle.is_empty() {
+                ui.add_space(8.0);
+                ui.add(egui::Label::new(egui::RichText::new(subtitle).size(14.0).color(DIM)).truncate());
+            }
             ui.add_space(20.0);
-            ui.selectable_value(&mut view.stats_tab, 0, tr!("hud_stats.tab_economy"));
-            ui.selectable_value(&mut view.stats_tab, 1, tr!("hud_stats.tab_units"));
+            ui.selectable_value(&mut view.tab, 0, tr!("hud_stats.tab_economy"));
+            ui.selectable_value(&mut view.tab, 1, tr!("hud_stats.tab_units"));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui.button(tr!("hud_stats.close")).clicked() {
                     close = true;
@@ -387,27 +470,27 @@ pub fn stats_window(ctx: &egui::Context, view: &mut ViewState, game: &Game, defs
         ui.separator();
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             let inner = w - 40.0;
-            if view.stats_tab == 0 {
-                economy(ui, game, &players, inner);
+            if view.tab == 0 {
+                economy(ui, game, &players, inner, h - 70.0);
             } else {
-                units(ui, game, defs, &players, &mut view.stats_metric, inner);
+                units(ui, game, &players, &mut view.metric, inner);
             }
         });
     });
     if close {
-        view.stats_open = false;
+        view.open = false;
     }
 }
 
 /// The button under the VICTORY / DEFEAT banner: opens the window.
-pub fn stats_button(ctx: &egui::Context, view: &mut ViewState, sw: f32, y: f32) {
-    if view.stats_open {
+pub fn stats_button(ctx: &egui::Context, view: &mut StatsUi, sw: f32, y: f32) {
+    if view.open {
         return;
     }
     egui::Area::new(egui::Id::new("stats_button")).order(egui::Order::Foreground).pivot(Align2::CENTER_TOP).fixed_pos(Pos2::new(sw * 0.5, y)).show(ctx, |ui| {
-        let b = egui::Button::new(egui::RichText::new(tr!("hud_stats.button")).size(18.0).strong().color(Color32::WHITE)).min_size(egui::vec2(220.0, 38.0));
-        if ui.add(b).clicked() {
-            view.stats_open = true;
+        // The main menu's plate button (cut corners, bold caps, amber bar on hover).
+        if crate::theme::menu_button(ui, &tr!("hud_stats.button"), egui::vec2(260.0, 40.0), true).clicked() {
+            view.open = true;
         }
     });
 }
@@ -415,7 +498,8 @@ pub fn stats_button(ctx: &egui::Context, view: &mut ViewState, sw: f32, y: f32) 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::map::v2;
+    use crate::data::Defs;
+    use crate::sim::{Game, Player};
     use bevy::prelude::default;
 
     /// Runs the window through egui with a made-up game: both tabs and every metric, at a few
@@ -427,8 +511,9 @@ mod tests {
         for k in 0..4u8 {
             game.players.push(Player { name: format!("Player {k}"), team: k % 2, color: k, alive: true, ..default() });
         }
-        let mut view = ViewState::new(0, v2(0.0, 0.0));
-        let draw = |game: &Game, view: &mut ViewState, w: f32, h: f32| {
+        let mut view = StatsUi::default();
+        let draw = |game: &Game, view: &mut StatsUi, w: f32, h: f32| {
+            let sheet = StatsSheet::new(game, &defs);
             let ctx = egui::Context::default();
             let mut input = egui::RawInput::default();
             input.screen_rect = Some(egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(w, h)));
@@ -436,18 +521,18 @@ mod tests {
                 let mut out = ctx.run_ui(input.clone(), |ui| {
                     let ctx = ui.ctx().clone();
                     stats_button(&ctx, view, w, 100.0);
-                    stats_window(&ctx, view, game, &defs, false);
+                    stats_window(&ctx, view, &sheet, "Map", false);
                 });
                 out.textures_delta.clear();
                 assert!(!out.shapes.is_empty());
             }
         };
-        view.stats_open = true;
+        view.open = true;
         for (w, h) in [(1280.0, 800.0), (700.0, 500.0)] {
             for tab in 0..2 {
                 for metric in 0..3 {
-                    view.stats_tab = tab;
-                    view.stats_metric = metric;
+                    view.tab = tab;
+                    view.metric = metric;
                     draw(&game, &mut view, w, h);
                 }
             }
@@ -469,8 +554,8 @@ mod tests {
         for (w, h) in [(1280.0, 800.0), (700.0, 500.0)] {
             for tab in 0..2 {
                 for metric in 0..3 {
-                    view.stats_tab = tab;
-                    view.stats_metric = metric;
+                    view.tab = tab;
+                    view.metric = metric;
                     draw(&game, &mut view, w, h);
                 }
             }

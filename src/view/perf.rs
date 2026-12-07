@@ -260,10 +260,11 @@ pub fn add_profiling(app: &mut App, gpu: bool) {
     }
 }
 
-/// Always on: once a minute of game time a log line with how many meshes exist and their vertex data
-/// held on the CPU side (meshes uploaded as render-world-only count with 0 bytes). A crash log with
-/// "Out of Memory" then shows whether the mesh count grew over the game.
-pub fn log_meshes(time: Res<Time>, meshes: Res<Assets<Mesh>>, mut clock: Local<f32>) {
+/// Always on: once a minute of game time a log line with how many meshes and textures exist and their data
+/// held on the CPU side (meshes uploaded as render-world-only count with 0 bytes; a texture's CPU copy is the
+/// size of what it takes in video memory). A crash log with "Out of Memory" then shows whether the counts grew
+/// over the game.
+pub fn log_meshes(time: Res<Time>, meshes: Res<Assets<Mesh>>, images: Res<Assets<Image>>, mut clock: Local<f32>) {
     *clock += time.delta_secs();
     if *clock < 60.0 {
         return;
@@ -271,6 +272,8 @@ pub fn log_meshes(time: Res<Time>, meshes: Res<Assets<Mesh>>, mut clock: Local<f
     *clock = 0.0;
     let bytes: usize = meshes.iter().filter(|(_, m)| m.asset_usage.contains(bevy::asset::RenderAssetUsages::MAIN_WORLD) && m.try_attribute_option(Mesh::ATTRIBUTE_POSITION).is_ok()).map(|(_, m)| m.get_vertex_buffer_size()).sum();
     info!("meshes: {} assets, {} MiB vertex data on the CPU side", meshes.len(), bytes >> 20);
+    let pixels: usize = images.iter().map(|(_, i)| i.data.as_ref().map_or(0, |d| d.len())).sum();
+    info!("images: {} assets, {} MiB texture data", images.len(), pixels >> 20);
 }
 
 /// Render world, always on: every 30 s a log line with what the GPU allocator holds (all allocations,

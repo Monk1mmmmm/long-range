@@ -1,11 +1,15 @@
 //! Unit models: glTF meshes converted from the mod (one part per bone) or JSON box models,
-//! plus the materials (team colours are baked into a copy of the albedo texture).
+//! plus the materials. A textured model has ONE texture set for all its owners, building variants and wear
+//! stages; owner colour, paint and damage are worked out by `unit.wesl` from a few numbers per material
+//! (`UnitMaterial`), so video memory does not grow with players, variants or damage.
 use crate::data::{asset_root, ColorSpec, DefId, Defs, ModelDef};
-use bevy::asset::RenderAssetUsages;
+use bevy::asset::{embedded_asset, RenderAssetUsages};
 use bevy::light::NotShadowCaster;
 use bevy::mesh::{Indices, PrimitiveTopology};
+use bevy::pbr::{ExtendedMaterial, MaterialExtension};
 use bevy::prelude::*;
-use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
+use bevy::render::render_resource::{AsBindGroup, Extent3d, ShaderType, TextureDimension, TextureFormat};
+use bevy::shader::ShaderRef;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -181,18 +185,97 @@ fn gloss_map(albedo: &image::RgbaImage, vehicle: bool, surfaces: &[u8]) -> image
 /// Metalness byte of glass in `gloss_map` (full: a mirror tinted by the pane's colour).
 const GLASS_METAL: u8 = 255;
 
+/// Textured unit and building material: the standard PBR material with a base colour made by `unit.wesl`.
+pub type UnitMaterial = ExtendedMaterial<StandardMaterial, UnitExt>;
+
+/// What `unit.wesl` needs to dress one shared texture for an owner, a building variant and a wear stage.
+#[derive(Clone, Copy, Default, ShaderType, Debug)]
+pub struct UnitParams {
+    /// rgb: the owner's colour.
+    pub team: Vec4,
+    /// rgb: wall paint; w: mean brightness of the model's plaster.
+    pub wall: Vec4,
+    /// rgb: roof paint; w: mean brightness of the model's coloured roof tiles.
+    pub roof: Vec4,
+    /// x: brightness of the texture; y: 1 = glass shows as pale mirror (glossy version).
+    pub look: Vec4,
+    /// x: seed of the building variant; y: `UNIT_*` flags; z: wear stage; w: seed of the wear.
+    pub ints: UVec4,
+}
+
+/// `UnitParams::ints.y` flags (the same in `unit.wesl`).
+const UNIT_PAINT: u32 = 1;
+const UNIT_THEMED: u32 = 2;
+const UNIT_ROOF_ALPHA: u32 = 4;
+const UNIT_MASK: u32 = 8;
+
+#[derive(Asset, TypePath, AsBindGroup, Debug, Clone)]
+pub struct UnitExt {
+    #[uniform(100)]
+    pub params: UnitParams,
+    /// The model's albedo as drawn (no sRGB decoding: the shader works in the texture's own numbers); alpha is
+    /// the team-colour mask, or the roof map of a painted building (`UNIT_ROOF_ALPHA`).
+    #[texture(101)]
+    #[sampler(102)]
+    pub albedo: Handle<Image>,
+}
+
+impl MaterialExtension for UnitExt {
+    fn fragment_shader() -> ShaderRef {
+        "embedded://longrange/view/unit.wesl".into()
+    }
+}
+
+/// Registers `UnitMaterial` (game and map editor).
+pub struct ModelPlugin;
+impl Plugin for ModelPlugin {
+    fn build(&self, app: &mut App) {
+        embedded_asset!(app, "unit.wesl");
+        app.add_plugins(MaterialPlugin::<UnitMaterial>::default());
+    }
+}
+
 /// Material variants of one unit type for one owner colour.
 #[derive(Clone)]
 pub struct UnitMats {
-    pub normal: Handle<StandardMaterial>,
-    pub building: Handle<StandardMaterial>,
+    pub normal: Handle<UnitMaterial>,
+    pub building: Handle<UnitMaterial>,
+}
+
+/// Where a model's roof is and what its plaster and tiles are like (`roof_mask`), once per model.
+struct Roofs {
+    /// 255 on roofs, 120 on walls, 0 elsewhere, one byte per albedo texel.
+    mask: Vec<u8>,
+    roof_ref: f32,
+    wall_ref: f32,
+}
+
+/// The shared textures of one model: made once, whatever the owners, variants and wear.
+#[derive(Clone)]
+struct TexSet {
+    albedo: Handle<Image>,
+    /// Alpha of `albedo` is the roof map, not the team mask.
+    roof_alpha: bool,
+    /// Plaster and tile brightness for the paints (0.8 / 0.3 without a roof map).
+    roof_ref: f32,
+    wall_ref: f32,
+    /// A team mask exists (not all black).
+    mask: bool,
 }
 
 #[derive(Resource, Default)]
 pub struct ModelCache {
     models: HashMap<(DefId, bool), Model>,
-    /// Per type, owner colour, variant and wear stage (`WEAR_STAGES`).
+    /// Per type, owner colour, variant and wear stage (`WEAR_STAGES`): a few numbers each, the textures are shared.
     mats: HashMap<(DefId, u8, u8, u8), UnitMats>,
+    /// The shared albedo of a model, per type, low-poly, mipmapped and whether alpha is the roof map.
+    tex: HashMap<(DefId, bool, bool, bool), TexSet>,
+    /// Gloss map (ultra) of a model, per type, low-poly and mipmapped.
+    gloss: HashMap<(DefId, bool, bool), Handle<Image>>,
+    /// Roof maps of the models that needed one (CPU only), per type and low-poly.
+    roofs: HashMap<(DefId, bool), Roofs>,
+    /// One white texel: the texture of a model without an albedo.
+    white: Option<Handle<Image>>,
     /// Normal map of a unit type (by mip levels): the same for every owner colour and wear stage.
     normals: HashMap<(DefId, bool), Option<Handle<Image>>>,
     /// Unit material sets found unused at the last `prune`: dropped if still unused at the next.
@@ -226,8 +309,12 @@ pub struct ModelCache {
     /// The camera is close enough for glass and metal to show reflections.
     pub close: bool,
     wreck: HashMap<(DefId, bool), Handle<StandardMaterial>>,
+    /// The same for the textured unit materials.
+    ushiny: HashMap<AssetId<UnitMaterial>, Handle<UnitMaterial>>,
+    uplain: HashMap<AssetId<UnitMaterial>, Handle<UnitMaterial>>,
     /// Dark copies of unit materials (remembered buildings destroyed out of sight).
     dim: HashMap<AssetId<StandardMaterial>, Handle<StandardMaterial>>,
+    udim: HashMap<AssetId<UnitMaterial>, Handle<UnitMaterial>>,
     pub ghost_ok: Handle<StandardMaterial>,
     pub ghost_bad: Handle<StandardMaterial>,
     pub ghost_queued: Handle<StandardMaterial>,
@@ -368,17 +455,8 @@ fn read_anim(a: gltf::Animation, kind: AnimKind, blob: &[u8], parts: &[ModelPart
     Some(Arc::new(anim))
 }
 
-/// Model textures, at most 512 texels a side on cards under the texture budget (`settings::texture_cap`, at
-/// every detail level): a quarter of the memory, the difference hard to see at RTS zoom.
 fn read_rgba(rel: &str) -> Option<image::RgbaImage> {
-    let img = image::open(asset_root().join(rel)).ok()?.into_rgba8();
-    const SMALL: u32 = 512;
-    if crate::settings::texture_cap().is_some() && img.width().max(img.height()) > SMALL {
-        let k = SMALL as f32 / img.width().max(img.height()) as f32;
-        let (w, h) = (((img.width() as f32 * k) as u32).max(1), ((img.height() as f32 * k) as u32).max(1));
-        return Some(image::imageops::resize(&img, w, h, image::imageops::FilterType::Triangle));
-    }
-    Some(img)
+    Some(image::open(asset_root().join(rel)).ok()?.into_rgba8())
 }
 
 fn to_image(img: &image::RgbaImage, srgb: bool) -> Image {
@@ -391,14 +469,11 @@ fn to_image(img: &image::RgbaImage, srgb: bool) -> Image {
     )
 }
 
-/// Same image with a full mipmap chain and anisotropic filtering: far buildings no longer shimmer
-/// and close ones stay sharp at a slant (`Settings::building_detail` high).
-pub(super) fn to_image_mips(img: &image::RgbaImage, srgb: bool) -> Image {
-    use bevy::image::{ImageFilterMode, ImageSampler, ImageSamplerDescriptor};
+/// Every level of the mipmap chain of `img` (box filter), the picture itself first.
+fn mip_chain(img: &image::RgbaImage) -> Vec<(u32, u32, Vec<u8>)> {
     let (mut w, mut h) = img.dimensions();
-    let mut data = img.as_raw().clone();
     let mut cur = img.as_raw().clone();
-    let mut levels = 1;
+    let mut out = vec![(w, h, cur.clone())];
     while w > 1 || h > 1 {
         let (nw, nh) = ((w / 2).max(1), (h / 2).max(1));
         let mut next = vec![0u8; (nw * nh * 4) as usize];
@@ -414,21 +489,80 @@ pub(super) fn to_image_mips(img: &image::RgbaImage, srgb: bool) -> Image {
                 }
             }
         }
-        data.extend_from_slice(&next);
+        out.push((nw, nh, next.clone()));
         cur = next;
         (w, h) = (nw, nh);
-        levels += 1;
     }
-    let mut im = to_image(img, srgb);
-    im.data = Some(data);
-    im.texture_descriptor.mip_level_count = levels;
-    im.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
+    out
+}
+
+/// Mipmapped, anisotropic sampling for the textures of buildings and units.
+fn mip_sampler() -> bevy::image::ImageSampler {
+    use bevy::image::{ImageFilterMode, ImageSampler, ImageSamplerDescriptor};
+    ImageSampler::Descriptor(ImageSamplerDescriptor {
         mag_filter: ImageFilterMode::Linear,
         min_filter: ImageFilterMode::Linear,
         mipmap_filter: ImageFilterMode::Linear,
         anisotropy_clamp: 8,
         ..default()
-    });
+    })
+}
+
+/// Same image with a full mipmap chain and anisotropic filtering: far buildings no longer shimmer
+/// and close ones stay sharp at a slant (`Settings::building_detail` high).
+pub(super) fn to_image_mips(img: &image::RgbaImage, srgb: bool) -> Image {
+    let chain = mip_chain(img);
+    let mut im = to_image(img, srgb);
+    im.data = Some(chain.iter().flat_map(|(_, _, d)| d.iter().copied()).collect());
+    im.texture_descriptor.mip_level_count = chain.len() as u32;
+    im.sampler = mip_sampler();
+    im
+}
+
+/// How a texture is block-compressed (`texture`): what it holds decides the format.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Pack {
+    /// Opaque colour (alpha forced to 255): 4 bits a texel, an eighth of RGBA.
+    Colour,
+    /// Colour and alpha: 8 bits a texel, a quarter of RGBA.
+    ColourAlpha,
+    /// Two channels (red, green; a normal map's x and y, the shader works z out): 8 bits a texel.
+    TwoChannel,
+}
+
+/// A texture in video memory: block-compressed (BC1 / BC3 / BC5) when the card can (`settings::block_compression`)
+/// and the picture's sides are multiples of 4, plain RGBA otherwise; with a mipmap chain when `mips`.
+/// Every model texture goes through here: the compressed ones take a quarter to an eighth of the memory, and
+/// the colour hardly changes at RTS zoom.
+pub(super) fn texture(img: &image::RgbaImage, srgb: bool, mips: bool, pack: Pack) -> Image {
+    use texpresso::{Algorithm, Format, Params};
+    let (w, h) = img.dimensions();
+    if !crate::settings::block_compression() || w % 4 != 0 || h % 4 != 0 {
+        return if mips { to_image_mips(img, srgb) } else { to_image(img, srgb) };
+    }
+    let (format, fmt) = match pack {
+        Pack::Colour => (if srgb { TextureFormat::Bc1RgbaUnormSrgb } else { TextureFormat::Bc1RgbaUnorm }, Format::Bc1),
+        Pack::ColourAlpha => (if srgb { TextureFormat::Bc3RgbaUnormSrgb } else { TextureFormat::Bc3RgbaUnorm }, Format::Bc3),
+        Pack::TwoChannel => (TextureFormat::Bc5RgUnorm, Format::Bc5),
+    };
+    let chain = if mips { mip_chain(img) } else { vec![(w, h, img.as_raw().clone())] };
+    // Weighing red, green and blue alike keeps the colour of dark texels, which the mod's textures are made of.
+    // The picture itself is fitted with the slow, careful search; its smaller levels (a third of the work) with the fast one.
+    let params = |level: usize| Params { algorithm: if level == 0 { Algorithm::ClusterFit } else { Algorithm::RangeFit }, weights: texpresso::COLOUR_WEIGHTS_UNIFORM, weigh_colour_by_alpha: false };
+    let mut data = Vec::new();
+    for (level, (lw, lh, mut px)) in chain.iter().cloned().enumerate() {
+        if pack == Pack::Colour {
+            px.chunks_exact_mut(4).for_each(|p| p[3] = 255);
+        }
+        let at = data.len();
+        data.resize(at + fmt.compressed_size(lw as usize, lh as usize), 0);
+        fmt.compress(&px, lw as usize, lh as usize, params(level), &mut data[at..]);
+    }
+    let mut im = Image::new(Extent3d { width: w, height: h, depth_or_array_layers: 1 }, TextureDimension::D2, data, format, RenderAssetUsages::default());
+    im.texture_descriptor.mip_level_count = chain.len() as u32;
+    if mips {
+        im.sampler = mip_sampler();
+    }
     im
 }
 
@@ -1317,7 +1451,7 @@ impl ModelCache {
     }
 
     /// Highest worn copy a model may show (`WEAR_STAGES`). Buildings only: Ultra building detail keeps all
-    /// stages, High one (battered), lower levels none; under the texture budget none below Ultra. Units never
+    /// stages, High one (battered), lower levels none. Units never
     /// get worn copies (one baked set per owner colour and stage was most of the video memory), their damage
     /// shows on the HUD and as the flat sooty paint of `flat_mat`.
     pub fn wear_limit(&self, defs: &Defs, def: DefId) -> u8 {
@@ -1326,174 +1460,200 @@ impl ModelCache {
         }
         match self.detail {
             d if d >= 3 => WEAR_STAGES - 1,
-            2 if crate::settings::texture_cap().is_none() => 1,
+            2 => 1,
             _ => 0,
         }
     }
 
-    /// Textured materials of a unit type in an owner colour (index into `palette`).
-    pub fn unit_mats(&mut self, defs: &Defs, def: DefId, color: u8, rgb: [f32; 3], wear: u8, parts: &[ModelPart], meshes: &Assets<Mesh>, images: &mut Assets<Image>, materials: &mut Assets<StandardMaterial>) -> UnitMats {
+    /// The roof map and paint brightness of a model (`roof_mask`), made once.
+    fn roofs_of(&mut self, defs: &Defs, def: DefId, low: bool, albedo: &image::RgbaImage, parts: &[ModelPart], meshes: &Assets<Mesh>) -> &Roofs {
+        if !self.roofs.contains_key(&(def, low)) {
+            let brightness = defs.get(def).model.brightness;
+            let mask = roof_mask(parts, meshes, albedo);
+            // Mean brightness of this model's coloured roof tiles and of its plaster: the paints replace the
+            // hue and keep each texel's own light and dark (tile edges, stains, window frames).
+            let (mut roof_sum, mut roof_n, mut wall_sum, mut wall_n) = (0.0f32, 0u32, 0.0f32, 0u32);
+            for (i, px) in albedo.pixels().enumerate() {
+                let c = [px[0] as f32 / 255.0 * brightness, px[1] as f32 / 255.0 * brightness, px[2] as f32 / 255.0 * brightness];
+                let (l, sat) = (luminance(c), saturation(c));
+                if mask.get(i).copied() == Some(255) {
+                    if sat > 0.15 {
+                        roof_sum += l;
+                        roof_n += 1;
+                    }
+                } else if l > 0.5 && sat < 0.3 {
+                    wall_sum += l;
+                    wall_n += 1;
+                }
+            }
+            let roof_ref = if roof_n > 0 { (roof_sum / roof_n as f32).max(0.1) } else { 0.3 };
+            let wall_ref = if wall_n > 0 { (wall_sum / wall_n as f32).max(0.3) } else { 0.8 };
+            self.roofs.insert((def, low), Roofs { mask, roof_ref, wall_ref });
+        }
+        &self.roofs[&(def, low)]
+    }
+
+    /// The shared albedo of a model, as drawn: raw texels (the shader applies brightness, paint, owner colour and
+    /// wear), alpha = team mask, or the roof map when `roof` asks for it (and no team mask is in the way).
+    /// `None` for a model without an albedo.
+    #[allow(clippy::too_many_arguments)]
+    fn tex_set(&mut self, defs: &Defs, def: DefId, low: bool, high: bool, roof: bool, parts: &[ModelPart], meshes: &Assets<Mesh>, images: &mut Assets<Image>) -> Option<TexSet> {
+        let key = (def, low, high, roof);
+        if let Some(t) = self.tex.get(&key) {
+            return Some(t.clone());
+        }
+        let md = &defs.get(def).model;
+        let (_, albedo_p, mask_p) = md.paths(low);
+        let mut albedo = albedo_p.map(|s| s.as_str()).and_then(read_rgba)?;
+        let mask = mask_p.map(|s| s.as_str()).and_then(read_rgba).filter(|m| m.dimensions() == albedo.dimensions());
+        let mask_used = mask.as_ref().is_some_and(|m| m.pixels().any(|p| p[0] > 0));
+        let roof_alpha = roof && !mask_used;
+        let (mut roof_ref, mut wall_ref) = (0.3, 0.8);
+        if roof_alpha {
+            let r = self.roofs_of(defs, def, low, &albedo, parts, meshes);
+            (roof_ref, wall_ref) = (r.roof_ref, r.wall_ref);
+            let r = &self.roofs[&(def, low)];
+            // Alpha: 0 = plaster, 128..255 = roof, rising with how much of a coloured tile the texel is
+            // (`unit.wesl`: the roof paint covers exactly those). The weight is worked out here, from the texels
+            // before block compression: its chroma noise would paint slate roofs in blotches.
+            let brightness = defs.get(def).model.brightness;
+            for (px, m) in albedo.pixels_mut().zip(r.mask.iter()) {
+                px[3] = if *m == 255 {
+                    let c = [px[0] as f32 / 255.0 * brightness, px[1] as f32 / 255.0 * brightness, px[2] as f32 / 255.0 * brightness];
+                    let t = ((saturation(c) - 0.12) / 0.06).clamp(0.0, 1.0);
+                    (128.0 + 127.0 * t * t * (3.0 - 2.0 * t)).round() as u8
+                } else {
+                    0
+                };
+            }
+        } else {
+            let w = albedo.width();
+            for (i, px) in albedo.pixels_mut().enumerate() {
+                px[3] = mask.as_ref().map_or(0, |m| m.get_pixel(i as u32 % w, i as u32 / w)[0]);
+            }
+        }
+        let set = TexSet {
+            albedo: images.add(texture(&albedo, false, high, Pack::ColourAlpha)),
+            roof_alpha,
+            roof_ref,
+            wall_ref,
+            mask: mask_used && !roof_alpha,
+        };
+        self.tex.insert(key, set.clone());
+        Some(set)
+    }
+
+    /// Ultra: the gloss map of a model (glass and steel, `gloss_map`), shared like its albedo.
+    fn gloss_of(&mut self, defs: &Defs, def: DefId, low: bool, high: bool, parts: &[ModelPart], meshes: &Assets<Mesh>, images: &mut Assets<Image>) -> Option<Handle<Image>> {
+        if let Some(g) = self.gloss.get(&(def, low, high)) {
+            return Some(g.clone());
+        }
+        let albedo = defs.get(def).model.paths(low).1.map(|s| s.as_str()).and_then(read_rgba)?;
+        let d = defs.get(def);
+        let vehicle = !d.is_structure() && !d.is_infantry();
+        // Buildings: only texels on walls can be windows (slate roofs are blue-grey too).
+        let surfaces = if d.is_structure() { self.roofs_of(defs, def, low, &albedo, parts, meshes).mask.clone() } else { vec![] };
+        let h = images.add(texture(&gloss_map(&albedo, vehicle, &surfaces), false, true, Pack::Colour));
+        self.gloss.insert((def, low, high), h.clone());
+        Some(h)
+    }
+
+    /// Textured materials of a unit type in an owner colour (index into `palette`). The textures are the model's
+    /// own, shared by every owner, variant and wear stage; what differs is a few numbers (`UnitParams`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn unit_mats(&mut self, defs: &Defs, def: DefId, color: u8, rgb: [f32; 3], wear: u8, parts: &[ModelPart], meshes: &Assets<Mesh>, images: &mut Assets<Image>, umats: &mut Assets<UnitMaterial>) -> UnitMats {
         let high = self.detail >= 2;
         // Neutral map buildings differ one from the next (colour, wear); our own keep the team's look.
-        let var = if high && defs.get(def).has_category("civilian") { 1 + (self.variant.wrapping_mul(2654435761) >> 16) % BUILDING_VARIANTS } else { 0 } as u8;
+        let variant = if high && defs.get(def).has_category("civilian") { 1 + (self.variant.wrapping_mul(2654435761) >> 16) % BUILDING_VARIANTS } else { 0 } as u8;
         let low = self.is_low(defs, def);
-        let var = if low { var | 0x80 } else { var };
         // Ultra: glass and metal are glossy and reflect the sky (`sky::env_light`).
         let shine = self.detail >= 3;
-        let var = if shine { var | 0x40 } else { var };
+        let var = variant | if low { 0x80 } else { 0 } | if shine { 0x40 } else { 0 };
         let wear = wear.min(self.wear_limit(defs, def));
         if let Some(m) = self.mats.get(&(def, color, var, wear)) {
             return m.clone();
         }
         let md = &defs.get(def).model;
-        let mut tex = None;
-        let mut gloss = None;
-        let mut plain_tex = None;
-        let (_, albedo_p, mask_p) = md.paths(low);
-        if let Some(mut albedo) = albedo_p.map(|s| s.as_str()).and_then(read_rgba) {
-            let mask = mask_p.map(|s| s.as_str()).and_then(read_rgba).filter(|m| m.dimensions() == albedo.dimensions());
-            // From the texture as drawn, before brightness, paints and wear.
-            if shine {
-                let d = defs.get(def);
-                let vehicle = !d.is_structure() && !d.is_infantry();
-                // Buildings: only texels on walls can be windows (slate roofs are blue-grey too).
-                let surfaces = if d.is_structure() { roof_mask(parts, meshes, &albedo) } else { vec![] };
-                gloss = Some(gloss_map(&albedo, vehicle, &surfaces));
+        let themed = defs.get(def).has_category("themed");
+        let set = self.tex_set(defs, def, low, high, variant > 0 && !themed, parts, meshes, images);
+        let gloss = if shine && set.is_some() { self.gloss_of(defs, def, low, high, parts, meshes, images) } else { None };
+        let mut params = UnitParams { team: Vec4::new(rgb[0], rgb[1], rgb[2], 0.0), look: Vec4::new(1.0, 0.0, 0.0, 0.0), ..default() };
+        let albedo = match &set {
+            Some(t) => {
+                // (No theme set yet: plain plaster and tiles rather than a division by zero.)
+                let pick = |list: &[[f32; 3]], k: usize, or: [f32; 3]| if list.is_empty() { or } else { list[k % list.len()] };
+                let wall_paint = pick(&self.theme.walls, variant as usize * 3 + def as usize, [0.9, 0.86, 0.78]);
+                let roof_paint = pick(&self.theme.roofs, variant as usize * 5 + def as usize * 2 + 1, [0.6, 0.28, 0.2]);
+                let mut flags = 0;
+                if variant > 0 {
+                    flags |= UNIT_PAINT;
+                    // A model with a team mask of its own cannot carry the roof map: it keeps its materials, tinted.
+                    if themed || !t.roof_alpha {
+                        flags |= UNIT_THEMED;
+                    }
+                }
+                if t.roof_alpha {
+                    flags |= UNIT_ROOF_ALPHA;
+                }
+                if t.mask {
+                    flags |= UNIT_MASK;
+                }
+                params.wall = Vec4::new(wall_paint[0], wall_paint[1], wall_paint[2], t.wall_ref);
+                params.roof = Vec4::new(roof_paint[0], roof_paint[1], roof_paint[2], t.roof_ref);
+                params.look.x = md.brightness;
+                params.ints = UVec4::new(variant as u32 * 7919 + def as u32 * 104729, flags, wear as u32, def as u32 * 104729 + wear as u32 * 9173);
+                t.albedo.clone()
             }
-            let (width, height) = (albedo.width(), albedo.height());
-            let themed = defs.get(def).has_category("themed");
-            let roofs = if var > 0 && !themed { roof_mask(parts, meshes, &albedo) } else { vec![] };
-            // (No theme set yet: plain plaster and tiles rather than a division by zero.)
-            let pick = |list: &[[f32; 3]], k: usize, or: [f32; 3]| if list.is_empty() { or } else { list[k % list.len()] };
-            let wall_paint = pick(&self.theme.walls, var as usize * 3 + def as usize, [0.9, 0.86, 0.78]);
-            let roof_paint = pick(&self.theme.roofs, var as usize * 5 + def as usize * 2 + 1, [0.6, 0.28, 0.2]);
-            // Mean brightness of this model's coloured roof tiles and of its plaster: the paints replace the
-            // hue and keep each texel's own light and dark (tile edges, stains, window frames).
-            let (mut roof_sum, mut roof_n, mut wall_sum, mut wall_n) = (0.0f32, 0u32, 0.0f32, 0u32);
-            if var > 0 {
-                for (i, px) in albedo.pixels().enumerate() {
-                    let c = [px[0] as f32 / 255.0 * md.brightness, px[1] as f32 / 255.0 * md.brightness, px[2] as f32 / 255.0 * md.brightness];
-                    let (l, sat) = (luminance(c), saturation(c));
-                    if roofs.get(i).copied() == Some(255) {
-                        if sat > 0.15 {
-                            roof_sum += l;
-                            roof_n += 1;
-                        }
-                    } else if l > 0.5 && sat < 0.3 {
-                        wall_sum += l;
-                        wall_n += 1;
-                    }
-                }
-            }
-            let roof_ref = if roof_n > 0 { (roof_sum / roof_n as f32).max(0.1) } else { 0.3 };
-            let wall_ref = if wall_n > 0 { (wall_sum / wall_n as f32).max(0.3) } else { 0.8 };
-            for (i, px) in albedo.pixels_mut().enumerate() {
-                let (x, y) = (i as u32 % width, i as u32 / width);
-                // The mod's albedo maps are dark (`brightness` 2.1 lifts them); paint the team areas.
-                let b = md.brightness;
-                let mut c = [px[0] as f32 / 255.0 * b, px[1] as f32 / 255.0 * b, px[2] as f32 / 255.0 * b];
-                if var > 0 {
-                    // This variant's paint and wear: a tint, blotchy weathering and rain streaks.
-                    let sd = var as u32 * 7919 + def as u32 * 104729;
-                    let (l, sat) = (luminance(c), saturation(c));
-                    if themed {
-                        // Models made for a theme keep their own materials; only a little tint.
-                        for j in 0..3 {
-                            c[j] *= 0.94 + 0.12 * lattice(j as i32 + 1, 0, sd);
-                        }
-                    } else if roofs.get(i).copied() == Some(255) {
-                        if sat > 0.15 {
-                            for j in 0..3 {
-                                c[j] += (roof_paint[j] * l / roof_ref - c[j]) * 0.9;
-                            }
-                        }
-                    } else if l > 0.5 && sat < 0.3 {
-                        for j in 0..3 {
-                            c[j] += (wall_paint[j] * l / wall_ref - c[j]) * 0.85;
-                        }
-                    }
-                    let blot = vnoise(x as f32 / 22.0, y as f32 / 22.0, sd);
-                    let streak = vnoise(x as f32 / 5.0, y as f32 / 70.0, sd ^ 77);
-                    let wear = (0.84 + 0.26 * blot) * (1.0 - 0.22 * streak * streak) * (0.94 + 0.12 * lattice(x as i32, y as i32, sd));
-                    for j in 0..3 {
-                        c[j] = (c[j] * wear).min(0.97);
-                    }
-                }
-                if let Some(m) = &mask {
-                    let k = m.get_pixel(x, y)[0] as f32 / 255.0;
-                    if k > 0.0 {
-                        let lum = (c[0] + c[1] + c[2]) / 3.0;
-                        for j in 0..3 {
-                            c[j] += (rgb[j] * (0.45 + lum * 1.3) - c[j]) * k.min(1.0);
-                        }
-                    }
-                }
-                if wear > 0 {
-                    wear_texel(&mut c, x as f32 / width as f32, y as f32 / height as f32, wear, def as u32 * 104729 + wear as u32 * 9173);
-                }
-                for j in 0..3 {
-                    px[j] = (c[j].clamp(0.0, 1.0) * 255.0) as u8;
-                }
-                px[3] = 255;
-            }
-            // Glass is a tinted mirror: metal reflections take the base colour, and dark panes would
-            // reflect next to nothing, so they are lightened towards a pale grey-blue.
-            if let Some(g) = &gloss {
-                // The plain (far) material keeps the panes as they are.
-                plain_tex = Some(images.add(if high { to_image_mips(&albedo, true) } else { to_image(&albedo, true) }));
-                for (px, m) in albedo.pixels_mut().zip(g.pixels()) {
-                    if m[2] == GLASS_METAL {
-                        for (j, t) in [190.0f32, 204.0, 220.0].iter().enumerate() {
-                            px[j] = (px[j] as f32 * 0.35 + t * 0.65) as u8;
-                        }
-                    }
-                }
-            }
-            tex = Some(images.add(if high { to_image_mips(&albedo, true) } else { to_image(&albedo, true) }));
-        }
+            None => self.white.get_or_insert_with(|| images.add(to_image(&image::RgbaImage::from_pixel(1, 1, image::Rgba([255; 4])), false))).clone(),
+        };
         let normal = if low {
             None
         } else {
-            self.normals.entry((def, high)).or_insert_with(|| md.normal.as_deref().and_then(read_rgba).map(|n| images.add(if high { to_image_mips(&n, false) } else { to_image(&n, false) }))).clone()
+            self.normals.entry((def, high)).or_insert_with(|| md.normal.as_deref().and_then(read_rgba).map(|n| images.add(texture(&n, false, high, Pack::TwoChannel)))).clone()
         };
         let base = StandardMaterial {
-            base_color: if tex.is_some() { Color::WHITE } else { Color::srgb(rgb[0], rgb[1], rgb[2]) },
-            base_color_texture: tex.clone(),
+            base_color: if set.is_some() { Color::WHITE } else { Color::srgb(rgb[0], rgb[1], rgb[2]) },
             normal_map_texture: normal,
             // With a gloss map its texels carry the values (scaled by these).
             perceptual_roughness: if gloss.is_some() { 1.0 } else { 0.55 },
             metallic: if gloss.is_some() { 1.0 } else { 0.25 },
-            metallic_roughness_texture: gloss.map(|g| images.add(to_image_mips(&g, false))),
+            metallic_roughness_texture: gloss.clone(),
             ..default()
         };
-        let building = StandardMaterial {
-            base_color: Color::srgba(0.55, 1.0, 0.7, 0.55),
-            base_color_texture: tex,
-            alpha_mode: AlphaMode::Blend,
-            perceptual_roughness: 0.8,
-            ..default()
-        };
+        let building = StandardMaterial { base_color: Color::srgba(0.55, 1.0, 0.7, 0.55), alpha_mode: AlphaMode::Blend, perceptual_roughness: 0.8, ..default() };
         // The glossy version is only shown close up (`gloss_sync`); the plain one is the material as
         // below ultra.
-        let plain_gloss = base.metallic_roughness_texture.is_some();
-        let plain = StandardMaterial { perceptual_roughness: 0.55, metallic: 0.25, metallic_roughness_texture: None, base_color_texture: plain_tex.or(base.base_color_texture.clone()), ..base.clone() };
-        let normal = if plain_gloss { self.pair(materials.add(plain), materials.add(base)) } else { materials.add(base) };
-        let m = UnitMats { normal, building: materials.add(building) };
+        let plain = ExtendedMaterial { base: StandardMaterial { perceptual_roughness: 0.55, metallic: 0.25, metallic_roughness_texture: None, ..base.clone() }, extension: UnitExt { params, albedo: albedo.clone() } };
+        let normal = if gloss.is_some() {
+            params.look.y = 1.0;
+            let shiny = ExtendedMaterial { base, extension: UnitExt { params, albedo: albedo.clone() } };
+            self.pair_unit(umats.add(plain), umats.add(shiny))
+        } else {
+            umats.add(plain)
+        };
+        let m = UnitMats { normal, building: umats.add(ExtendedMaterial { base: building, extension: UnitExt { params: UnitParams { look: Vec4::new(params.look.x, 0.0, 0.0, 0.0), ..params }, albedo } }) };
         self.mats.insert((def, color, var, wear), m.clone());
         m
     }
 
-    /// Forgets unit materials no model shows any more (`used`: every material on an entity), so their
-    /// baked textures leave video memory. One textured set per unit type, owner colour, variant and wear
-    /// stage was kept for the whole game: a 10-player game on a town map piled up gigabytes of them
-    /// ("Out of Memory" on 2 GB cards, a slowdown well before). Made again if needed.
-    pub fn prune(&mut self, used: &std::collections::HashSet<AssetId<StandardMaterial>>) {
+    /// How many textures the models hold (albedo, gloss and normal maps) and their size in bytes.
+    pub fn texture_bytes(&self, images: &Assets<Image>) -> (usize, usize) {
+        let handles = self.tex.values().map(|t| &t.albedo).chain(self.gloss.values()).chain(self.normals.values().flatten()).chain(self.white.iter());
+        handles.filter_map(|h| images.get(h)).fold((0, 0), |(n, b), i| (n + 1, b + i.data.as_ref().map_or(0, |d| d.len())))
+    }
+
+    /// Forgets unit materials no model shows any more (`used`: every material on an entity, `uused` the same for
+    /// textured ones). A material is a few numbers, but dropping the last one of a model also frees the
+    /// model's shared textures. Made again if needed.
+    pub fn prune(&mut self, used: &std::collections::HashSet<AssetId<StandardMaterial>>, uused: &std::collections::HashSet<AssetId<UnitMaterial>>) {
         let (shiny, plain) = (&self.shiny, &self.plain);
         let live = |h: &Handle<StandardMaterial>| used.contains(&h.id()) || shiny.get(&h.id()).is_some_and(|s| used.contains(&s.id())) || plain.get(&h.id()).is_some_and(|p| used.contains(&p.id()));
-        // Dropped only when unused twice in a row: freeing and baking again leaves holes in video memory.
+        let (ushiny, uplain) = (&self.ushiny, &self.uplain);
+        let ulive = |h: &Handle<UnitMaterial>| uused.contains(&h.id()) || ushiny.get(&h.id()).is_some_and(|s| uused.contains(&s.id())) || uplain.get(&h.id()).is_some_and(|p| uused.contains(&p.id()));
+        // Dropped only when unused twice in a row: making them again costs a little.
         let idle = &mut self.idle;
         self.mats.retain(|k, m| {
-            if live(&m.normal) || live(&m.building) {
+            if ulive(&m.normal) || ulive(&m.building) {
                 idle.remove(k);
                 true
             } else {
@@ -1501,13 +1661,29 @@ impl ModelCache {
             }
         });
         idle.retain(|k| self.mats.contains_key(k));
+        // Textures of models nothing shows any more.
+        let mats = &self.mats;
+        self.tex.retain(|k, _| mats.keys().any(|m| m.0 == k.0));
+        self.gloss.retain(|k, _| mats.keys().any(|m| m.0 == k.0));
+        self.roofs.retain(|k, _| mats.keys().any(|m| m.0 == k.0));
         self.flat.retain(|_, h| live(h));
         self.dim.retain(|_, h| used.contains(&h.id()));
+        self.udim.retain(|_, h| uused.contains(&h.id()));
         let mut keep: std::collections::HashSet<AssetId<StandardMaterial>> = used.clone();
-        keep.extend(self.mats.values().flat_map(|m| [m.normal.id(), m.building.id()]));
         keep.extend(self.flat.values().map(|h| h.id()));
         self.shiny.retain(|k, v| keep.contains(k) || keep.contains(&v.id()));
         self.plain.retain(|k, v| keep.contains(k) || keep.contains(&v.id()));
+        let mut ukeep: std::collections::HashSet<AssetId<UnitMaterial>> = uused.clone();
+        ukeep.extend(self.mats.values().flat_map(|m| [m.normal.id(), m.building.id()]));
+        self.ushiny.retain(|k, v| ukeep.contains(k) || ukeep.contains(&v.id()));
+        self.uplain.retain(|k, v| ukeep.contains(k) || ukeep.contains(&v.id()));
+    }
+
+    /// Registers a plain unit material and its glossy close-up version; returns the one to show now.
+    fn pair_unit(&mut self, plain: Handle<UnitMaterial>, shiny: Handle<UnitMaterial>) -> Handle<UnitMaterial> {
+        self.ushiny.insert(plain.id(), shiny.clone());
+        self.uplain.insert(shiny.id(), plain.clone());
+        if self.close { shiny } else { plain }
     }
 
     /// Registers a plain material and its glossy close-up version; returns the one to show now.
@@ -1559,21 +1735,43 @@ impl ModelCache {
 
     /// Shows the glossy materials (glass, bare metal: ultra building detail) on every model while
     /// the camera is close (`close`), the plain ones otherwise. Returns false if nothing changed.
-    pub fn set_close(&mut self, close: bool, parts: &mut Query<&mut MeshMaterial3d<StandardMaterial>>) -> bool {
+    pub fn set_close(&mut self, close: bool, parts: &mut Query<&mut MeshMaterial3d<StandardMaterial>>, uparts: &mut Query<&mut MeshMaterial3d<UnitMaterial>>) -> bool {
         if self.close == close {
             return false;
         }
         self.close = close;
         let map = if close { &self.shiny } else { &self.plain };
-        if map.is_empty() {
-            return true;
+        if !map.is_empty() {
+            for mut m in parts.iter_mut() {
+                if let Some(h) = map.get(&m.0.id()) {
+                    m.0 = h.clone();
+                }
+            }
         }
-        for mut m in parts.iter_mut() {
-            if let Some(h) = map.get(&m.0.id()) {
-                m.0 = h.clone();
+        let umap = if close { &self.ushiny } else { &self.uplain };
+        if !umap.is_empty() {
+            for mut m in uparts.iter_mut() {
+                if let Some(h) = umap.get(&m.0.id()) {
+                    m.0 = h.clone();
+                }
             }
         }
         true
+    }
+
+    /// A darkened copy of a textured unit material (see `dim_mat`).
+    pub fn dim_unit(&mut self, mat: &Handle<UnitMaterial>, umats: &mut Assets<UnitMaterial>) -> Handle<UnitMaterial> {
+        if let Some(m) = self.udim.get(&mat.id()) {
+            return m.clone();
+        }
+        let Some(mut m) = umats.get(mat).cloned() else { return mat.clone() };
+        let c = m.base.base_color.to_srgba();
+        m.base.base_color = Color::srgba(c.red * 0.3, c.green * 0.3, c.blue * 0.32, c.alpha);
+        m.base.emissive = LinearRgba::BLACK;
+        m.base.reflectance = 0.1;
+        let h = umats.add(m);
+        self.udim.insert(mat.id(), h.clone());
+        h
     }
 
     /// A darkened copy of `mat` (opaque: see-through parts of one model would sort badly).
@@ -1610,7 +1808,7 @@ impl ModelCache {
                     px[j] = (px[j] as f32 * k * t).clamp(0.0, 255.0) as u8;
                 }
             }
-            images.add(to_image_mips(&a, true))
+            images.add(texture(&a, true, true, Pack::Colour))
         });
         let m = materials.add(StandardMaterial {
             base_color: Color::srgb(0.85, 0.8, 0.76),
@@ -1629,7 +1827,7 @@ impl ModelCache {
         if let Some(m) = self.wreck.get(&(def, low)) {
             return m.clone();
         }
-        let tex = defs.get(def).model.paths(low).1.map(|s| s.as_str()).and_then(read_rgba).map(|a| images.add(to_image(&a, true)));
+        let tex = defs.get(def).model.paths(low).1.map(|s| s.as_str()).and_then(read_rgba).map(|a| images.add(texture(&a, true, false, Pack::Colour)));
         let m = materials.add(StandardMaterial { base_color: Color::srgb(0.55, 0.45, 0.4), base_color_texture: tex, perceptual_roughness: 0.95, ..default() });
         self.wreck.insert((def, low), m.clone());
         m
@@ -1994,72 +2192,8 @@ pub struct UnitSkin;
 pub struct FlatSkin(pub ColorSpec);
 
 /// Damage stages of a unit's look: 0 intact, 1 battered (dents, scorch, scratches), 2 wrecked (burnt, rusty,
-/// paint gone in patches). `view::wear_sync` picks one from the unit's health.
+/// paint gone in patches). `view::wear_sync` picks one from the unit's health; `unit.wesl` paints it on.
 pub const WEAR_STAGES: u8 = 3;
-
-fn smooth(a: f32, b: f32, x: f32) -> f32 {
-    let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
-}
-
-/// Damage painted onto one texel of an albedo texture at `(u, v)` (0..1) for wear `stage` 1 or 2: soot and
-/// scorching, rust, scratches that show bare metal, and dents (lit from the top left) scattered over the map.
-fn wear_texel(c: &mut [f32; 3], u: f32, v: f32, stage: u8, sd: u32) {
-    let k = stage as f32;
-    let lum = luminance(*c);
-    // Everything is a little duller.
-    for x in c.iter_mut() {
-        *x *= 1.0 - 0.07 * k;
-    }
-    // Scorching: dark blotches, bigger and blacker when worse.
-    let n = vnoise(u * 7.0, v * 7.0, sd) * 0.6 + vnoise(u * 26.0, v * 26.0, sd ^ 1) * 0.4;
-    let soot = smooth(0.62 - 0.13 * k, 0.8 - 0.1 * k, n) * (0.5 + 0.2 * k);
-    for x in c.iter_mut() {
-        *x += (*x * 0.2 + 0.015 - *x) * soot;
-    }
-    // Rust: orange-brown patches.
-    let r = smooth(0.66 - 0.08 * k, 0.8 - 0.05 * k, vnoise(u * 13.0, v * 13.0, sd ^ 2)) * 0.28 * k;
-    let rust = [0.5, 0.24, 0.1];
-    for j in 0..3 {
-        c[j] += (rust[j] * (0.45 + lum) - c[j]) * r;
-    }
-    // Scratches and chipped paint: thin bright lines inside scattered patches.
-    let patch = smooth(0.5, 0.65, vnoise(u * 5.0, v * 5.0, sd ^ 3));
-    let line = smooth(0.78, 0.9, vnoise(u * 240.0, v * 9.0, sd ^ 4)).max(smooth(0.8, 0.92, vnoise(u * 10.0, v * 230.0, sd ^ 5)));
-    let s = line * patch * (0.3 + 0.15 * k);
-    for x in c.iter_mut() {
-        *x += (0.62 - *x) * s;
-    }
-    // Dents: one possible per grid cell, a bump shaded by its slope.
-    const G: f32 = 22.0;
-    let (gx, gy) = (u * G, v * G);
-    let (cx, cy) = (gx.floor() as i32, gy.floor() as i32);
-    let chance = 0.1 * k;
-    let mut shade = 0.0f32;
-    let mut pit = 0.0f32;
-    for oy in -1..=1 {
-        for ox in -1..=1 {
-            let (ix, iy) = (cx + ox, cy + oy);
-            if lattice(ix, iy, sd ^ 6) > chance {
-                continue;
-            }
-            let px = ix as f32 + 0.2 + 0.6 * lattice(ix, iy, sd ^ 7);
-            let py = iy as f32 + 0.2 + 0.6 * lattice(ix, iy, sd ^ 8);
-            let rad = 0.18 + 0.3 * lattice(ix, iy, sd ^ 9);
-            let (dx, dy) = ((gx - px) / rad, (gy - py) / rad);
-            let d2 = dx * dx + dy * dy;
-            if d2 < 1.0 {
-                let f = 1.0 - d2;
-                shade += (dx + dy) * f * 0.5;
-                pit += f * f;
-            }
-        }
-    }
-    let lit = 1.0 + shade.clamp(-0.6, 0.6) * 0.55 - pit.min(1.0) * 0.18;
-    for x in c.iter_mut() {
-        *x *= lit;
-    }
-}
 
 /// Spawns the part hierarchy of a model as children of `parent`. Returns the root entity.
 /// `override_mat` is the material of a wreck: a wreck's parts stay as they are (no animations, aiming or
@@ -2077,8 +2211,9 @@ pub fn spawn_model(
     meshes: &mut Assets<Mesh>,
     images: &mut Assets<Image>,
     materials: &mut Assets<StandardMaterial>,
+    umats: &mut Assets<UnitMaterial>,
 ) -> Entity {
-    spawn_model_dim(commands, cache, defs, def, color, rgb, building, override_mat, false, meshes, images, materials)
+    spawn_model_dim(commands, cache, defs, def, color, rgb, building, override_mat, false, meshes, images, materials, umats)
 }
 
 /// `spawn_model`, `dim`: every part drawn with a darkened copy of its material.
@@ -2096,11 +2231,12 @@ pub fn spawn_model_dim(
     meshes: &mut Assets<Mesh>,
     images: &mut Assets<Image>,
     materials: &mut Assets<StandardMaterial>,
+    umats: &mut Assets<UnitMaterial>,
 ) -> Entity {
     // What the map's theme shows for this building type (the type itself unless the theme says otherwise).
     let look = cache.look(defs, def);
     let model = cache.model(defs, look, meshes).clone();
-    let mats = cache.unit_mats(defs, look, color, rgb, 0, &model.parts, meshes, images, materials);
+    let mats = cache.unit_mats(defs, look, color, rgb, 0, &model.parts, meshes, images, umats);
     let d = defs.get(def);
     let detailed = cache.detailed_meshes(defs, look, &model, meshes);
     let far = cache.far_meshes(defs, look, &model, meshes);
@@ -2127,23 +2263,26 @@ pub fn spawn_model_dim(
             e.insert(AnimPart { rest: part.local, tracks });
         }
         if let Some(mesh) = detailed.get(pi).and_then(|m| m.as_ref()).or(part.mesh.as_ref()) {
-            let mat = match (&override_mat, &part.mat) {
-                (Some(m), _) => m.clone(),
+            let unit = if building { &mats.building } else { &mats.normal };
+            match (&override_mat, &part.mat) {
                 (None, PartMat::Unit) => {
                     e.insert(UnitSkin);
-                    if building {
-                        mats.building.clone()
-                    } else {
-                        mats.normal.clone()
-                    }
+                    let mat = if dim { cache.dim_unit(unit, umats) } else { unit.clone() };
+                    e.insert((Mesh3d(mesh.clone()), MeshMaterial3d(mat)));
                 }
-                (None, PartMat::Flat(spec)) => {
-                    e.insert(FlatSkin(spec.clone()));
-                    cache.flat_mat(spec, color, rgb, 0, materials)
+                (over, part_mat) => {
+                    let mat = match (over, part_mat) {
+                        (Some(m), _) => m.clone(),
+                        (None, PartMat::Flat(spec)) => {
+                            e.insert(FlatSkin(spec.clone()));
+                            cache.flat_mat(spec, color, rgb, 0, materials)
+                        }
+                        (None, PartMat::Unit) => unreachable!(),
+                    };
+                    let mat = if dim { cache.dim_mat(&mat, materials) } else { mat };
+                    e.insert((Mesh3d(mesh.clone()), MeshMaterial3d(mat)));
                 }
-            };
-            let mat = if dim { cache.dim_mat(&mat, materials) } else { mat };
-            e.insert((Mesh3d(mesh.clone()), MeshMaterial3d(mat)));
+            }
             if let Some(Some(f)) = far.get(pi) {
                 e.insert(LodMesh { near: mesh.clone(), far: f.clone(), dist: far_dist, is_far: false });
             }
@@ -2166,13 +2305,18 @@ pub fn spawn_model_dim(
     }
     if live && d.is_structure() && d.footprint > 0 && !d.is_fieldwork() {
         for (pi, mesh) in cache.skirt_meshes(defs, look, &model, meshes) {
-            let mat = match &model.parts[pi].mat {
-                PartMat::Unit if building => mats.building.clone(),
-                PartMat::Unit => mats.normal.clone(),
-                PartMat::Flat(spec) => cache.flat_mat(spec, color, rgb, 0, materials),
-            };
-            let mat = if dim { cache.dim_mat(&mat, materials) } else { mat };
-            let s = commands.spawn((Skirt, Mesh3d(mesh), MeshMaterial3d(mat), Transform::IDENTITY, Visibility::Hidden)).id();
+            let mut sk = commands.spawn((Skirt, Mesh3d(mesh), Transform::IDENTITY, Visibility::Hidden));
+            match &model.parts[pi].mat {
+                PartMat::Unit => {
+                    let unit = if building { &mats.building } else { &mats.normal };
+                    sk.insert(MeshMaterial3d(if dim { cache.dim_unit(unit, umats) } else { unit.clone() }));
+                }
+                PartMat::Flat(spec) => {
+                    let mat = cache.flat_mat(spec, color, rgb, 0, materials);
+                    sk.insert(MeshMaterial3d(if dim { cache.dim_mat(&mat, materials) } else { mat }));
+                }
+            }
+            let s = sk.id();
             commands.entity(root).add_child(s);
         }
     }
@@ -2182,6 +2326,44 @@ pub fn spawn_model_dim(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Block-compressed model textures: the right size for the whole mipmap chain, and the picture comes back
+    /// close to the original.
+    #[test]
+    fn compressed_textures_keep_the_picture() {
+        use texpresso::Format;
+        crate::settings::set_block_compression(true);
+        let rgba = |name: &str| image::open(asset_root().join("models").join(name)).unwrap().into_rgba8();
+        for (name, pack, fmt, max_err) in [("civ_house1_albedo.png", Pack::ColourAlpha, Format::Bc3, 14.0), ("bastion_albedo.png", Pack::Colour, Format::Bc1, 14.0), ("bastion_normal.png", Pack::TwoChannel, Format::Bc5, 8.0)] {
+            let img = rgba(name);
+            let started = std::time::Instant::now();
+            let tex = texture(&img, false, true, pack);
+            let took = started.elapsed();
+            let (w, h) = img.dimensions();
+            let levels = mip_chain(&img);
+            let want: usize = levels.iter().map(|(lw, lh, _)| fmt.compressed_size(*lw as usize, *lh as usize)).sum();
+            let data = tex.data.as_ref().unwrap();
+            assert_eq!(data.len(), want, "{name}");
+            assert_eq!(tex.texture_descriptor.mip_level_count as usize, levels.len());
+            // Decode the top level and compare.
+            let mut out = vec![0u8; (w * h * 4) as usize];
+            fmt.decompress(&data[..fmt.compressed_size(w as usize, h as usize)], w as usize, h as usize, &mut out);
+            let channels = if pack == Pack::TwoChannel { 2 } else { 3 };
+            let mut err = 0.0f64;
+            for (a, b) in img.as_raw().chunks_exact(4).zip(out.chunks_exact(4)) {
+                for c in 0..channels {
+                    err += (a[c] as f64 - b[c] as f64).abs();
+                }
+            }
+            let mean = err / (w * h) as f64 / channels as f64;
+            println!("{name}: {:?} {} KiB (plain {} KiB), mean error {mean:.2} of 255, {took:?}", tex.texture_descriptor.format, data.len() / 1024, levels.iter().map(|l| l.2.len()).sum::<usize>() / 1024);
+            assert!(mean < max_err, "{name}: mean error {mean}");
+        }
+        // Not a multiple of 4 on a side: stays plain.
+        let odd = image::RgbaImage::from_pixel(30, 30, image::Rgba([10, 20, 30, 255]));
+        assert_eq!(texture(&odd, false, true, Pack::ColourAlpha).texture_descriptor.format, TextureFormat::Rgba8Unorm);
+        crate::settings::set_block_compression(false);
+    }
 
     /// Building models get skirts (their ground-level walls carried down), with valid indices.
     #[test]

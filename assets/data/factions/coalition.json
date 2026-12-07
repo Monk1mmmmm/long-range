@@ -40,8 +40,9 @@
     "kind": "land",
     "speed": 2.4,
     "reverse": 1.6,
-    "accel": 3.0,
-    "turn": 120
+    "accel": 1.8,
+    "turn": 90,
+    "turn_accel": 220
    },
    "vision": 35,
    "eco": {
