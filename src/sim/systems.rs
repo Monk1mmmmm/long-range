@@ -1571,7 +1571,9 @@ fn think(
                         // find something; a scavenger only follows those that reclaim, and not when
                         // more orders wait (the assist a revive put in front of its area order).
                         let guard = if df.is_scavenger() { (td.is_engineer() || td.is_scavenger()) && orders.0.len() == 1 } else { td.is_factory() || td.can_assist() || td.is_scavenger() };
-                        if job == 0 && !guard {
+                        // A damaged unit under fire cannot be repaired yet (`Hurt`): wait beside it.
+                        let waiting = t.hurt && t.hp < t.max_hp && t.done && df.can_assist();
+                        if job == 0 && !guard && !waiting {
                             pop = true;
                         }
                     } else if is_struct {
