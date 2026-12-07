@@ -89,6 +89,7 @@ pub const RULE_ECONOMY: &[Field] = &[
     num("reclaim_rate", tx!("preset_rules.eco_reclaim_rate"), 2.0, 1000.0, tx!("preset_rules.eco_reclaim_rate_tip")),
     num("reclaim_energy_factor", tx!("preset_rules.eco_reclaim_energy_factor"), 5.0, 1000.0, tx!("preset_rules.eco_reclaim_energy_factor_tip")),
     num("repair_rate", tx!("preset_rules.eco_repair_rate"), 3.0, 1000.0, tx!("preset_rules.eco_repair_rate_tip")),
+    num("repair_lockout", tx!("preset_rules.eco_repair_lockout"), 30.0, 3600.0, tx!("preset_rules.eco_repair_lockout_tip")),
     num("power_stall_pump_factor", tx!("preset_rules.eco_power_stall_pump_factor"), 0.25, 1.0, tx!("preset_rules.eco_power_stall_pump_factor_tip")),
     num("capture_time", tx!("preset_rules.eco_capture_time"), 1.0, 100.0, tx!("preset_rules.eco_capture_time_tip")),
     num("capture_energy", tx!("preset_rules.eco_capture_energy"), 0.3, 10.0, tx!("preset_rules.eco_capture_energy_tip")),

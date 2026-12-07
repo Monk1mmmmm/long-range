@@ -430,6 +430,12 @@ pub struct Tether(pub u32);
 #[derive(Component, Clone, Copy, Serialize, Deserialize, Debug)]
 pub struct Jam(pub f32);
 
+/// Seconds left until a unit that took damage may be repaired again (`rules.repair_lockout`): present
+/// while it is under fire, reset by every hit, counted down and removed by `build_progress`.
+/// Engineers, commanders and engineering stations do no repair work on a unit that has it.
+#[derive(Component, Clone, Copy, Serialize, Deserialize, Debug)]
+pub struct Hurt(pub f32);
+
 /// Mass of its wreck value a building has already dropped as debris (taken off its wreck and
 /// off what reclaiming it gives).
 #[derive(Component, Clone, Copy, Serialize, Deserialize, Debug)]
@@ -545,6 +551,10 @@ pub struct Game {
     /// debris block land units' paths (`map::OCC_RUBBLE` cells in `Nav.occ`) until reclaimed.
     #[serde(default)]
     pub rubble_blocks: bool,
+    /// Lobby option (off by default): the old behaviour, units and buildings under fire are repaired at
+    /// once. Off: a hit blocks repairs for `rules.repair_lockout` seconds (`Hurt`).
+    #[serde(default)]
+    pub repair_under_fire: bool,
     /// Lobby option: the weather (index into `rules.weather`; 0 = the first, clear). It shortens
     /// vision, binoculars and radar, slows spotting and land units and scatters shots by the
     /// numbers of `data::WeatherDef`.
@@ -1000,6 +1010,8 @@ pub struct Cen {
     pub drone: bool,
     /// How fast its course turns (`Mover.spin`, rad/s).
     pub spin: f32,
+    /// Took damage recently: nobody repairs it (`Hurt`).
+    pub hurt: bool,
 }
 impl Cen {
     /// An unfinished revival site: scavengers build it, engineers do not.
@@ -1950,6 +1962,7 @@ fn spawn_full(commands: &mut Commands, defs: &Defs, game: &mut Game, map: &MapDa
         bay: (d.drone.is_some() || d.decoys.is_some()).then(Bay::default),
         tether: (tether != 0).then_some(Tether(tether)),
         jam: d.is_drone().then_some(Jam(0.0)),
+        hurt: None,
     };
     commands.queue(move |world: &mut World| {
         let e = claim(world, KIND_UNIT, id);
@@ -2115,6 +2128,8 @@ unit_state! {
         tether: Tether,
         /// A drone's jamming.
         jam: Jam,
+        /// Under fire: no repairs for a while.
+        hurt: Hurt,
     }
 }
 
@@ -2405,6 +2420,7 @@ mod tests {
             bay: Some(Bay { out: vec![15], cd: 2.0 }),
             tether: Some(Tether(16)),
             jam: Some(Jam(0.5)),
+            hurt: Some(Hurt(12.0)),
         }
     }
 

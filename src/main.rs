@@ -87,6 +87,8 @@ struct HostLobby {
     /// Wrecks and ruins block land units' paths (`Game.rubble_blocks`); set from the data
     /// (`rules.rubble_blocks_paths`) whenever the game data changes.
     rubble_blocks: bool,
+    /// The old behaviour: repairs go on while a unit is under fire (`Game.repair_under_fire`, off by default).
+    repair_under_fire: bool,
     /// Weather: k = `rules.weather[k]`, the length of the list = random (`Game.weather`).
     weather: usize,
     /// Start positions of each premade map.
@@ -226,6 +228,9 @@ impl HostLobby {
         }
         t += &tr!("lobby.summary_eco_public", if self.eco_public { tr!("lobby.yes") } else { tr!("lobby.no") });
         t += &tr!("lobby.summary_rubble_blocks", if self.rubble_blocks { tr!("lobby.yes") } else { tr!("lobby.no") });
+        if self.repair_under_fire {
+            t += &tr!("lobby.summary_repair_under_fire", tr!("lobby.yes"));
+        }
         t += &tr!("lobby.summary_weather", self.weather_label(defs));
         if self.map_choice < SIZES.len() {
             let b = self.biome.checked_sub(1).and_then(|k| longrange::surface::BIOMES.get(k).copied()).unwrap_or(longrange::surface::Biome::from_seed(self.seed));
@@ -1128,6 +1133,7 @@ fn new_lobby(name: &str, defs: &Defs) -> Result<HostLobby, String> {
         speed_control: false,
         eco_public: false,
         rubble_blocks: defs.rules.rubble_blocks_paths,
+        repair_under_fire: false,
         weather: 0,
         counts,
         biome: 0,
@@ -1196,6 +1202,7 @@ fn start_game(world: &mut World, mut l: HostLobby) -> Result<Session, String> {
     world.resource_mut::<Game>().speed_control = l.speed_control;
     world.resource_mut::<Game>().eco_public = l.eco_public;
     world.resource_mut::<Game>().rubble_blocks = l.rubble_blocks;
+    world.resource_mut::<Game>().repair_under_fire = l.repair_under_fire;
     let weather = env_weather(world.resource::<Defs>()).unwrap_or_else(|| l.weather_index(world.resource::<Defs>()));
     world.resource_mut::<Game>().weather = weather;
     for ai in &ais {
@@ -2849,6 +2856,9 @@ fn menu_ui(world: &mut World) {
                                     l.dirty = true;
                                 }
                                 if ui.checkbox(&mut l.rubble_blocks, tr!("lobby.rubble_blocks")).on_hover_text(tr!("lobby.rubble_blocks_tip")).changed() {
+                                    l.dirty = true;
+                                }
+                                if ui.checkbox(&mut l.repair_under_fire, tr!("lobby.repair_under_fire")).on_hover_text(tr!("lobby.repair_under_fire_tip")).changed() {
                                     l.dirty = true;
                                 }
                             } else {
@@ -5313,6 +5323,58 @@ fn infantry_tests(defs: &Defs) {
         println!("== Reactive armor: 2 AT troopers on a Maul for 60 s take {:.0} hp with its {full} charges ({} left), {:.0} without; repaired from {start_hp:.0} to {hp_after:.0} hp, charges back to {back}", lost[0], left[0], lost[1]);
         assert!(left[0] == 0 && lost[0] < lost[1], "reactive armor stops part of the missile damage");
         assert!(hp_after >= defs.get(defs.id("bastion").unwrap()).hp && back == full, "a full repair replaces the reactive armor");
+    }
+
+    // Repair lockout: an engineer repairs a damaged Maul; one hit stops that for `rules.repair_lockout`
+    // seconds (and starts the time again with every further hit); with the lobby option
+    // `Game.repair_under_fire` the repair goes on at once.
+    if let Some(tank_def) = defs.id("bastion") {
+        let lockout = defs.rules.repair_lockout;
+        let mut report = String::new();
+        for under_fire in [false, true] {
+            let (mut app, map) = world_with(&[]);
+            let world = app.world_mut();
+            world.resource_mut::<Game>().repair_under_fire = under_fire;
+            let tank = spawn(world, &map, "bastion", 0, v2(130.0, 129.0), 0.0);
+            set_hp(world, tank, defs.get(tank_def).hp * 0.5);
+            let eng = spawn(world, &map, "engineer2", 0, v2(124.0, 129.0), 0.0);
+            order(world, 0, vec![eng], Order::Assist(tank));
+            for _ in 0..30 {
+                world.run_schedule(SimTick);
+            }
+            let before = hp(world, tank);
+            world.resource_mut::<Effects>().damage.push((tank, 20.0, 0, NOBODY));
+            for _ in 0..2 {
+                world.run_schedule(SimTick);
+            }
+            let hit = hp(world, tank);
+            // Just inside the lockout (a second of margin each side), then just after it.
+            let ticks = (lockout / DT) as usize;
+            for _ in 0..ticks - 12 {
+                world.run_schedule(SimTick);
+            }
+            let inside = hp(world, tank);
+            // A second hit restarts the lockout.
+            world.resource_mut::<Effects>().damage.push((tank, 20.0, 0, NOBODY));
+            for _ in 0..ticks - 12 {
+                world.run_schedule(SimTick);
+            }
+            let again = hp(world, tank);
+            for _ in 0..30 {
+                world.run_schedule(SimTick);
+            }
+            let after = hp(world, tank);
+            report += &format!("; repair under fire {}: hp {before:.0} -> hit {hit:.0} -> {inside:.0} inside the lockout -> {again:.0} after second hit -> {after:.0} once over", if under_fire { "on" } else { "off" });
+            assert!(before > defs.get(tank_def).hp * 0.5, "the engineer repairs before the hit");
+            if under_fire {
+                assert!(inside > hit + 1.0, "with repair under fire on, repairs go on while hit");
+            } else {
+                assert!(inside <= hit + 0.01, "no repair inside the lockout after a hit ({hit} -> {inside})");
+                assert!(again <= inside - 0.5, "a second hit restarts the lockout ({inside} -> {again})");
+                assert!(after > again + 1.0, "repair resumes once the lockout is over ({again} -> {after})");
+            }
+        }
+        println!("== Repair lockout ({lockout:.0} s){report}");
     }
 
     // Counter-battery radar: a Pike shells a tank 90 away; the tank's side has a radar car 80

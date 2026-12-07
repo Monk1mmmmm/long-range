@@ -221,11 +221,11 @@ fn census_build(
     mut wrecks: ResMut<WreckList>,
     game: Res<Game>,
     defs: Res<Defs>,
-    q: Query<(Entity, &Unit, &Body, &Health, &Intel, Has<UnderConstruction>, Option<&Hosted>, Option<&Builder>, Option<&Factory>, Has<Upgrading>, Has<Paused>, Option<&Revival>, Option<&Weapons>, &Orders, Option<&Mover>)>,
+    q: Query<(Entity, &Unit, &Body, &Health, &Intel, Has<UnderConstruction>, Option<&Hosted>, Option<&Builder>, Option<&Factory>, Has<Upgrading>, Has<Paused>, Option<&Revival>, Option<&Weapons>, &Orders, (Option<&Mover>, Option<&Hurt>))>,
     wq: Query<&Wreck>,
 ) {
     census.clear();
-    for (e, u, b, h, i, uc, host, builder, factory, upgrading, paused, rev, weapons, orders, mover) in q.iter().sort_by_key::<&Unit, _>(|u| u.id) {
+    for (e, u, b, h, i, uc, host, builder, factory, upgrading, paused, rev, weapons, orders, (mover, hurt)) in q.iter().sort_by_key::<&Unit, _>(|u| u.id) {
         let d = defs.get(u.def);
         let (ferry_wait, beacon) = ferry_state(d, &orders.0);
         census.push(Cen {
@@ -267,6 +267,7 @@ fn census_build(
             decoy: d.is_decoy(),
             drone: d.is_drone(),
             spin: mover.map_or(0.0, |m| m.spin),
+            hurt: hurt.map_or(false, |h| h.0 > 0.0),
         });
     }
     wrecks.0.clear();
@@ -1239,7 +1240,7 @@ fn think(
                             c.id
                         } else if c.building != 0 {
                             c.building
-                        } else if c.hp < c.max_hp {
+                        } else if c.hp < c.max_hp && !c.hurt {
                             c.id
                         } else {
                             return;
@@ -1524,7 +1525,7 @@ fn think(
                             t.building
                         } else if t.work != 0 && t.work != id {
                             t.work
-                        } else if t.hp < t.max_hp {
+                        } else if t.hp < t.max_hp && !t.hurt {
                             t.id
                         } else {
                             0
@@ -1570,7 +1571,9 @@ fn think(
                         // find something; a scavenger only follows those that reclaim, and not when
                         // more orders wait (the assist a revive put in front of its area order).
                         let guard = if df.is_scavenger() { (td.is_engineer() || td.is_scavenger()) && orders.0.len() == 1 } else { td.is_factory() || td.can_assist() || td.is_scavenger() };
-                        if job == 0 && !guard {
+                        // A damaged unit under fire cannot be repaired yet (`Hurt`): wait beside it.
+                        let waiting = t.hurt && t.hp < t.max_hp && t.done && df.can_assist();
+                        if job == 0 && !guard && !waiting {
                             pop = true;
                         }
                     } else if is_struct {
@@ -2713,9 +2716,17 @@ fn build_progress(
     effects: Res<Effects>,
     mut game: ResMut<Game>,
     mut reactive: Query<&mut Reactive>,
+    mut hurt: Query<(Entity, &mut Hurt)>,
     revivals: Query<(), With<Revival>>,
     mut commands: Commands,
 ) {
+    // Under fire: the repair lockout runs down (a fresh hit in `deaths` sets it again).
+    for (e, mut x) in hurt.iter_mut() {
+        x.0 -= DT;
+        if x.0 <= 0.0 {
+            commands.entity(e).remove::<Hurt>();
+        }
+    }
     // Units that heal by themselves (`regen`): finished and still alive.
     for (_, u, mut h, _, uc, _) in q.iter_mut() {
         let d = defs.get(u.def);
@@ -2748,14 +2759,15 @@ fn build_progress(
         }
     }
     // What does this target currently need? 0 = build, 1 = upgrade, 2 = repair.
-    let kind_of = |u: &Unit, hp: f32, uc: bool, up: bool| -> Option<(u8, f32, f32, f32)> {
+    // (A unit still under fire from a hit in the last `repair_lockout` seconds is not repaired.)
+    let kind_of = |e: Entity, u: &Unit, hp: f32, uc: bool, up: bool| -> Option<(u8, f32, f32, f32)> {
         let d = defs.get(u.def);
         if uc {
             Some((0, d.cost.mass, d.cost.energy, d.cost.time))
         } else if up {
             let t = defs.get(d.upgrade_id?);
             Some((1, t.cost.mass, t.cost.energy, t.cost.time))
-        } else if hp < d.hp {
+        } else if hp < d.hp && !hurt.get(e).map_or(false, |x| x.1 .0 > 0.0) {
             Some((2, 0.0, 0.0, 1.0))
         } else {
             None
@@ -2765,7 +2777,7 @@ fn build_progress(
     let (mut dm, mut de) = (vec![0.0f32; np], vec![0.0f32; np]);
     for &(payer, te, rate) in &jobs {
         let Ok((_, u, h, _, uc, up)) = q.get(te) else { continue };
-        if let (Some((_, m, e, t)), true) = (kind_of(u, h.0, uc.is_some(), up.is_some()), (payer as usize) < np) {
+        if let (Some((_, m, e, t)), true) = (kind_of(te, u, h.0, uc.is_some(), up.is_some()), (payer as usize) < np) {
             dm[payer as usize] += m * rate / t;
             de[payer as usize] += e * rate / t;
         }
@@ -2789,7 +2801,7 @@ fn build_progress(
         let Ok((_, mut u, mut h, _, uc, up)) = q.get_mut(te) else { continue };
         // The state is re-read for every contribution, so a job that completed earlier in
         // this loop (e.g. an assisted upgrade) is never advanced twice.
-        let Some((kind, m, e, t)) = kind_of(&u, h.0, uc.is_some(), up.is_some()) else { continue };
+        let Some((kind, m, e, t)) = kind_of(te, &u, h.0, uc.is_some(), up.is_some()) else { continue };
         let max_hp = defs.get(u.def).hp;
         if kind == 2 {
             h.0 = (h.0 + rate * defs.rules.repair_rate * DT).min(max_hp);
@@ -4693,6 +4705,9 @@ fn deaths(
         if standing && h.0 <= 0.0 {
             killers.insert(id, by);
         }
+        if standing && real > 0.0 && defs.rules.repair_lockout > 0.0 && !game.repair_under_fire {
+            commands.entity(e).insert(Hurt(defs.rules.repair_lockout));
+        }
         if standing && d.is_garrison() && defs.rules.garrison_damage > 0.0 {
             for r in census.list.iter().filter(|r| r.host == id && r.done) {
                 riders_hit.push((r.id, dmg * defs.rules.garrison_damage, dtype, by));
@@ -4718,9 +4733,13 @@ fn deaths(
         let Some(c) = census.get(id) else { continue };
         if let Ok((_, u, _, mut h, ..)) = q.get_mut(c.e) {
             let standing = h.0 > 0.0;
-            h.0 -= dmg * defs.armor_mult(dtype, defs.get(u.def).armor_id);
+            let real = dmg * defs.armor_mult(dtype, defs.get(u.def).armor_id);
+            h.0 -= real;
             if standing && h.0 <= 0.0 {
                 killers.insert(id, by);
+            }
+            if standing && real > 0.0 && defs.rules.repair_lockout > 0.0 && !game.repair_under_fire {
+                commands.entity(c.e).insert(Hurt(defs.rules.repair_lockout));
             }
         }
     }
