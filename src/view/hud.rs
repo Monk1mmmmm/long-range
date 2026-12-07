@@ -1066,10 +1066,13 @@ fn site_tab_of(d: &UnitDef) -> usize {
         3
     } else if d.armed() {
         2
-    } else if d.has_radar() {
+    } else if d.has_radar() || d.satellite.is_some() {
         4
     } else if d.is_station() || d.is_garrison() {
         5
+    } else if d.vision > 0.0 {
+        // Unarmed lookouts and field bunkers (watch tower, field bunker).
+        2
     } else {
         0
     }
