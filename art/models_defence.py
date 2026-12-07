@@ -238,3 +238,36 @@ def satellite_uplink():
                     along(k, (3.0, 0, 0.5), (0, 0, 2.8), 0.04, "steel_d", seg=6)
             k.cyl(0.16, 0.45, (0, 0, 2.6), "black", seg=8)  # feed horn
     return k
+
+
+@model
+def at_mine():
+    """T2 AT mine: a squat olive steel pan, half sunk in a ring of loose earth, with a ribbed pressure plate,
+    the fuze well in the middle, a carry handle and a team-coloured band."""
+    k = Kit("at_mine")
+    k.cyl(0.45, 0.06, (0, 0, 0), "dirt", seg=16, r2=0.36)  # loose earth round it
+    k.cyl(0.34, 0.1, (0, 0, 0.02), "olive", seg=20, r2=0.32, caps={1: "olive"})
+    k.cyl(0.345, 0.025, (0, 0, 0.07), "team", seg=20)  # band
+    k.cyl(0.22, 0.04, (0, 0, 0.12), "steel_d", seg=16, r2=0.19, caps={1: "steel_d"})  # pressure plate
+    for i in range(6):  # ribs on the plate
+        a = i * math.pi / 3
+        k.box((0.3, 0.025, 0.02), (0, 0, 0.165), "olive", rot=(0, 0, math.degrees(a)))
+    k.cyl(0.07, 0.05, (0, 0, 0.15), "black", seg=10, caps={1: "steel"})  # fuze
+    k.box((0.16, 0.03, 0.03), (0.0, -0.33, 0.1), "black")  # carry handle
+    for s in (-1, 1):
+        k.box((0.03, 0.05, 0.03), (s * 0.07, -0.31, 0.09), "black")
+    return k
+
+
+@model
+def ap_mine():
+    """T1 AP mine: a small olive pressure mine pushed into the ground, black rubber pressure cap, team band,
+    with a little heap of earth and a trip-wire peg beside it."""
+    k = Kit("ap_mine")
+    k.cyl(0.24, 0.04, (0, 0, 0), "dirt", seg=14, r2=0.17)
+    k.cyl(0.15, 0.07, (0, 0, 0.01), "olive", seg=16, caps={1: "olive"})
+    k.cyl(0.155, 0.02, (0, 0, 0.045), "team", seg=16)
+    k.cyl(0.1, 0.03, (0, 0, 0.08), "black", seg=14, r2=0.08, caps={1: "black"})
+    k.box((0.06, 0.04, 0.03), (0.15, 0.0, 0.06), "olive")  # arming plug
+    k.cyl(0.012, 0.16, (-0.2, 0.12, 0), "timber", seg=6)  # trip-wire peg
+    return k

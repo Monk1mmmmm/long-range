@@ -1506,10 +1506,13 @@ pub const OCC_DEEP: u8 = 4;
 /// still be put on it.
 pub const OCC_RUBBLE: u8 = 5;
 
+/// Occupancy value of a cell a mine lies on, or of the free space kept round it (`sim::stamp_mine`):
+/// units cross it, nothing can be built there.
+pub const OCC_MINE: u8 = 6;
 
 /// Can a unit stand on a cell with this occupancy value?
 pub fn passable(occ: u8) -> bool {
-    occ == 0 || occ == OCC_WORK
+    occ == 0 || occ == OCC_WORK || occ == OCC_MINE
 }
 
 /// How a unit gets about on the occupancy grid (`UnitDef::way`): on land, on land and over deep

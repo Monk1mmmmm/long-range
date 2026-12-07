@@ -55,6 +55,7 @@ function glyphSd(g, x, y) {
       return Math.min(d, r - 0.08);
     }
     case "bar": return seg(x, y, -0.3, 0.36, 0.3, 0.36) - 0.06;
+    case "mine": return Math.min(hypot(x, y) - 0.15, Math.min(seg(x, y, -0.2, -0.2, 0.2, 0.2), seg(x, y, -0.2, 0.2, 0.2, -0.2)) - 0.05);
     case "eng": {
       const cx = 0.13, cy = -0.13;
       const handle = seg(x, y, -0.24, 0.24, cx, cy) - 0.065;

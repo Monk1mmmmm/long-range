@@ -435,6 +435,10 @@ pub struct Jam(pub f32);
 /// Engineers, commanders and engineering stations do no repair work on a unit that has it.
 #[derive(Component, Clone, Copy, Serialize, Deserialize, Debug)]
 pub struct Hurt(pub f32);
+/// A mine: the teams (bits) that have spotted it at some time. They remember it while it lies
+/// there and their units path round it (`MineDef`).
+#[derive(Component, Clone, Copy, Serialize, Deserialize, Debug, Default)]
+pub struct Known(pub u16);
 
 /// Mass of its wreck value a building has already dropped as debris (taken off its wreck and
 /// off what reclaiming it gives).
@@ -779,7 +783,10 @@ impl Nav {
     }
     /// Marks the cells of a building of type `d` standing at `pos`.
     pub fn stamp_def(&mut self, map: &MapData, d: &crate::data::UnitDef, pos: V2) {
-        self.stamp(map, pos, d.footprint, if d.is_fieldwork() { crate::map::OCC_WORK } else { 2 });
+        match &d.mine {
+            Some(m) if d.is_structure() => stamp_mine(&mut self.occ, map, pos, d.footprint, m.clear),
+            _ => self.stamp(map, pos, d.footprint, if d.is_fieldwork() { crate::map::OCC_WORK } else { 2 }),
+        }
     }
     pub fn at(&self, map: &MapData, p: V2) -> u8 {
         let (cx, cy) = map.cell_of(p);
@@ -787,6 +794,23 @@ impl Nav {
             self.occ[map.idx(cx, cy)]
         } else {
             1
+        }
+    }
+}
+
+/// Marks a mine of footprint `foot` at `pos` and `clear` cells round it as `map::OCC_MINE`: open to
+/// traffic, closed to building (another mine included). The ring only takes free cells.
+pub fn stamp_mine(occ: &mut [u8], map: &MapData, pos: V2, foot: i32, clear: i32) {
+    let (x0, y0) = foot_origin(pos, foot);
+    for y in y0 - clear..y0 + foot + clear {
+        for x in x0 - clear..x0 + foot + clear {
+            if map.inside(x, y) {
+                let i = map.idx(x, y);
+                let core = x >= x0 && y >= y0 && x < x0 + foot && y < y0 + foot;
+                if core || occ[i] == 0 {
+                    occ[i] = crate::map::OCC_MINE;
+                }
+            }
         }
     }
 }
@@ -1008,6 +1032,10 @@ pub struct Cen {
     pub decoy: bool,
     /// A drone (`UnitDef::is_drone`): anti-air never picks it as a target (too small and fast to try).
     pub drone: bool,
+    /// A mine (`UnitDef::is_mine`): no target, shots fly over it.
+    pub mine: bool,
+    /// A mine: the teams that have spotted it (`Known`).
+    pub known: u16,
     /// How fast its course turns (`Mover.spin`, rad/s).
     pub spin: f32,
     /// Took damage recently: nobody repairs it (`Hurt`).
@@ -1127,7 +1155,7 @@ impl Census {
         }
     }
     pub fn valid_target(&self, c: &Cen, team: u8, land: bool, air: bool) -> bool {
-        c.hp > 0.0 && !c.hosted && !c.fieldwork && hostile(team, c.team) && c.known_to(team) && if c.air { air && !c.drone } else { land }
+        c.hp > 0.0 && !c.hosted && !c.fieldwork && !c.mine && hostile(team, c.team) && c.known_to(team) && if c.air { air && !c.drone } else { land }
     }
     // **Engineers before buildings**: while enemy engineer (any mobile builder: engineers, commander, scavengers;
     // `Cen::engineer`) is in weapon's reach, enemy buildings rank below every other enemy (`Census::pick_enemy`,
@@ -1963,6 +1991,7 @@ fn spawn_full(commands: &mut Commands, defs: &Defs, game: &mut Game, map: &MapDa
         tether: (tether != 0).then_some(Tether(tether)),
         jam: d.is_drone().then_some(Jam(0.0)),
         hurt: None,
+        known: d.is_mine().then_some(Known(1 << team)),
     };
     commands.queue(move |world: &mut World| {
         let e = claim(world, KIND_UNIT, id);
@@ -2130,6 +2159,8 @@ unit_state! {
         jam: Jam,
         /// Under fire: no repairs for a while.
         hurt: Hurt,
+        /// A mine's spotters.
+        known: Known,
     }
 }
 
@@ -2421,6 +2452,7 @@ mod tests {
             tether: Some(Tether(16)),
             jam: Some(Jam(0.5)),
             hurt: Some(Hurt(12.0)),
+            known: Some(Known(5)),
         }
     }
 
@@ -2455,6 +2487,7 @@ mod tests {
             bay: None,
             tether: None,
             jam: None,
+            known: None,
             ..full_unit()
         };
         bare.write(&mut world.entity_mut(e));

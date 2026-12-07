@@ -19,7 +19,7 @@ textured material, which is what tools/blend_export.py exports."""
 # `rolloff` hangar doors, `doors` crane jib, `land` Stork gear, `upgrade` scaffold rising from under ground).
 # `k.nohit_()` / `k.nohit` keep aprons, antennas, rotors and arms out of printed hit box (unit's `hit_box`;
 # centred, so buildings are capped at their footprint). Files: `models_buildings.py` (factories, pumpjacks, power,
-# storage, AA, eng station), `models_defence.py` (Faust SAM, radar towers, watch tower, sandbags, trench, field bunker), `models_vehicles.py` (APCs/IFVs, engineers, scavenger), `models_air.py`,
+# storage, AA, eng station), `models_defence.py` (Faust SAM, radar towers, watch tower, sandbags, trench, field bunker, AT/AP mines), `models_vehicles.py` (APCs/IFVs, engineers, scavenger), `models_air.py`,
 # `models_civilian.py` (former stock UEF civilian buildings: panel block, institute, town hall, palace of culture,
 # office tower, farm, brick works; refinery, fuel tank, pylon, comm tower, water tower, bunker), `models_variants.py` (`variant.py`: mod GLB imported unchanged plus new parts,
 # its 512 texture set extended to 512x1024; exported with front +y so mod's nodes stay as they were): Bastion

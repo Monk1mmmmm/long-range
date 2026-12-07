@@ -4504,6 +4504,7 @@ fn combattest() {
     air_tests(&defs);
     infantry_tests(&defs);
     fieldwork_tests(&defs);
+    mine_tests(&defs);
     binocular_tests(&defs);
     scavenger_tests(&defs);
     apc_tests(&defs);
@@ -5856,6 +5857,182 @@ fn infantry_tests(defs: &Defs) {
         assert!(fired.is_some() && w < hold - 0.25 && on_move == 0 && arrived.is_some() && after, "mortar hold");
     }
 }
+
+/// Mines (`MineDef`): who lays them, spacing, damage, what sets them off, radar, paths round known
+/// ones, sappers defusing them (`--combattest`, or alone with `LR_TEST=mines`).
+fn mine_tests(defs: &Defs) {
+    let faction = defs.playable_factions()[0] as u8;
+    let new_world = || -> (App, MapData) {
+        let mut app = headless(defs.clone());
+        let mut map = MapData::generate(128, 4242, 2);
+        map.heights.iter_mut().for_each(|h| *h = 2.0);
+        map.feature_kinds = vec![];
+        map.features = vec![];
+        map.rebuild_blocked();
+        let setup: Vec<PlayerSetup> = (0..2).map(|i| PlayerSetup { name: format!("P{i}"), team: i as u8, is_ai: false, slot: i, color: i as u8, faction }).collect();
+        setup_game(app.world_mut(), map.clone(), &setup);
+        for p in app.world_mut().resource_mut::<Game>().players.iter_mut() {
+            p.energy = 100000.0;
+            p.max_energy = 100000.0;
+            p.mass = 10000.0;
+            p.max_mass = 10000.0;
+        }
+        (app, map)
+    };
+    let id_of = |name: &str| defs.id(name).expect("unit");
+    let spawn = |world: &mut World, map: &MapData, name: &str, owner: u8, pos: V2, yaw: f32| -> u32 {
+        let mut game = world.resource::<Game>().clone();
+        let id = {
+            let mut commands = world.commands();
+            spawn_unit(&mut commands, defs, &mut game, map, id_of(name), owner, pos, yaw, true, 0)
+        };
+        world.insert_resource(game);
+        world.flush();
+        world.resource_mut::<Nav>().dirty = true;
+        id
+    };
+    let hp = |world: &mut World, id: u32| -> f32 { world.query::<(&Unit, &Health)>().iter(world).find(|(u, _)| u.id == id).map_or(0.0, |(_, h)| h.0) };
+    let pos_of = |world: &mut World, id: u32| -> V2 { world.query::<(&Unit, &Body)>().iter(world).find(|(u, _)| u.id == id).map_or(v2(0.0, 0.0), |(_, b)| b.pos) };
+    let alive = |world: &mut World, id: u32| -> bool { world.query::<(&Unit, &Health)>().iter(world).any(|(u, h)| u.id == id && h.0 > 0.0) };
+    let run = |world: &mut World, n: u32| (0..n).for_each(|_| world.run_schedule(SimTick));
+    let order = |world: &mut World, id: u32, o: Order| world.resource_mut::<CommandQueue>().0.push((0, Command::Orders { ids: vec![id], orders: vec![o], queue: false }));
+    let (at, ap) = (id_of("at_mine"), id_of("ap_mine"));
+
+    // 1. Who lays them.
+    let layers = |d: longrange::data::DefId| -> Vec<&str> { defs.units.iter().filter(|u| u.builds.contains(&d)).map(|u| u.id.as_str()).collect() };
+    println!("== Mines: AT laid by {:?}, AP by {:?}", layers(at), layers(ap));
+    assert!(layers(at).contains(&"engineer2") && !layers(at).contains(&"engineer") && layers(ap).contains(&"engineer"), "who lays mines");
+
+    // 2. Spacing: nothing is built next to a mine; the next mine fits two cells on; units cross the cells.
+    {
+        let (mut app, map) = new_world();
+        let world = app.world_mut();
+        let m = spawn(world, &map, "at_mine", 1, v2(121.0, 101.0), 0.0);
+        run(world, 1);
+        let occ = world.resource::<Nav>().occ.clone();
+        let next = can_place(defs, &map, &occ, at, v2(123.0, 101.0));
+        let two = can_place(defs, &map, &occ, at, v2(125.0, 101.0));
+        let bags = can_place(defs, &map, &occ, id_of("sandbags"), v2(121.0, 103.0));
+        let open = [v2(121.0, 101.0), v2(123.0, 103.0)].iter().all(|p| passable(world.resource::<Nav>().at(&map, *p)));
+        println!("== Mine spacing: next cell {next}, two cells on {two}, sandbags beside it {bags}, cells passable {open}");
+        assert!(!next && two && !bags && open && alive(world, m), "mine spacing");
+    }
+
+    // 3. Damage: an AT mine takes about half a Crony and most of an Overtaker; infantry walk over it.
+    // An AP mine takes about half a trooper and hurts the men beside him; tanks drive over it.
+    let drive = |name: &str, mine: &str, extra: Option<&str>| -> (f32, f32, bool, f32) {
+        let (mut app, map) = new_world();
+        let world = app.world_mut();
+        let m = spawn(world, &map, mine, 1, v2(121.0, 101.0), 0.0);
+        let u = spawn(world, &map, name, 0, v2(110.0, 101.0), 0.0);
+        let mate = extra.map(|e| spawn(world, &map, e, 0, v2(110.0, 102.6), 0.0));
+        run(world, 1);
+        order(world, u, Order::Move(v2(135.0, 101.0)));
+        if let Some(x) = mate {
+            order(world, x, Order::Move(v2(135.0, 102.6)));
+        }
+        // Lowest hit points seen (troopers heal by themselves).
+        let (mut low, mut low_mate) = (f32::MAX, f32::MAX);
+        for _ in 0..200 {
+            run(world, 1);
+            low = low.min(hp(world, u));
+            low_mate = low_mate.min(mate.map_or(f32::MAX, |x| hp(world, x)));
+        }
+        let full = defs.get(id_of(name)).hp;
+        (low / full, mate.map_or(1.0, |_| low_mate / defs.get(id_of(extra.unwrap())).hp), alive(world, m), pos_of(world, u).x)
+    };
+    let crony = drive("crony", "at_mine", None);
+    let over = drive("overtaker", "at_mine", None);
+    let walk = drive("trooper", "at_mine", None);
+    let men = drive("trooper", "ap_mine", Some("trooper"));
+    let tank_ap = drive("crony", "ap_mine", None);
+    println!("== Mine damage: Crony {:.2} left (mine gone {}), Overtaker {:.2}, trooper over AT {:.2} (mine there {}), trooper on AP {:.2} + mate {:.2}, Crony over AP {:.2} (mine there {})", crony.0, !crony.2, over.0, walk.0, walk.2, men.0, men.1, tank_ap.0, tank_ap.2);
+    assert!((0.4..0.6).contains(&crony.0) && !crony.2, "AT mine on a Crony");
+    assert!(over.0 > 0.0 && over.0 < 0.25 && !over.2, "AT mine on an Overtaker");
+    assert!(walk.0 >= 1.0 && walk.2 && walk.3 > 130.0, "infantry do not set off AT mines");
+    assert!((0.4..0.6).contains(&men.0) && men.1 < 1.0 && tank_ap.0 >= 1.0 && tank_ap.2, "AP mine");
+
+    // 4. Never on radar; seen from close by only, after a second.
+    {
+        let (mut app, map) = new_world();
+        let world = app.world_mut();
+        let m = spawn(world, &map, "at_mine", 1, v2(121.0, 101.0), 0.0);
+        spawn(world, &map, "radar_tower", 0, v2(121.0, 140.0), 0.0);
+        let car = spawn(world, &map, "overtaker", 0, v2(121.0, 113.0), 0.0);
+        run(world, 30);
+        let intel = |world: &mut World| world.query::<(&Unit, &Intel)>().iter(world).find(|(u, _)| u.id == m).map(|(_, i)| (i.seen & 1 != 0, i.radar & 1 != 0)).unwrap();
+        let far = intel(world);
+        // Up to 4 from it (5 seen from), still: seen after the spotting second.
+        world.query::<(&Unit, &mut Body)>().iter_mut(world).find(|(u, _)| u.id == car).unwrap().1.pos = v2(121.0, 105.0);
+        run(world, 4);
+        let first = intel(world);
+        run(world, 12);
+        let later = intel(world);
+        let known = world.query::<(&Unit, &Known)>().iter(world).find(|(u, _)| u.id == m).map_or(0, |(_, k)| k.0);
+        println!("== Mine spotting: from 12 seen/radar {far:?}, from 4 at once {first:?}, after 1.6 s {later:?}, remembered by {known:b}");
+        assert!(!far.0 && !far.1 && !first.0 && later.0 && !later.1 && known & 1 != 0, "mine spotting");
+    }
+
+    // 5. A side that knows a mine paths round it (and never sets it off); one that does not drives onto it.
+    for knows in [false, true] {
+        let (mut app, map) = new_world();
+        let world = app.world_mut();
+        let m = spawn(world, &map, "at_mine", 1, v2(121.0, 101.0), 0.0);
+        if knows {
+            world.query::<(&Unit, &mut Known)>().iter_mut(world).find(|(u, _)| u.id == m).unwrap().1 .0 |= 1;
+        }
+        let u = spawn(world, &map, "crony", 0, v2(105.0, 101.0), 0.0);
+        run(world, 1);
+        order(world, u, Order::Move(v2(137.0, 101.0)));
+        run(world, 250);
+        let (h, p) = (hp(world, u), pos_of(world, u));
+        println!("== Mine known {knows}: Crony at {:.1},{:.1} with {:.0} hp, mine there {}", p.x, p.y, h, alive(world, m));
+        assert!(p.dist(v2(137.0, 101.0)) < 2.0, "arrives");
+        assert!(if knows { h >= defs.get(id_of("crony")).hp && alive(world, m) } else { !alive(world, m) }, "paths round known mines");
+    }
+
+    // 6. Sappers: an idle engineer walks up to an enemy mine it sees and defuses it, unharmed; an area
+    // reclaim takes the mine before the wreck beside it.
+    {
+        let (mut app, map) = new_world();
+        let world = app.world_mut();
+        let m = spawn(world, &map, "at_mine", 1, v2(121.0, 101.0), 0.0);
+        let e = spawn(world, &map, "engineer2", 0, v2(114.0, 101.0), 0.0);
+        run(world, 150);
+        let gone = !alive(world, m);
+        println!("== Sapper: idle engineer defused the mine {gone}, engineer hp {:.0}", hp(world, e));
+        assert!(gone && hp(world, e) >= defs.get(id_of("engineer2")).hp, "idle sapper defuses");
+
+        let m2 = spawn(world, &map, "ap_mine", 1, v2(131.0, 111.0), 0.0);
+        let mut game = world.resource::<Game>().clone();
+        {
+            let mut commands = world.commands();
+            let id = game.alloc();
+            spawn_wreck(&mut commands, Wreck { id, def: id_of("crony"), mass: 50.0, pos: v2(127.0, 109.0), y: 2.0, yaw: 0.0, ..Default::default() });
+        }
+        world.insert_resource(game);
+        world.flush();
+        // A tank beside it makes the mine out (AP mines do not go off under tanks).
+        spawn(world, &map, "overtaker", 0, v2(131.0, 108.0), 0.0);
+        run(world, 20);
+        order(world, e, Order::ReclaimArea { pos: v2(129.0, 110.0), radius: 6.0 });
+        let mut first: Option<&str> = None;
+        for _ in 0..300 {
+            run(world, 1);
+            let wreck = world.query::<&Wreck>().iter(world).count() > 0;
+            if first.is_none() {
+                if !alive(world, m2) {
+                    first = Some("mine");
+                } else if !wreck {
+                    first = Some("wreck");
+                }
+            }
+        }
+        println!("== Area reclaim over a mine: first gone {first:?}");
+        assert!(first == Some("mine"), "area reclaim defuses mines first");
+    }
+}
+
 
 /// Field works: sandbags, trenches, the field bunker and the watch tower
 /// (`--combattest`, or alone with `LR_TEST=fieldworks`).
@@ -7294,6 +7471,9 @@ fn main() {
         }
         if std::env::var("LR_TEST").as_deref() == Ok("fieldworks") {
             return fieldwork_tests(&load_defs());
+        }
+        if std::env::var("LR_TEST").as_deref() == Ok("mines") {
+            return mine_tests(&load_defs());
         }
         if std::env::var("LR_TEST").as_deref() == Ok("binoculars") {
             return binocular_tests(&load_defs());

@@ -321,6 +321,18 @@ pub const UNIT_FIELDWORK: &[Field] = &[
     num("dig", tx!("preset_units.fieldwork_dig"), 0.0, 1.4, tx!("preset_units.fieldwork_dig_tip")),
 ];
 
+pub const UNIT_MINE: &[Field] = &[
+    num("damage", tx!("preset_units.mine_damage"), 260.0, BIG, tx!("preset_units.mine_damage_tip")),
+    f("damage_type", tx!("preset_weapons.damage_type"), Kind::Pick(Src::DamageType, false), tx!("preset_weapons.damage_type_tip")),
+    f("targets", tx!("preset_units.mine_targets"), Kind::Choice(&["vehicles", "infantry"], "vehicles"), tx!("preset_units.mine_targets_tip")),
+    num("trigger", tx!("preset_units.mine_trigger"), 0.8, 10.0, tx!("preset_units.mine_trigger_tip")),
+    num("radius", tx!("preset_units.mine_radius"), 0.0, 50.0, tx!("preset_units.mine_radius_tip")),
+    num("splash", tx!("preset_units.mine_splash"), 0.0, 1.0, tx!("preset_units.mine_splash_tip")),
+    f("clear", tx!("preset_units.mine_clear"), Kind::Int(1, 0, 10), tx!("preset_units.mine_clear_tip")),
+    num("sight", tx!("preset_units.mine_sight"), 5.0, 100.0, tx!("preset_units.mine_sight_tip")),
+    num("defuse", tx!("preset_units.mine_defuse"), 5.0, 600.0, tx!("preset_units.mine_defuse_tip")),
+];
+
 pub const UNIT_REACTIVE: &[Field] = &[
     num("charges", tx!("preset_units.reactive_charges"), 4.0, 50.0, tx!("preset_units.reactive_charges_tip")),
     num("block", tx!("preset_units.reactive_block"), 0.75, 1.0, tx!("preset_units.reactive_block_tip")),
@@ -868,6 +880,7 @@ pub fn unit_form(ui: &mut egui::Ui, v: &mut Value, ctx: &FormCtx) -> bool {
         ch |= optional(ui, v, "build", tr!("preset_units.can_build"), tr!("preset_units.can_build_tip"), json!({ "rate": 10, "categories": [] }), UNIT_BUILD, ctx, "build");
         ch |= optional(ui, v, "transport", tr!("preset_units.carries_units"), tr!("preset_units.carries_units_tip"), json!({ "capacity": 4 }), UNIT_TRANSPORT, ctx, "transport");
         ch |= optional(ui, v, "fieldwork", tr!("preset_units.field_work"), tr!("preset_units.field_work_tip"), json!({ "cover": 0.5 }), UNIT_FIELDWORK, ctx, "fieldwork");
+        ch |= optional(ui, v, "mine", tr!("preset_units.mine"), tr!("preset_units.mine_tip"), json!({ "damage": 260, "trigger": 0.8 }), UNIT_MINE, ctx, "mine");
         ch |= optional(ui, v, "reactive", tr!("preset_units.reactive_armor"), tr!("preset_units.reactive_armor_tip"), json!({ "charges": 4, "block": 0.75 }), UNIT_REACTIVE, ctx, "reactive");
         ch |= optional(ui, v, "death", tr!("preset_units.explodes_when_destroyed"), tr!("preset_units.explodes_tip"), json!({ "damage": 100, "radius": 5 }), UNIT_DEATH, ctx, "death");
     });

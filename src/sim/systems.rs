@@ -20,16 +20,16 @@ pub fn add_to(s: &mut Schedule) {
         (
             // Inner tuples need their own chain(): the outer one only orders the groups.
             (mark::<0>, begin_tick, mark::<1>, census_build, mark::<2>, crate::ai::ai_system, mark::<3>, apply_commands, mark::<4>, visibility, mark::<5>, income, mark::<6>).chain(),
-            (think, mark::<7>, drones, mark::<8>, assaults, mark::<9>, factories, mark::<10>, build_progress, mark::<11>, locomotion, mark::<12>, separation, mark::<13>, carry, mark::<14>, garrisons, mark::<15>).chain(),
-            (weapons, mark::<16>, projectiles, mark::<17>, rubble_motion, mark::<18>, apply_reclaim, mark::<19>, apply_capture, mark::<20>, deaths, mark::<21>, ruins, mark::<22>, apply_ground, mark::<23>, control_points, mark::<24>, victory, mark::<25>).chain(),
+            (think, mark::<7>, drones, mark::<8>, assaults, mark::<9>, factories, mark::<10>, build_progress, mark::<11>, locomotion, mark::<12>, separation, mark::<13>, carry, mark::<14>, garrisons, mark::<15>, mines, mark::<16>).chain(),
+            (weapons, mark::<17>, projectiles, mark::<18>, rubble_motion, mark::<19>, apply_reclaim, mark::<20>, apply_capture, mark::<21>, deaths, mark::<22>, ruins, mark::<23>, apply_ground, mark::<24>, control_points, mark::<25>, victory, mark::<26>).chain(),
         )
             .chain(),
     );
 }
 
 /// The tick's systems in the order `register` runs them (names for `SimProfile`).
-pub const SYSTEM_NAMES: [&str; 25] = [
-    "begin_tick", "census_build", "ai_system", "apply_commands", "visibility", "income", "think", "drones", "assaults", "factories", "build_progress", "locomotion", "separation", "carry", "garrisons", "weapons", "projectiles", "rubble_motion", "apply_reclaim", "apply_capture", "deaths", "ruins", "apply_ground", "control_points", "victory",
+pub const SYSTEM_NAMES: [&str; 26] = [
+    "begin_tick", "census_build", "ai_system", "apply_commands", "visibility", "income", "think", "drones", "assaults", "factories", "build_progress", "locomotion", "separation", "carry", "garrisons", "mines", "weapons", "projectiles", "rubble_motion", "apply_reclaim", "apply_capture", "deaths", "ruins", "apply_ground", "control_points", "victory",
 ];
 
 /// Wall time each tick system took, summed over the ticks run while it is present (`LR_PROFILE=1`
@@ -221,11 +221,11 @@ fn census_build(
     mut wrecks: ResMut<WreckList>,
     game: Res<Game>,
     defs: Res<Defs>,
-    q: Query<(Entity, &Unit, &Body, &Health, &Intel, Has<UnderConstruction>, Option<&Hosted>, Option<&Builder>, Option<&Factory>, Has<Upgrading>, Has<Paused>, Option<&Revival>, Option<&Weapons>, &Orders, (Option<&Mover>, Option<&Hurt>))>,
+    q: Query<(Entity, &Unit, &Body, &Health, &Intel, Has<UnderConstruction>, Option<&Hosted>, Option<&Builder>, Option<&Factory>, Has<Upgrading>, Has<Paused>, Option<&Revival>, Option<&Weapons>, &Orders, (Option<&Mover>, Option<&Hurt>, Option<&Known>))>,
     wq: Query<&Wreck>,
 ) {
     census.clear();
-    for (e, u, b, h, i, uc, host, builder, factory, upgrading, paused, rev, weapons, orders, (mover, hurt)) in q.iter().sort_by_key::<&Unit, _>(|u| u.id) {
+    for (e, u, b, h, i, uc, host, builder, factory, upgrading, paused, rev, weapons, orders, (mover, hurt, known)) in q.iter().sort_by_key::<&Unit, _>(|u| u.id) {
         let d = defs.get(u.def);
         let (ferry_wait, beacon) = ferry_state(d, &orders.0);
         census.push(Cen {
@@ -266,6 +266,8 @@ fn census_build(
             engineer: !d.is_structure() && (d.is_engineer() || d.is_scavenger()),
             decoy: d.is_decoy(),
             drone: d.is_drone(),
+            mine: d.is_mine(),
+            known: known.map_or(0, |k| k.0),
             spin: mover.map_or(0.0, |m| m.spin),
             hurt: hurt.map_or(false, |h| h.0 > 0.0),
         });
@@ -689,6 +691,8 @@ fn visibility(mut census: ResMut<Census>, game: Res<Game>, defs: Res<Defs>, map:
         still: bool,
         /// Squared distance beyond which it neither sees nor finds anything.
         reach2: f32,
+        /// An engineer or scavenger: makes out mines from twice as far (`MineDef::sight`).
+        sapper: bool,
     }
     // Occupied garrisons are as hard to find as the infantry inside: not on radar, and made out only after
     // the riders' spotting delay (first rider's `spot_time`s; any rider firing counts as exposed).
@@ -754,6 +758,7 @@ fn visibility(mut census: ResMut<Census>, game: Res<Game>, defs: Res<Defs>, map:
             id: c.id,
             still: c.vel.len2() < 1e-8,
             reach2: 0.0,
+            sapper: c.engineer,
         });
     }
     // Each `VIEW_CELL` cell lists the viewers whose reach overlaps it (cells along the border reach on
@@ -859,6 +864,8 @@ fn visibility(mut census: ResMut<Census>, game: Res<Game>, defs: Res<Defs>, map:
         let stealth = if inside.is_some() { 3 } else { d.stealth.min(3) as usize };
         // Units that take time to spot: `seen` is "in view" here, `near` those that see it at once.
         let slow = d.spot_time > 0.0 || d.spot_time_moving > 0.0 || inside.is_some_and(|o| o.0 > 0.0 || o.1 > 0.0);
+        // A mine is made out only from close by (sappers twice as far), never at a glance (`MineDef::sight`).
+        let mine2 = d.mine.as_ref().filter(|_| d.is_structure()).map(|m| m.sight * m.sight);
         let (cx, cy) = cell(c.pos);
         let i = (cy * side + cx) as usize;
         for k in &listed[start[i] as usize..start[i + 1] as usize] {
@@ -870,12 +877,17 @@ fn visibility(mut census: ResMut<Census>, game: Res<Game>, defs: Res<Defs>, map:
             let d2 = (v.pos - c.pos).len2();
             // Anything this close is seen regardless (no hiding behind the viewer's own bump).
             // Within vision all round, or further inside the binoculars' cone.
-            let in_view = d2 < v.vis2
-                || (d2 < v.bin2 && {
-                    let along = (c.pos - v.pos).dot(v.dir);
-                    along > 0.0 && along * along >= v.cos2 * d2
-                });
-            if in_view && d2 < near2 {
+            let in_view = match mine2 {
+                Some(m2) => d2 < v.vis2.min(if v.sapper { m2 * 4.0 } else { m2 }),
+                None => {
+                    d2 < v.vis2
+                        || (d2 < v.bin2 && {
+                            let along = (c.pos - v.pos).dot(v.dir);
+                            along > 0.0 && along * along >= v.cos2 * d2
+                        })
+                }
+            };
+            if in_view && d2 < near2 && mine2.is_none() {
                 seen |= bit;
                 near |= bit;
             } else if seen & bit == 0 && in_view && map.sight_line_top(v.look, head, &block, hills_sight, [v.from, c.id], &sight_top) {
@@ -1205,6 +1217,22 @@ fn think(
             m.cover.filter(|c| c.dist(pos) > 0.3)
         };
 
+        // Sappers (`MineDef`): visible enemy mines within build range are defused first, from idle or from
+        // work; an area reclaim clears those in its circle before anything else.
+        if (df.can_assist() || df.is_scavenger()) && !is_struct && !plane {
+            let first = orders.0.first().copied();
+            let look = match first {
+                Some(Order::ReclaimArea { pos: c, radius }) => Some((c, radius)),
+                None | Some(Order::Build { .. } | Order::Assist(_) | Order::Reclaim(_) | Order::Revive(_) | Order::Capture(_)) if (game.tick + id) % 5 == 0 => Some((pos, df.build_range().max(2.0) + df.radius() + 2.0)),
+                _ => None,
+            };
+            let defusing = matches!(first, Some(Order::Reclaim(t)) if census.get(t).is_some_and(|c| c.mine));
+            if let (Some((c, r)), false) = (look, defusing) {
+                if let Some(m) = mine_to_defuse(&census, team, pos, c, r) {
+                    orders.0.insert(0, Order::Reclaim(m));
+                }
+            }
+        }
         match orders.0.first().copied() {
             None => {
                 // Idle armed planes fight what is around them and follow it (SupCom style): they take
@@ -1617,6 +1645,18 @@ fn think(
                 Some(_) => pop = true,
                 // Not a wreck: a standing building, taken apart for its mass (own or enemy).
                 None => match census.get(wid) {
+                    // A mine (own or enemy): walked up to and defused, `defuse` seconds at build rate 10.
+                    Some(t) if t.mine && (df.can_assist() || df.is_scavenger()) && t.hp > 0.0 && !is_struct && (t.owner == owner || (t.team != team && t.known_to(team))) => {
+                        if pos.dist(t.pos) > df.radius() + t.radius * 0.5 + 1.0 {
+                            goal = Some(t.pos);
+                        } else {
+                            let md = defs.get(t.def);
+                            let worth = (md.cost.mass * defs.rules.wreck_mass_fraction).max(0.01);
+                            let secs = md.mine.as_ref().map_or(5.0, |m| m.defuse).max(0.1);
+                            effects.reclaim_unit.push((wid, worth * DT / secs * df.build_rate() / 10.0, owner));
+                            work = wid;
+                        }
+                    }
                     Some(t) if df.can_assist() && t.structure && t.hp > 0.0 && !t.hosted && (t.owner == owner || (t.team != team && t.known_to(team))) => {
                         if pos.dist(t.pos) > reach(t.radius) {
                             if is_struct {
@@ -2918,12 +2958,103 @@ fn build_progress(
 // land and hover units in it get `Mover.pace` / `pace_accel` = slowest one's speed and acceleration, cleared by a
 // new order, Stop or running out of orders. `--combattest` (`LR_TEST=apc`) "Pace" line.
 #[allow(clippy::type_complexity)]
+/// The nearest enemy mine `team` sees within `r` of `c` (nearest to `from`), for a sapper to defuse.
+fn mine_to_defuse(census: &Census, team: u8, from: V2, c: V2, r: f32) -> Option<u32> {
+    let mut best: Option<(f32, u32)> = None;
+    census.near(c, r + 2.0, |m| {
+        if m.mine && m.hp > 0.0 && hostile(team, m.team) && m.seen & (1 << team) != 0 && m.pos.dist(c) <= r {
+            let d = m.pos.dist(from);
+            if best.map_or(true, |b| d < b.0 || (d == b.0 && m.id < b.1)) {
+                best = Some((d, m.id));
+            }
+        }
+    });
+    best.map(|b| b.1)
+}
+
+/// Mines (`MineDef`, comment above it): teams that see one remember it (`Known`); an enemy of its class
+/// whose hit box comes within `trigger` sets it off.
+fn mines(census: Res<Census>, defs: Res<Defs>, map: Res<MapData>, mut effects: ResMut<Effects>, mut fx: ResMut<FxLog>, mut known: Query<&mut Known>) {
+    let ff = defs.rules.friendly_fire;
+    for c in census.list.iter().filter(|c| c.mine && c.hp > 0.0 && c.done) {
+        if c.seen & !c.known != 0 {
+            if let Ok(mut k) = known.get_mut(c.e) {
+                k.0 |= c.seen;
+            }
+        }
+        let d = defs.get(c.def);
+        let Some(m) = &d.mine else { continue };
+        let at = c.pos.at(map.h(c.pos));
+        let mut victim: Option<u32> = None;
+        census.near(c.pos, m.trigger + 4.0, |o| {
+            if o.hp <= 0.0 || o.hosted || !o.done || !hostile(c.team, o.team) || !d.mine_hits(defs.get(o.def)) {
+                return;
+            }
+            // Sappers step round the mines their side has spotted.
+            if o.engineer && c.seen & (1 << o.team) != 0 {
+                return;
+            }
+            if o.hit_dist(at) < m.trigger && victim.map_or(true, |v| o.id < v) {
+                victim = Some(o.id);
+            }
+        });
+        let Some(v) = victim else { continue };
+        effects.damage.push((v, m.damage, m.dtype, c.owner));
+        if m.radius > 0.0 && m.splash > 0.0 {
+            census.near(c.pos, m.radius + 4.0, |o| {
+                if o.id == v || o.id == c.id || o.mine || o.decoy || o.air || o.hp <= 0.0 || o.hosted || (o.team == c.team && !ff) {
+                    return;
+                }
+                let dist = o.hit_dist(at);
+                if dist < m.radius {
+                    effects.damage.push((o.id, m.damage * m.splash * splash_armor(&defs, o) * blast_share(dist, m.radius), m.dtype, c.owner));
+                }
+            });
+        }
+        effects.damage.push((c.id, 1.0e9, 0, NOBODY));
+        fx.push(at, FX_BLAST, m.radius.max(0.6 + m.damage.sqrt() * 0.04));
+        let rules = &defs.rules;
+        if rules.craters_on() && m.damage >= rules.crater_min_damage {
+            effects.craters.push((c.pos, 0.8 + m.radius * 0.3, rules.crater_scale * m.damage.sqrt() * 0.5));
+        }
+    }
+}
+
+/// Does a unit of this type path round mines it knows of, and which ones: `Some(true)` the
+/// anti-infantry ones, `Some(false)` the anti-vehicle ones. Sappers (engineers, scavengers) walk
+/// through: they never set off a mine their side sees.
+fn mine_class(df: &crate::data::UnitDef) -> Option<bool> {
+    (df.mv.kind == MoveKind::Land && !df.is_naval() && !df.decoy && !df.is_engineer() && !df.is_scavenger()).then(|| df.is_infantry())
+}
+
+/// Occupancy for path searches of `team`'s units of mine class `infantry` (`mine_class`): `occ` with the
+/// cells of every hostile mine of that class the team has spotted (`Known`) closed. None: no such mine.
+fn mine_avoid(occ: &[u8], map: &MapData, census: &Census, defs: &Defs, team: u8, infantry: bool) -> Option<Vec<u8>> {
+    let mut out: Option<Vec<u8>> = None;
+    for c in census.list.iter().filter(|c| c.mine && c.hp > 0.0 && c.known & (1 << team) != 0 && hostile(team, c.team)) {
+        let d = defs.get(c.def);
+        if d.mine.as_ref().is_some_and(|m| m.infantry == infantry) {
+            let o = out.get_or_insert_with(|| occ.to_vec());
+            let (x0, y0) = foot_origin(c.pos, d.footprint);
+            for y in y0..y0 + d.footprint {
+                for x in x0..x0 + d.footprint {
+                    if map.inside(x, y) {
+                        o[map.idx(x, y)] = 2;
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
 fn locomotion(
     mut q: Query<(&Unit, &mut Body, &mut Mover, &mut Orders), (Without<UnderConstruction>, Without<Hosted>)>,
     defs: Res<Defs>,
     map: Res<MapData>,
     mut nav: ResMut<Nav>,
     game: Res<Game>,
+    census: Res<Census>,
 ) {
     let (world, world_z) = (map.world_x(), map.world_z());
     // Mud and snow slow land units down.
@@ -2936,21 +3067,56 @@ fn locomotion(
     // Path searches (A*, the slowest thing a tick can do) are planned first: the first `paths_left`
     // land units in id order that need a new path, exactly those the loop below would serve. They
     // only read the occupancy grid, which nothing changes in here, so they run in parallel.
-    let mut wanted: Vec<(u32, V2, V2, u8)> = vec![];
+    // Units path round the enemy mines their side has spotted (`mine_avoid`): one grid per team and
+    // mine class, made when first needed in this tick.
+    let any_mines = census.list.iter().any(|c| c.mine && c.known != 0);
+    let mut avoid: Vec<((u8, bool), Option<Vec<u8>>)> = vec![];
+    let grid_of = |avoid: &mut Vec<((u8, bool), Option<Vec<u8>>)>, team: u8, inf: bool| -> usize {
+        match avoid.iter().position(|a| a.0 == (team, inf)) {
+            Some(k) => k,
+            None => {
+                avoid.push(((team, inf), mine_avoid(&nav.occ, &map, &census, &defs, team, inf)));
+                avoid.len() - 1
+            }
+        }
+    };
+    let mut wanted: Vec<(u32, V2, V2, u8, Option<usize>)> = vec![];
     for (u, body, m, _) in q.iter().sort_by_key::<&Unit, _>(|u| u.id) {
         if wanted.len() as i32 >= nav.paths_left {
             break;
         }
         let df = defs.get(u.def);
         if let Some(g) = needs_path(df, m) {
-            wanted.push((u.id, body.pos, g, df.way()));
+            let grid = if any_mines { mine_class(df).map(|inf| grid_of(&mut avoid, game.team_of(u.owner), inf)) } else { None };
+            wanted.push((u.id, body.pos, g, df.way(), grid));
+        }
+    }
+    // A path that now crosses a mine spotted since it was planned is planned again (checked a few
+    // segments ahead, every 10 ticks per unit).
+    let mut replan: Vec<u32> = vec![];
+    if any_mines {
+        for (u, body, m, _) in q.iter().sort_by_key::<&Unit, _>(|u| u.id) {
+            let df = defs.get(u.def);
+            let Some(inf) = mine_class(df).filter(|_| m.path.len() > 0 && (game.tick + u.id) % 10 == 0) else { continue };
+            let k = grid_of(&mut avoid, game.team_of(u.owner), inf);
+            if let Some(g) = avoid[k].1.as_deref() {
+                let mut from = body.pos;
+                for wp in m.path.iter().rev().take(4) {
+                    if !crate::map::line_clear(g, map.dims(), from, *wp, df.way()) {
+                        replan.push(u.id);
+                        break;
+                    }
+                    from = *wp;
+                }
+            }
         }
     }
     nav.paths_left -= wanted.len() as i32;
     let occ = &nav.occ;
-    let found = par_map(&wanted, 1, |&(_, from, to, amph)| {
+    let found = par_map(&wanted, 1, |&(_, from, to, amph, grid)| {
         thread_local!(static SCRATCH: std::cell::RefCell<PathScratch> = Default::default());
-        SCRATCH.with(|sc| find_path(occ, map.dims(), from, to, amph, &mut sc.borrow_mut()))
+        let o = grid.and_then(|k| avoid[k].1.as_deref()).unwrap_or(occ);
+        SCRATCH.with(|sc| find_path(o, map.dims(), from, to, amph, &mut sc.borrow_mut()))
     });
     let mut paths: Vec<(u32, Vec<V2>)> = wanted.iter().map(|w| w.0).zip(found).collect();
     paths.reverse();
@@ -3053,6 +3219,9 @@ fn locomotion(
                     body.y = if df.floats() { map.surface(body.pos) } else { map.h(body.pos) };
                     continue;
                 };
+                if replan.contains(&u.id) {
+                    m.path.clear();
+                }
                 if m.path.is_empty() || m.path_goal.dist(g) > 3.0 {
                     // Planned above in the same id order; no path left in this tick's budget: wait.
                     if paths.last().map_or(true, |p| p.0 != u.id) {
@@ -3208,7 +3377,7 @@ fn separation(mut q: Query<(Entity, &Unit, &mut Body, &Mover), (Without<UnderCon
         if acc.len2() > 0.0 {
             let push = if acc.len() > 0.5 { acc.norm() * 0.5 } else { acc };
             let np = map.clamp(a.pos + push);
-            if a.air || (nav.at(&map, np) == 0 && a.way != crate::map::WAY_SEA) || (a.way != crate::map::WAY_LAND && nav.at(&map, np) == crate::map::OCC_DEEP) {
+            if a.air || (matches!(nav.at(&map, np), 0 | crate::map::OCC_MINE) && a.way != crate::map::WAY_SEA) || (a.way != crate::map::WAY_LAND && nav.at(&map, np) == crate::map::OCC_DEEP) {
                 if let Ok((_, _, mut body, _)) = q.get_mut(a.e) {
                     body.pos = np;
                     if !a.air {
@@ -3399,7 +3568,7 @@ impl Lane<'_> {
         let from2 = flat(from);
         let mut list = vec![];
         self.census.near((from2 + to) * 0.5, from2.dist(to) * 0.5 + 8.0, |c| {
-            if c.id == target || c.id == self.shooter || c.id == self.host || c.hp <= 0.0 || c.hosted || c.fieldwork {
+            if c.id == target || c.id == self.shooter || c.id == self.host || c.hp <= 0.0 || c.hosted || c.fieldwork || c.mine {
                 return;
             }
             if c.decoy || if c.air { !w.hits_air } else { !w.hits_land } {
@@ -4082,7 +4251,7 @@ fn projectiles(
                     return;
                 }
                 // Sandbags and trenches stop nothing (they soak, below), unless they are what was aimed at.
-                if c.fieldwork && c.id != p.target {
+                if (c.fieldwork || c.mine) && c.id != p.target {
                     return;
                 }
                 if c.decoy || if c.air { !p.hits_air } else { !p.hits_land } {

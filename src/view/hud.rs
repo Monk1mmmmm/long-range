@@ -868,6 +868,40 @@ impl Frame<'_> {
         out
     }
 
+    /// Cells between neighbouring mines of type `d` laid with density setting `gap`.
+    fn mine_step(&self, d: DefId, gap: u8) -> i32 {
+        let df = self.d(d);
+        df.footprint.max(1) + df.mine.as_ref().map_or(1, |m| m.clear) + gap as i32
+    }
+
+    /// Mines laid over the circle at `c`, radius `r`: staggered rows `mine_step` cells apart, at
+    /// most `MINE_MAX`, in the order a builder coming from `from` would walk them (nearest next).
+    /// Some may not fit (a building, another mine's clear ring): `order_build` leaves those out.
+    fn mine_spots(&self, d: DefId, c: V2, r: f32, gap: u8, from: V2) -> Vec<V2> {
+        let step = self.mine_step(d, gap);
+        let s = step as f32 * CELL;
+        let c0 = snap(self.defs, self.map, d, c);
+        let n = (r / s).ceil() as i32 + 1;
+        let mut left: Vec<V2> = vec![];
+        for j in -n..=n {
+            let off = if j.rem_euclid(2) == 1 { (step / 2) as f32 * CELL } else { 0.0 };
+            for i in -n..=n {
+                let p = c0 + v2(i as f32 * s + off, j as f32 * s);
+                if p.dist(c) <= r && self.map.on_map(p) {
+                    left.push(p);
+                }
+            }
+        }
+        let mut out = vec![];
+        let mut cur = from;
+        while !left.is_empty() && out.len() < MINE_MAX {
+            let (k, _) = left.iter().enumerate().min_by(|x, y| x.1.dist(cur).total_cmp(&y.1.dist(cur))).unwrap();
+            cur = left.swap_remove(k);
+            out.push(cur);
+        }
+        out
+    }
+
     /// The selected engineers that can build `d`.
     fn builders_of(&self, view: &ViewState, d: DefId) -> Vec<&Info> {
         self.selected(view).into_iter().filter(|u| self.d(u.def).is_engineer() && self.d(u.def).builds.contains(&d)).collect()
@@ -1054,13 +1088,21 @@ fn build_tab_of(d: &UnitDef) -> usize {
     }
 }
 
+/// Radius of the circle of mines a plain click lays (a drag widens it, up to `MINE_CIRCLE_MAX`).
+pub const MINE_CIRCLE: f32 = 7.0;
+pub const MINE_CIRCLE_MAX: f32 = 40.0;
+/// Most mines one circle order lays.
+const MINE_MAX: usize = 120;
+/// Most cells the mouse wheel adds to the closest spacing of mines.
+pub const MINE_GAP_MAX: u8 = 4;
+
 /// Engineer build menu tabs (keys in `hud_tabs`).
 const SITE_TABS: [&str; 6] = [tx!("hud_tabs.economy"), tx!("hud_tabs.factories"), tx!("hud_tabs.defence"), tx!("hud_tabs.aa"), tx!("hud_tabs.radar"), tx!("hud_tabs.others")];
 
 /// Which engineer tab a building belongs to.
 fn site_tab_of(d: &UnitDef) -> usize {
-    if d.is_fieldwork() {
-        // Fortifications sit with the turrets.
+    if d.is_fieldwork() || d.is_mine() {
+        // Fortifications and mines sit with the turrets.
         2
     } else if d.is_factory() {
         1
@@ -1111,6 +1153,10 @@ fn local_occ(map: &MapData, defs: &Defs, infos: &Infos, game: &Game, team: u8, m
         })
     });
     for (def, pos) in own.chain(known).chain(planned) {
+        if let (Some(m), true) = (&defs.get(def).mine, defs.get(def).is_structure()) {
+            crate::sim::stamp_mine(&mut occ, map, pos, defs.get(def).footprint, m.clear);
+            continue;
+        }
         let f = defs.get(def).footprint;
         if f > 0 {
             let (x0, y0) = foot_origin(pos, f);
@@ -1445,7 +1491,11 @@ pub fn ui_system(mut p: UiParams) -> Result {
             view.mmb_last = None;
         }
         let wheel: f32 = p.wheel.read().map(|w| w.y.signum()).sum();
-        if wheel != 0.0 && !over_hud && view.mode == Mode::Terraform {
+        let laying = matches!(view.mode, Mode::Place(d) if defs.get(d).is_mine());
+        if wheel != 0.0 && !over_hud && laying {
+            // Laying mines the wheel sets how densely: up is denser, never closer than the data allows.
+            view.mine_gap = (view.mine_gap as f32 - wheel).clamp(0.0, MINE_GAP_MAX as f32) as u8;
+        } else if wheel != 0.0 && !over_hud && view.mode == Mode::Terraform {
             // While terraforming the wheel sets how far to raise or lower the ground.
             view.terra_delta = (view.terra_delta + wheel).clamp(-10.0, 10.0);
         } else if wheel != 0.0 && !over_hud {
@@ -1574,7 +1624,8 @@ pub fn ui_system(mut p: UiParams) -> Result {
                         let builders = fr.builders_of(view, d);
                         if !builders.is_empty() {
                             let from = builders.iter().fold(v2(0.0, 0.0), |a, u| a + u.pos) * (1.0 / builders.len() as f32);
-                            fr.order_build(&builders, d, &fr.build_spots(d, start, ground, &occ, from, ctrl, p.settings.storage_gap), &occ, shift, out);
+                            let spots = if fr.d(d).is_mine() { fr.mine_spots(d, start, radius.clamp(MINE_CIRCLE, MINE_CIRCLE_MAX), view.mine_gap, from) } else { fr.build_spots(d, start, ground, &occ, from, ctrl, p.settings.storage_gap) };
+                            fr.order_build(&builders, d, &spots, &occ, shift, out);
                         }
                     }
                     Mode::Assist => {
@@ -2339,18 +2390,28 @@ pub fn ui_system(mut p: UiParams) -> Result {
         Mode::Place(d) if !over_hud => {
             let df = fr.d(d);
             let from = selected.first().map_or(ground, |u| u.pos);
-            let spots = match view.drag_start {
-                Some(a) => fr.build_spots(d, a, ground, &occ, from, ctrl, p.settings.storage_gap),
-                None if view.pathing == Some(2) => fr.fieldwork_path(d, &view.path),
-                None => vec![snap(defs, map, d, ground)],
+            let mine_circle = df.is_mine().then(|| view.drag_start.map_or((ground, MINE_CIRCLE), |a| (a, a.dist(ground).clamp(MINE_CIRCLE, MINE_CIRCLE_MAX))));
+            let spots = match (view.drag_start, mine_circle) {
+                (_, Some((c, r))) => fr.mine_spots(d, c, r, view.mine_gap, from),
+                (Some(a), None) => fr.build_spots(d, a, ground, &occ, from, ctrl, p.settings.storage_gap),
+                (None, None) if view.pathing == Some(2) => fr.fieldwork_path(d, &view.path),
+                (None, None) => vec![snap(defs, map, d, ground)],
             };
+            if let Some((c, r)) = mine_circle {
+                // Mines: the circle and a small ring per mine, green where it can go.
+                ring(g, map, c, r, preview);
+                for pt in &spots {
+                    let col = if can_place(defs, map, &occ, d, *pt) { Color::srgba(0.3, 1.0, 0.4, 1.0) } else { Color::srgba(1.0, 0.25, 0.2, 1.0) };
+                    ring(g, map, *pt, 0.55, col);
+                }
+            }
             if view.pathing == Some(2) && view.path.len() > 1 {
                 g.linestrip(view.path.iter().map(|pt| pt.at(map.surface(*pt) + 0.35)), preview);
             }
             if let (Some(a), true) = (view.drag_start, df.needs_deposit) {
                 ring(g, map, a, a.dist(ground), preview);
             }
-            for pt in &spots {
+            for pt in spots.iter().filter(|_| mine_circle.is_none()) {
                 let ok = can_place(defs, map, &occ, d, *pt);
                 let c = if ok { Color::srgba(0.3, 1.0, 0.4, 1.0) } else { Color::srgba(1.0, 0.25, 0.2, 1.0) };
                 let h = df.footprint as f32 * CELL * 0.5;
@@ -3781,6 +3842,7 @@ pub fn ui_system(mut p: UiParams) -> Result {
         Mode::Ferry if selected.iter().any(|u| fr.d(u.def).is_factory()) => tr!("hud_orders.hint_ferry_rally").to_string(),
         Mode::Ferry => tr!("hud_orders.hint_ferry_wait").to_string(),
         Mode::Place(d) if fr.d(d).needs_deposit => tr!("hud_orders.hint_build_deposit", unit_name(fr.d(d))),
+        Mode::Place(d) if fr.d(d).is_mine() => tr!("hud_orders.hint_build_mine", unit_name(fr.d(d)), fr.mine_step(d, view.mine_gap) as f32 * CELL),
         Mode::Place(d) if fr.d(d).is_fieldwork() => tr!("hud_orders.hint_build_fieldwork", unit_name(fr.d(d))),
         Mode::Place(d) => tr!("hud_orders.hint_build", unit_name(fr.d(d))),
         Mode::None => String::new(),
