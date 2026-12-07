@@ -4751,6 +4751,109 @@
    "portrait": "icons/units/watch_tower.png",
    "built_by": "fortification",
    "vision": 35
+  },
+  {
+   "id": "at_mine",
+   "name": "AT Mine",
+   "desc": "Anti-tank mine, laid only in circles: click for a small field, drag for a bigger one, mouse wheel for the density. Never on radar and hard to spot; a vehicle driving onto it loses about half a Crony's hit points, an Overtaker nearly all of them. Infantry walk over it. Nothing can be built right next to a mine, so even the densest field leaves room for a careful tank. Enemy engineers and scavengers that see it defuse it.",
+   "tier": 2,
+   "hp": 80,
+   "armor": "Structure",
+   "cost": {
+    "mass": 15,
+    "energy": 120,
+    "time": 60
+   },
+   "size": [
+    0.9,
+    0.2,
+    0.9
+   ],
+   "hit_box": [0.9, 0.2, 0.9],
+   "footprint": 1,
+   "stealth": 3,
+   "spot_time": 1,
+   "spot_time_moving": 1,
+   "mine": {
+    "damage": 260,
+    "damage_type": "AP",
+    "targets": "vehicles",
+    "trigger": 0.8,
+    "radius": 2.5,
+    "splash": 0.25,
+    "clear": 1,
+    "sight": 5,
+    "defuse": 5
+   },
+   "wreck": false,
+   "icon": {
+    "shape": "structure",
+    "glyphs": [
+     "mine"
+    ]
+   },
+   "model": {
+    "mesh": "models/at_mine.glb",
+    "albedo": "models/at_mine_albedo.png",
+    "team_mask": "models/at_mine_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "portrait": "icons/units/at_mine.png",
+   "built_by": "fortification",
+   "vision": 0
+  },
+  {
+   "id": "ap_mine",
+   "name": "AP Mine",
+   "desc": "Anti-personnel mine, laid only in circles: click for a small field, drag for a bigger one, mouse wheel for the density. Never on radar and hard to spot; infantry stepping on it lose about half their hit points, and the blast hurts the men around them. Vehicles drive over it. Enemy engineers and scavengers that see it defuse it.",
+   "tier": 1,
+   "hp": 40,
+   "armor": "Structure",
+   "cost": {
+    "mass": 4,
+    "energy": 30,
+    "time": 25
+   },
+   "size": [
+    0.48,
+    0.16,
+    0.48
+   ],
+   "hit_box": [0.48, 0.16, 0.48],
+   "footprint": 1,
+   "stealth": 3,
+   "spot_time": 1,
+   "spot_time_moving": 1,
+   "mine": {
+    "damage": 34,
+    "damage_type": "Explosive",
+    "targets": "infantry",
+    "trigger": 0.5,
+    "radius": 4,
+    "splash": 0.6,
+    "clear": 1,
+    "sight": 4,
+    "defuse": 3
+   },
+   "wreck": false,
+   "icon": {
+    "shape": "structure",
+    "glyphs": [
+     "mine",
+     "bar"
+    ]
+   },
+   "model": {
+    "mesh": "models/ap_mine.glb",
+    "albedo": "models/ap_mine_albedo.png",
+    "team_mask": "models/ap_mine_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "portrait": "icons/units/ap_mine.png",
+   "built_by": "structure",
+   "vision": 0
   }
  ]
 }

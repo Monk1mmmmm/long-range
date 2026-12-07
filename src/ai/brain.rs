@@ -804,7 +804,7 @@ impl AirFerry {
 fn ferry_sites(map: &MapData, occ: &[u8], census: &Census, mid: V2, dir: V2) -> Vec<(f32, V2, V2, V2)> {
     let open = |q: V2| {
         let (x, y) = map.cell_of(q);
-        map.inside(x, y) && matches!(occ[map.idx(x, y)], 0 | OCC_WORK)
+        map.inside(x, y) && crate::map::passable(occ[map.idx(x, y)])
     };
     let deep = |q: V2| {
         let (x, y) = map.cell_of(q);
@@ -1060,7 +1060,7 @@ impl Brain {
         let tick = cx.game.tick;
         for c in &census.list {
             // (Sandbags and trenches are no targets.)
-            if hostile(team, c.team) && c.known_to(team) && !c.hosted && !c.fieldwork && c.hp > 0.0 {
+            if hostile(team, c.team) && c.known_to(team) && !c.hosted && !c.fieldwork && !c.mine && c.hp > 0.0 {
                 self.memory.insert(c.id, Seen { def: c.def, pos: c.pos, tick, structure: c.structure, air: c.air, team: c.team, hp: c.hp / c.max_hp.max(1.0), known: true });
             }
         }

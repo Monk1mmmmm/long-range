@@ -880,6 +880,64 @@ pub struct FieldworkDef {
     pub dig: f32,
 }
 
+// **Mines** (unit JSON `mine`, a structure: T2 AT Mine, T1 AP Mine): laid only with a circle order (`hud::mine_spots`,
+// a click gives `hud::MINE_CIRCLE`, a drag widens it, the wheel sets the density), on cells marked `map::OCC_MINE`
+// together with `clear` cells all round (`sim::stamp_mine`): units cross them, nothing can be built there, so no
+// two mines are ever closer than `footprint + clear` cells (with 1 + 1 a tank still fits between). Never on radar
+// (`stealth` 3), made out only from within `sight` (sappers: twice that), after `spot_time` (1 s). `systems::mines` sets one off when an enemy of the
+// `targets` class (`vehicles`: every ground unit but infantry; `infantry`: infantry only) has its hit box within
+// `trigger` of it: that unit takes all `damage`, others within `radius` a fading `splash` share, and the mine is
+// gone. A team that has once spotted a mine keeps it in `sim::Known` and its units of that class path round it
+// (`locomotion`, `mine_avoid`). Engineers and scavengers (`Cen::engineer`) never set off a mine their team sees:
+// idle or working ones walk up to visible enemy mines in build range and defuse them (`Order::Reclaim`, taking
+// `defuse` seconds at build rate 10), and an area reclaim clears visible mines in its circle first (`think`,
+// `mine_to_defuse`). Mines are no targets (`Cen::mine`), shots fly over them, the AI neither lays nor attacks them.
+/// An anti-tank or anti-personnel mine (see the comment above).
+#[derive(Deserialize, Clone, Debug)]
+pub struct MineDef {
+    /// Damage to the unit that sets it off.
+    pub damage: f32,
+    #[serde(default = "ap_type")]
+    pub damage_type: String,
+    #[serde(skip)]
+    pub dtype: usize,
+    /// "vehicles" (ground units other than infantry) or "infantry".
+    #[serde(default = "vehicles")]
+    pub targets: String,
+    /// Distance from its centre to a unit's hit box that sets it off.
+    pub trigger: f32,
+    /// Blast radius around the mine for everyone else (0 = only the unit that set it off).
+    #[serde(default)]
+    pub radius: f32,
+    /// Share of `damage` the blast does to the others, fading towards `radius`.
+    #[serde(default)]
+    pub splash: f32,
+    /// Cells around it in which nothing can be built (another mine neither).
+    #[serde(default = "one_i32")]
+    pub clear: i32,
+    /// Enemies make it out only from this close (sappers from twice as far; `rules.near_sight` does not
+    /// apply), after its `spot_time`.
+    #[serde(default = "five")]
+    pub sight: f32,
+    /// Seconds a builder of build rate 10 takes to defuse it.
+    #[serde(default = "five")]
+    pub defuse: f32,
+    #[serde(skip)]
+    pub infantry: bool,
+}
+fn ap_type() -> String {
+    "AP".into()
+}
+fn vehicles() -> String {
+    "vehicles".into()
+}
+fn one_i32() -> i32 {
+    1
+}
+fn five() -> f32 {
+    5.0
+}
+
 /// Explosive reactive armor: tiles that go off when a missile (an anti-tank guided missile, say)
 /// hits, taking most of its damage. Each hit uses up one charge; a unit repaired to full health
 /// gets all of them back.
@@ -1101,7 +1159,7 @@ impl ModelDef {
 // loader rejects two units with same icon (playable factions only; map buildings share icons by kind). Shapes: land (diamond), bot, air (triangle), structure
 // (square), factory (wide block), commander, civilian. Glyphs: plus = direct fire, dot = artillery,
 // arc = anti-air, chevron = missile (anti-air, drones), line = anti-tank missile, ring = scout, wave = radar, eng (wrench; beside second glyph it sits on left), mass (funnel), bolt, store (tray under a
-// stored resource), cargo (transports), frame, bar, land / tri (outlines of what factory builds).
+// stored resource), cargo (transports), frame, bar, mine (disc with prongs: mines), land / tri (outlines of what factory builds).
 /// Strategic icon: a base shape plus overlaid glyphs; the tier adds pips underneath.
 /// Every unit must have a unique combination (checked at load).
 #[derive(Deserialize, Clone, Debug, PartialEq, Eq, Hash)]
@@ -1222,6 +1280,9 @@ pub struct UnitDef {
     /// Explosive reactive armor (see `ReactiveDef`).
     #[serde(default)]
     pub reactive: Option<ReactiveDef>,
+    /// A mine (see `MineDef`).
+    #[serde(default)]
+    pub mine: Option<MineDef>,
     /// Sound played when the unit is selected (one of `view::sound::UI_SOUNDS`); empty = by role.
     #[serde(default)]
     pub select_sound: String,
@@ -1397,6 +1458,14 @@ impl UnitDef {
     /// Built cover (sandbags, a trench piece), see `FieldworkDef`.
     pub fn is_fieldwork(&self) -> bool {
         self.fieldwork.is_some() && self.is_structure()
+    }
+    /// A mine (`MineDef`).
+    pub fn is_mine(&self) -> bool {
+        self.mine.is_some() && self.is_structure()
+    }
+    /// Does mine `self` go off under a unit of type `o`?
+    pub fn mine_hits(&self, o: &UnitDef) -> bool {
+        self.mine.as_ref().is_some_and(|m| !o.is_structure() && !o.is_air() && !o.is_decoy() && !o.is_naval() && o.is_infantry() == m.infantry)
     }
     /// Cover share and dug depth of a field work.
     pub fn work(&self) -> Option<(f32, f32)> {
@@ -1858,6 +1927,17 @@ impl Defs {
             }
             if u.reactive.is_some_and(|r| !(0.0..=1.0).contains(&r.block)) {
                 return Err(format!("{}: reactive armor block goes from 0 to 1", u.id));
+            }
+            if let Some(m) = u.mine.as_mut() {
+                m.dtype = rules.damage_types.iter().position(|d| *d == m.damage_type).ok_or(format!("{}: unknown damage type '{}'", u.id, m.damage_type))?;
+                m.infantry = match m.targets.as_str() {
+                    "infantry" => true,
+                    "vehicles" => false,
+                    t => return Err(format!("{}: mine targets are \"vehicles\" or \"infantry\", not '{t}'", u.id)),
+                };
+                if u.mv.kind != MoveKind::None || u.footprint <= 0 || m.clear < 0 {
+                    return Err(format!("{}: a mine is a structure with a footprint, and clear is 0 or more", u.id));
+                }
             }
             if u.mv.amphibious && u.mv.kind != MoveKind::Land {
                 return Err(format!("{}: only land units can be amphibious", u.id));

@@ -82,6 +82,11 @@ fn glyph_sd(g: &str, x: f32, y: f32) -> f32 {
             d.min((x * x + (y - 0.25) * (y - 0.25)).sqrt() - 0.08)
         }
         "bar" => seg(x, y, -0.3, 0.36, 0.3, 0.36) - 0.06,
+        // A mine: a disc with four prongs (mines; the anti-personnel one has a bar under it).
+        "mine" => {
+            let k = 0.2;
+            ((x * x + y * y).sqrt() - 0.15).min(seg(x, y, -k, -k, k, k).min(seg(x, y, -k, k, k, -k)) - 0.05)
+        }
         "eng" => {
             // An open-end wrench lying diagonally, jaw at the top right.
             let (cx, cy) = (0.13, -0.13);

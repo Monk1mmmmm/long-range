@@ -419,7 +419,8 @@
     "hint_ferry_rally": "FERRY: click a ferry beacon; units from the factory go there and the ferry carries them (transports built join the route)",
     "hint_build_deposit": "BUILD {}: click a deposit, or drag a circle to queue every deposit inside",
     "hint_build": "BUILD {}: click, or drag for a row at any angle (hold Ctrl for a filled block). Shift keeps placing.",
-    "hint_build_fieldwork": "BUILD {}: draw a line of any shape with the right button, or click / drag a straight line with the left. Shift keeps placing."
+    "hint_build_fieldwork": "BUILD {}: draw a line of any shape with the right button, or click / drag a straight line with the left. Shift keeps placing.",
+    "hint_build_mine": "LAY {0}: click for a small circle, drag for a bigger one. Mouse wheel: denser or sparser (now {1:.0} apart). Shift keeps placing."
   },
   "hud_screens": {
     "paused_by_you": " by you",
@@ -747,6 +748,14 @@
     "watch_tower": {
       "name": "Watch Tower",
       "desc": "Tall lookout for up to 2 infantry: from its platform they see and use their binoculars 1.6 times as far, over trees and low hills, and fire from up there."
+    },
+    "at_mine": {
+      "name": "AT Mine",
+      "desc": "Anti-tank mine, laid only in circles: click for a small field, drag for a bigger one, mouse wheel for the density. Never on radar and hard to spot; a vehicle driving onto it loses about half a Crony's hit points, an Overtaker nearly all of them. Infantry walk over it. Nothing can be built right next to a mine, so even the densest field leaves room for a careful tank. Enemy engineers and scavengers that see it defuse it."
+    },
+    "ap_mine": {
+      "name": "AP Mine",
+      "desc": "Anti-personnel mine, laid only in circles: click for a small field, drag for a bigger one, mouse wheel for the density. Never on radar and hard to spot; infantry stepping on it lose about half their hit points, and the blast hurts the men around them. Vehicles drive over it. Enemy engineers and scavengers that see it defuse it."
     },
     "house": {
       "name": "House",
@@ -1592,6 +1601,24 @@
     "field_work_tip": "Sandbags or a trench piece: shots fly through it and lose its cover share to it, units cross it, nobody aims at it unless ordered to. Blasts and the shots it stops wear it down.",
     "reactive_armor": "Reactive armor",
     "reactive_armor_tip": "Explosive tiles that go off when a missile hits (AT troopers, Robins) and stop most of its damage, one hit per charge.",
+    "mine": "Mine",
+    "mine_tip": "A structure that lies hidden and goes off under an enemy: laid only with a circle order, never on radar, nothing can be built next to it, enemy engineers and scavengers that see it defuse it, units path round the ones their side has spotted.",
+    "mine_damage": "Damage",
+    "mine_damage_tip": "Damage to the unit that sets it off.",
+    "mine_targets": "Set off by",
+    "mine_targets_tip": "vehicles: every ground unit except infantry; infantry: infantry only.",
+    "mine_trigger": "Trigger distance",
+    "mine_trigger_tip": "How close a unit's hit box must come to its centre to set it off.",
+    "mine_radius": "Blast radius",
+    "mine_radius_tip": "Others within this distance take a share of the damage (0 = only the unit that set it off).",
+    "mine_splash": "Blast share",
+    "mine_splash_tip": "Share of the damage the others in the blast take, fading towards its edge.",
+    "mine_clear": "Clear cells",
+    "mine_clear_tip": "Cells all round it where nothing can be built, another mine neither: sets how densely mines can be laid.",
+    "mine_sight": "Spotted from",
+    "mine_sight_tip": "Enemies make it out only from this close (engineers and scavengers from twice as far), after its spotting time.",
+    "mine_defuse": "Defuse time",
+    "mine_defuse_tip": "Seconds an engineer of build rate 10 takes to defuse it.",
     "explodes_when_destroyed": "Explodes when destroyed",
     "explodes_tip": "A blast that hurts everything around it.",
     "icon_and_model": "Icon and model",
