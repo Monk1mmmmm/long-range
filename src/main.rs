@@ -5739,7 +5739,8 @@ fn infantry_tests(defs: &Defs) {
         assert!(inside == 2 && dealt > 0.0, "AT trooper fires from a building");
     }
 
-    // 4. A mortar (weapon `hold`) stays put after firing and does not fire on the move.
+    // 4. A mortar (weapon `hold`) stays put after firing and does not fire on the move; a new order cuts the
+    // hold short, so it drives off at once.
     {
         let (mut app, map) = world_with(&[]);
         let world = app.world_mut();
@@ -5761,7 +5762,7 @@ fn infantry_tests(defs: &Defs) {
         let dest = v2(100.0, 160.0);
         order(world, 0, vec![pike], Order::Move(dest));
         let (start, _) = state(world);
-        let (mut waited, mut on_move, mut arrived, mut prev) = (None, 0, None, state(world).1);
+        let (mut waited, mut on_move, mut arrived, mut prev) = (None::<u32>, 0, None, state(world).1);
         for t in 0..600 {
             world.run_schedule(SimTick);
             let (pos, h) = state(world);
@@ -5788,8 +5789,8 @@ fn infantry_tests(defs: &Defs) {
             any
         };
         println!("== Mortar hold ({hold}s): first shot after {fired:?} ticks, ordered away then, started moving after {waited:?} ticks; shots while driving {on_move}; arrived after {arrived:?}, firing again there: {after}");
-        let w = waited.unwrap_or(0) as f32 / 10.0;
-        assert!(fired.is_some() && w >= hold - 0.25 && w <= hold + 1.0 && on_move == 0 && arrived.is_some() && after, "mortar hold");
+        let w = waited.unwrap_or(u32::MAX) as f32 / 10.0;
+        assert!(fired.is_some() && w < hold - 0.25 && on_move == 0 && arrived.is_some() && after, "mortar hold");
     }
 }
 
