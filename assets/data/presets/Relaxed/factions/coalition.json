@@ -44,8 +44,9 @@
     "kind": "land",
     "speed": 2.4,
     "reverse": 1.6,
-    "accel": 3.0,
-    "turn": 120
+    "accel": 1.8,
+    "turn": 90,
+    "turn_accel": 220
    },
    "vision": 35,
    "eco": {
@@ -1000,7 +1001,7 @@
     "infantry"
    ],
    "name": "Recon Drone Operator",
-   "desc": "Infantry with a recon quadcopter that scouts far ahead and locks its camera on enemies; a lost drone is replaced after 40 s. Armed only with a pistol.",
+   "desc": "Infantry with a recon quadcopter that scouts far ahead and locks its camera on enemies; a lost drone is replaced after 15 s. Armed only with a pistol.",
    "tier": 3,
    "hp": 91,
    "regen": 0.6,
@@ -1045,8 +1046,8 @@
    "vision": 45,
    "drone": {
     "unit": "recon_drone",
-    "cooldown": 40,
-    "leash": 110
+    "cooldown": 15,
+    "leash": 80
    },
    "weapons": [
     {
@@ -1077,7 +1078,7 @@
     "infantry"
    ],
    "name": "Strike Drone Operator",
-   "desc": "Infantry with a kamikaze quadcopter as strong as an anti-tank missile that flies over obstacles to its target; a new drone is ready 40 s after the last. Armed only with a pistol.",
+   "desc": "Infantry with a kamikaze quadcopter as strong as an anti-tank missile that flies over obstacles to its target; a new drone is ready 15 s after the last. Armed only with a pistol.",
    "tier": 3,
    "hp": 91,
    "regen": 0.6,
@@ -1122,8 +1123,8 @@
    "vision": 45,
    "drone": {
     "unit": "strike_drone",
-    "cooldown": 40,
-    "leash": 120
+    "cooldown": 15,
+    "leash": 80
    },
    "weapons": [
     {
@@ -1170,9 +1171,9 @@
     0.7
    ],
    "hit_box": [
-    0.7,
-    0.6,
-    0.8
+    0.3,
+    0.25,
+    0.35
    ],
    "icon": {
     "shape": "air",
@@ -1228,8 +1229,8 @@
    "portrait": "icons/units/recon_drone.png",
    "move": {
     "kind": "hover",
-    "speed": 9.0,
-    "accel": 6.0,
+    "speed": 30.0,
+    "accel": 40.0,
     "turn": 300,
     "altitude": 12
    },
@@ -1265,9 +1266,9 @@
     0.6
    ],
    "hit_box": [
-    0.6,
-    0.6,
-    0.7
+    0.25,
+    0.25,
+    0.3
    ],
    "icon": {
     "shape": "air",
@@ -1323,8 +1324,8 @@
    "portrait": "icons/units/strike_drone.png",
    "move": {
     "kind": "hover",
-    "speed": 11.0,
-    "accel": 7.0,
+    "speed": 40.0,
+    "accel": 50.0,
     "turn": 360,
     "altitude": 8
    },
@@ -1701,6 +1702,83 @@
      "turret": {
       "yaw_speed": 120,
       "pitch_speed": 180,
+      "yaw_bone": "Turret",
+      "pitch_bone": "Turret_Barrel",
+      "muzzle_bone": "Turret_Muzzle"
+     },
+     "targets": [
+      "land"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "surf",
+   "cargo": 4,
+   "categories": [
+    "armored"
+   ],
+   "name": "Surf",
+   "desc": "Support tank on the MBFAG chassis. Short-range autocannon with high-explosive shells that splash infantry; thin armor, weak against tanks.",
+   "tier": 1,
+   "hp": 338,
+   "armor": "LightTank",
+   "cost": {
+    "mass": 180,
+    "energy": 600,
+    "time": 450
+   },
+   "size": [
+    1.25,
+    1.125,
+    1.75
+   ],
+   "hit_box": [
+    0.9,
+    1.1,
+    1.45
+   ],
+   "icon": {
+    "shape": "land",
+    "glyphs": [
+     "plus"
+    ]
+   },
+   "model": {
+    "mesh": "models/mbfag.glb",
+    "albedo": "models/mbfag_albedo.png",
+    "team_mask": "models/mbfag_team.png",
+    "normal": "models/mbfag_normal.png",
+    "scale": 0.175
+   },
+   "portrait": "icons/units/mbfag.png",
+   "built_by": "land",
+   "move": {
+    "kind": "land",
+    "speed": 3.4,
+    "reverse": 2.4,
+    "accel": 1.4,
+    "turn": 60
+   },
+   "vision": 35,
+   "weapons": [
+    {
+     "name": "HE Autocannon",
+     "prefer": "infantry",
+     "damage": 7,
+     "range": 35,
+     "reload": 1.5,
+     "speed": 60,
+     "kind": "direct",
+     "damage_type": "Autocannon",
+     "radius": 2.5,
+     "splash": 0.7,
+     "salvo": 4,
+     "salvo_delay": 0.12,
+     "spread": 0.9,
+     "turret": {
+      "yaw_speed": 120,
+      "pitch_speed": 90,
       "yaw_bone": "Turret",
       "pitch_bone": "Turret_Barrel",
       "muzzle_bone": "Turret_Muzzle"
