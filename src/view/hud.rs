@@ -1040,6 +1040,9 @@ fn build_tab_of(d: &UnitDef) -> usize {
         4
     } else if d.armed() && d.weapons.iter().all(|w| w.hits_air && !w.hits_land) {
         2
+    } else if d.tier == 1 && d.has_category("anti_air") && !d.is_air() {
+        // Mobile T1 AA (MBFAG-113) also carries a ground gun: it belongs with the AA.
+        2
     } else if d.armed() && !d.is_air() {
         1
     } else if !d.armed() && (d.has_radar() || d.vision >= 45.0) {
