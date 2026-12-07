@@ -5572,6 +5572,7 @@ fn infantry_tests(defs: &Defs) {
         ("bunker", true, false, 2, true),
         ("aa_turret", true, false, 0, true),
         ("gauss_turret", true, false, 1, true),
+        ("crony_emplacement", true, false, 1, true),
     ] {
         let (mut app, map) = world_with(&[]);
         let world = app.world_mut();
