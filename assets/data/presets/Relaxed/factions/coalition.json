@@ -1755,7 +1755,7 @@
    "built_by": "land",
    "move": {
     "kind": "land",
-    "speed": 3.4,
+    "speed": 4.8,
     "reverse": 2.4,
     "accel": 1.4,
     "turn": 60
