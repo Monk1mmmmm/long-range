@@ -3,6 +3,23 @@
 Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 (`scripts/release.sh` / `scripts/release.ps1` pick it up automatically).
 
+## v0.20.0
+
+New
+- Mines: anti-vehicle and anti-personnel mine structures; teams that spot a mine remember it and path round it.
+- Crony Gun Emplacement structure.
+- Surf support tank.
+- Repair lockout: a unit under fire cannot be repaired until it has been left alone for a while.
+- Radar tower jammers jam probabilistically.
+
+Balance
+- Drone operators rebalanced.
+- Coalition medium tank costs more and has radar and upkeep.
+
+Fixes
+- Hotbuild tabs: T1 mobile AA and unarmed scouts are in the right category.
+- Mortar hold: new orders interrupt the hold early.
+
 ## v0.19.2
 
 Fixes
