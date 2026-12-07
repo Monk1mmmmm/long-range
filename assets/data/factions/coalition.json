@@ -1662,13 +1662,13 @@
     ]
    },
    "model": {
-    "mesh": "models/mbfag.glb",
-    "albedo": "models/mbfag_albedo.png",
-    "team_mask": "models/mbfag_team.png",
-    "normal": "models/mbfag_normal.png",
+    "mesh": "models/surf.glb",
+    "albedo": "models/surf_albedo.png",
+    "team_mask": "models/surf_team.png",
+    "normal": "models/surf_normal.png",
     "scale": 0.175
    },
-   "portrait": "icons/units/mbfag.png",
+   "portrait": "icons/units/surf.png",
    "built_by": "land",
    "move": {
     "kind": "land",
