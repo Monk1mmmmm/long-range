@@ -4415,7 +4415,7 @@
   {
    "id": "radar_tower2",
    "name": "Radar Tower Mk2",
-   "desc": "T2 radar: finds unstealthed units within 250 and stealth 1 units (T2 aircraft) within 160. Blocked by terrain. Costly to run. Built by tier 2+ engineers or upgraded from a Radar Tower (U). Its jammer brings down enemy drones within 45 after 2.5 s.",
+   "desc": "T2 radar: finds unstealthed units within 250 and stealth 1 units (T2 aircraft) within 160. Blocked by terrain. Costly to run. Built by tier 2+ engineers or upgraded from a Radar Tower (U). Its jammer brings down 85 % of enemy drones within 55 after 1.5 s.",
    "tier": 2,
    "hp": 700,
    "armor": "Structure",
@@ -4461,7 +4461,7 @@
    "vision": 22,
    "radar": 250,
    "radar2": 160,
-   "jammer": {"radius": 45, "time": 2.5},
+   "jammer": {"radius": 55, "time": 1.5, "success": 0.85},
    "upgrade": "radar_tower3",
    "build": {
     "rate": 10,
@@ -4476,7 +4476,7 @@
   {
    "id": "radar_tower3",
    "name": "Radar Tower Mk3",
-   "desc": "T3 radar: finds unstealthed units within 360, stealth 1 units within 250 and stealth 2 units (T3 aircraft) within 150. Infantry never show on radar. Blocked by terrain. Very costly to run. Built by tier 3 engineers or upgraded from a Radar Tower Mk2 (U). Its jammer brings down enemy drones within 70 after 1 s, and it puts out four false radar echoes that wander around it.",
+   "desc": "T3 radar: finds unstealthed units within 360, stealth 1 units within 250 and stealth 2 units (T3 aircraft) within 150. Infantry never show on radar. Blocked by terrain. Very costly to run. Built by tier 3 engineers or upgraded from a Radar Tower Mk2 (U). Its jammer brings down 90 % of enemy drones within 80 after 0.6 s, and it puts out four false radar echoes that wander around it.",
    "tier": 3,
    "hp": 1500,
    "armor": "Structure",
@@ -4528,7 +4528,7 @@
    "radar": 360,
    "radar2": 250,
    "radar3": 150,
-   "jammer": {"radius": 70, "time": 1.0},
+   "jammer": {"radius": 80, "time": 0.6, "success": 0.9},
    "decoys": {"unit": "decoy", "count": 4, "radius": 140, "cooldown": 15},
    "build": {
     "rate": 10,

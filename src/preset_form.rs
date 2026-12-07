@@ -298,6 +298,7 @@ pub const UNIT_DRONE: &[Field] = &[
 pub const UNIT_JAMMER: &[Field] = &[
     num("radius", tx!("preset_units.jammer_radius"), 35.0, 5000.0, tx!("preset_units.jammer_radius_tip")),
     num("time", tx!("preset_units.jammer_time"), 4.0, 600.0, tx!("preset_units.jammer_time_tip")),
+    num("success", tx!("preset_units.jammer_success"), 0.0, 1.0, tx!("preset_units.jammer_success_tip")),
 ];
 
 pub const UNIT_DECOYS: &[Field] = &[

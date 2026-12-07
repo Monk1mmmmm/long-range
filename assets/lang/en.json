@@ -731,11 +731,11 @@
     },
     "radar_tower2": {
       "name": "Radar Tower Mk2",
-      "desc": "T2 radar: finds unstealthed units within 250 and stealth 1 units (T2 aircraft) within 160. Blocked by terrain. Costly to run. Built by tier 2+ engineers or upgraded from a Radar Tower (U). Its jammer brings down enemy drones within 45 after 2.5 s."
+      "desc": "T2 radar: finds unstealthed units within 250 and stealth 1 units (T2 aircraft) within 160. Blocked by terrain. Costly to run. Built by tier 2+ engineers or upgraded from a Radar Tower (U). Its jammer brings down 85 % of enemy drones within 55 after 1.5 s."
     },
     "radar_tower3": {
       "name": "Radar Tower Mk3",
-      "desc": "T3 radar: finds unstealthed units within 360, stealth 1 units within 250 and stealth 2 units (T3 aircraft) within 150. Infantry never show on radar. Blocked by terrain. Very costly to run. Built by tier 3 engineers or upgraded from a Radar Tower Mk2 (U). Its jammer brings down enemy drones within 70 after 1 s, and it puts out four false radar echoes that wander around it."
+      "desc": "T3 radar: finds unstealthed units within 360, stealth 1 units within 250 and stealth 2 units (T3 aircraft) within 150. Infantry never show on radar. Blocked by terrain. Very costly to run. Built by tier 3 engineers or upgraded from a Radar Tower Mk2 (U). Its jammer brings down 90 % of enemy drones within 80 after 0.6 s, and it puts out four false radar echoes that wander around it."
     },
     "eng_station": {
       "name": "Engineering Station",
@@ -1657,6 +1657,8 @@
     "jammer_radius_tip": "How far the jammer reaches.",
     "jammer_time": "Time",
     "jammer_time_tip": "Seconds a drone survives inside the radius.",
+    "jammer_success": "Success",
+    "jammer_success_tip": "Share of enemy drones this jammer can bring down (1 = all of them). Which drones get through is fixed for each drone and jammer.",
     "decoys": "Radar decoys",
     "decoys_tip": "Puts out false radar echoes that wander around the building while it works.",
     "decoys_unit": "Decoy type",
