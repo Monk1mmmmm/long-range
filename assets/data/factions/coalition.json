@@ -2384,9 +2384,13 @@
    "tier": 3,
    "hp": 680,
    "armor": "MediumTank",
+   "radar": 120,
+   "eco": {
+    "upkeep": 40
+   },
    "cost": {
-    "mass": 620,
-    "energy": 6000,
+    "mass": 735,
+    "energy": 7000,
     "time": 1000
    },
    "size": [
