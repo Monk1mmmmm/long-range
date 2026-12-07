@@ -768,8 +768,8 @@ fn drone_leash() -> f32 {
 // out of power) lose their link: after `time` seconds in it they fall (`sim::Jam` counts up, drains outside at the
 // same rate). Not every drone is caught: `success` is the share of drones a jammer can bring down at all. Which
 // drones get through is fixed per (drone, jammer) pair (`jam_roll`), so a drone that slips past one jammer keeps
-// slipping past it, and the outcome is the same on every machine and after rollback. Mk2: 55 / 2 s / 85 %, Mk3:
-// 80 / 1 s / 90 %. Cruise missiles fly on their own and are not jammed.
+// slipping past it, and the outcome is the same on every machine and after rollback. Mk2: 55 / 1.5 s / 85 %, Mk3:
+// 80 / 0.6 s / 90 %. Cruise missiles fly on their own and are not jammed.
 /// Brings down enemy drones near it.
 #[derive(Deserialize, Clone, Copy, Debug)]
 pub struct JammerDef {
