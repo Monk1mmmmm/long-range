@@ -236,6 +236,9 @@ fn rubble_push() -> f32 {
 fn revive_cooldown() -> f32 {
     60.0
 }
+fn repair_lockout() -> f32 {
+    30.0
+}
 fn trunk_color() -> [f32; 3] {
     [0.33, 0.24, 0.16]
 }
@@ -454,6 +457,11 @@ pub struct Rules {
     pub mound: MoundRules,
     pub reclaim_rate: f32,
     pub repair_rate: f32,
+    /// Seconds after taking damage during which a unit or building cannot be repaired (engineers and
+    /// stations skip it; `sim::Hurt`). 0 = no lockout. The lobby option "Repair under fire" (`Game.repair_under_fire`)
+    /// switches it off for a game.
+    #[serde(default = "repair_lockout")]
+    pub repair_lockout: f32,
     pub radar_fade_secs: f32,
     pub radar_los_height: f32,
     /// Eye height above a unit's top for vision; hills taller than that block the view.

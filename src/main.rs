@@ -87,6 +87,8 @@ struct HostLobby {
     /// Wrecks and ruins block land units' paths (`Game.rubble_blocks`); set from the data
     /// (`rules.rubble_blocks_paths`) whenever the game data changes.
     rubble_blocks: bool,
+    /// The old behaviour: repairs go on while a unit is under fire (`Game.repair_under_fire`, off by default).
+    repair_under_fire: bool,
     /// Weather: k = `rules.weather[k]`, the length of the list = random (`Game.weather`).
     weather: usize,
     /// Start positions of each premade map.
@@ -226,6 +228,9 @@ impl HostLobby {
         }
         t += &tr!("lobby.summary_eco_public", if self.eco_public { tr!("lobby.yes") } else { tr!("lobby.no") });
         t += &tr!("lobby.summary_rubble_blocks", if self.rubble_blocks { tr!("lobby.yes") } else { tr!("lobby.no") });
+        if self.repair_under_fire {
+            t += &tr!("lobby.summary_repair_under_fire", tr!("lobby.yes"));
+        }
         t += &tr!("lobby.summary_weather", self.weather_label(defs));
         if self.map_choice < SIZES.len() {
             let b = self.biome.checked_sub(1).and_then(|k| longrange::surface::BIOMES.get(k).copied()).unwrap_or(longrange::surface::Biome::from_seed(self.seed));
@@ -1128,6 +1133,7 @@ fn new_lobby(name: &str, defs: &Defs) -> Result<HostLobby, String> {
         speed_control: false,
         eco_public: false,
         rubble_blocks: defs.rules.rubble_blocks_paths,
+        repair_under_fire: false,
         weather: 0,
         counts,
         biome: 0,
@@ -1196,6 +1202,7 @@ fn start_game(world: &mut World, mut l: HostLobby) -> Result<Session, String> {
     world.resource_mut::<Game>().speed_control = l.speed_control;
     world.resource_mut::<Game>().eco_public = l.eco_public;
     world.resource_mut::<Game>().rubble_blocks = l.rubble_blocks;
+    world.resource_mut::<Game>().repair_under_fire = l.repair_under_fire;
     let weather = env_weather(world.resource::<Defs>()).unwrap_or_else(|| l.weather_index(world.resource::<Defs>()));
     world.resource_mut::<Game>().weather = weather;
     for ai in &ais {
@@ -2849,6 +2856,9 @@ fn menu_ui(world: &mut World) {
                                     l.dirty = true;
                                 }
                                 if ui.checkbox(&mut l.rubble_blocks, tr!("lobby.rubble_blocks")).on_hover_text(tr!("lobby.rubble_blocks_tip")).changed() {
+                                    l.dirty = true;
+                                }
+                                if ui.checkbox(&mut l.repair_under_fire, tr!("lobby.repair_under_fire")).on_hover_text(tr!("lobby.repair_under_fire_tip")).changed() {
                                     l.dirty = true;
                                 }
                             } else {

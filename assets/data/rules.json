@@ -14,6 +14,8 @@
   "debris": { "enabled": true, "min_hit": 0.08, "hit_share": 0.5, "max_shed": 0.5, "death_share": 0.7, "death_pieces": 14, "hit_pieces": 4, "min_mass": 1.5, "max": 0, "land_damage": 2.0, "land_damage_max": 40.0, "sight_size": 0.9 },
   "reclaim_rate": 2.0,
   "repair_rate": 3.0,
+  "_comment_repair_lockout": "Seconds after taking damage during which a unit or building cannot be repaired (every hit starts it again). 0 = never. The lobby option 'Repair under fire' ignores it.",
+  "repair_lockout": 30,
   "radar_fade_secs": 10.0,
   "radar_los_height": 4.0,
   "power_stall_pump_factor": 0.25,

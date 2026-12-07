@@ -136,6 +136,8 @@ struct Info {
     lock: u32,
     /// Reactive armor charges left (units that have it).
     reactive: Option<u8>,
+    /// Seconds of repair lockout left after a hit (`sim::Hurt`).
+    hurt: Option<f32>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -209,7 +211,7 @@ pub struct UiParams<'w, 's> {
     wheel: MessageReader<'w, 's, MouseWheel>,
     gizmos: Gizmos<'w, 's>,
     #[allow(clippy::type_complexity)]
-    units: Query<'w, 's, (&'static Unit, &'static Interp, &'static Health, &'static Intel, &'static Orders, Option<&'static Weapons>, Option<&'static Factory>, Option<&'static Builder>, Option<&'static UnderConstruction>, Option<&'static Upgrading>, Option<&'static Hosted>, Has<Paused>, (Option<&'static Capture>, Option<&'static Reactive>))>,
+    units: Query<'w, 's, (&'static Unit, &'static Interp, &'static Health, &'static Intel, &'static Orders, Option<&'static Weapons>, Option<&'static Factory>, Option<&'static Builder>, Option<&'static UnderConstruction>, Option<&'static Upgrading>, Option<&'static Hosted>, Has<Paused>, (Option<&'static Capture>, Option<&'static Reactive>, Option<&'static Hurt>))>,
     ui_sounds: ResMut<'w, super::sound::UiSounds>,
     marks: ResMut<'w, super::marks::Marks>,
     cursor: ResMut<'w, super::cursor::CursorWant>,
@@ -1269,7 +1271,7 @@ pub fn ui_system(mut p: UiParams) -> Result {
 
     // ---------------------------------------------------------------- per-frame unit data
     let mut infos: Infos = Infos::with_capacity(512);
-    for (u, i, h, intel, orders, w, f, b, uc, up, host, paused, (cap, era)) in &p.units {
+    for (u, i, h, intel, orders, w, f, b, uc, up, host, paused, (cap, era, hurt)) in &p.units {
         let known = reveal || game.team_of(u.owner) == team || (intel.seen | intel.radar) & (1 << team) != 0;
         let is_hosted = host.is_some();
         if !known && !is_hosted {
@@ -1298,6 +1300,7 @@ pub fn ui_system(mut p: UiParams) -> Result {
                 look: intel.look,
                 lock: if own { intel.lock } else { 0 },
                 reactive: era.map(|r| r.0),
+                hurt: hurt.map(|x| x.0).filter(|s| *s > 0.0),
             },
         );
     }
@@ -3126,6 +3129,12 @@ pub fn ui_system(mut p: UiParams) -> Result {
             hud.rect_filled(hb, 2.0, rgba(0, 0, 0, 230));
             hud.rect_filled(rect(hb.min.x, hb.min.y, hb.width() * hp, hb.height()), 2.0, if hp > 0.6 { rgba(50, 190, 70, 255) } else if hp > 0.3 { rgba(215, 180, 40, 255) } else { rgba(215, 50, 45, 255) });
             text_c(hb.center().x, hb.center().y, &format!("{:.0} / {:.0}", u.hp.max(0.0), ld.hp), 11.0, Color32::WHITE);
+            // Under fire: repairs are blocked for a while after every hit.
+            if let (Some(secs), true) = (u.hurt, u.hp < ld.hp) {
+                let warn = rgba(255, 150, 40, 255);
+                hud.rect_stroke(hb.expand(1.0), 2.0, Stroke::new(2.0, warn), StrokeKind::Outside);
+                text(hb.max.x + 10.0, hb.min.y, &tr!("hud_unit_info.under_fire", secs.ceil()), 11.5, warn);
+            }
             let mut y = py + 66.0;
             // One reload bar per weapon.
             for (wd, ws) in ld.weapons.iter().zip(u.weapons.iter()) {
