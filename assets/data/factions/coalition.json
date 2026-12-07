@@ -2312,6 +2312,9 @@
    "hp": 680,
    "armor": "MediumTank",
    "radar": 120,
+   "eco": {
+    "upkeep": 40
+   },
    "cost": {
     "mass": 620,
     "energy": 6000,
