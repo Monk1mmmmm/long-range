@@ -552,6 +552,10 @@
       "name": "MBFAG-113",
       "desc": "Mobile anti-air system. Rotary cannon bursts, long reach against aircraft."
     },
+    "surf": {
+      "name": "Surf",
+      "desc": "Support tank on the MBFAG chassis. Short-range autocannon with high-explosive shells that splash infantry; thin armor, weak against tanks."
+    },
     "flak_carrier": {
       "name": "Hailstorm",
       "desc": "Mobile flak on the Dragoon chassis. Bursts of airburst shells out to 100 at aircraft, ground units and infantry. Fast-slewing guns."
@@ -1114,6 +1118,7 @@
     "twin_flak_cannon": "Twin Flak Cannon",
     "skylance_missile": "Skylance Missile",
     "autocannon": "Autocannon",
+    "he_autocannon": "HE Autocannon",
     "guided_missile": "Guided Missile",
     "riot_gun": "Riot Gun",
     "155_mm_howitzer": "155 mm Howitzer",

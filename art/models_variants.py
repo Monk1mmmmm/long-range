@@ -2,6 +2,8 @@
 carry what sets them apart (reactive armour, flak guns, missile boxes, bigger radars, launchers)."""
 import math
 
+from mathutils import Vector
+
 from kit import along, model
 from variant import Variant
 from models_vehicles import era_bricks
@@ -49,6 +51,31 @@ def flak_carrier():
         k.cyl(0.036, 1.55, (x, -0.55, 0.72), "gun", axis="-y", seg=8)  # barrel
         k.cyl(0.058, 0.12, (x, -1.36, 0.72), "steel_d", axis="-y", seg=8)  # fume extractor
         k.cyl(0.062, 0.2, (x, -2.0, 0.72), "gun", axis="-y", seg=8, r2=0.05)  # muzzle brake
+    return k
+
+
+@model
+def surf():
+    """T1 Surf: the MBFAG with its rotary cannon swapped for a single short HE autocannon behind an armoured
+    mantlet, with a muzzle brake and a side ammunition feed box."""
+    k = Variant("surf", "mbfag", 0.175)
+    # the mod's rotary barrel shrunk back into the mantlet (the node stays: it is what pitches)
+    bar = k.ext["Turret_Barrel"]
+    for v in bar.data.vertices:
+        v.co *= 0.3
+    # muzzle point moved to the new, longer barrel's end (world units, front -y -> mod space)
+    mz = k.ext["Turret_Muzzle"]
+    m = mz.matrix_world.copy()
+    m.translation = Vector((0.0, 0.93 / k.scale, 0.65 / k.scale))
+    mz.matrix_world = m
+    k.on("Turret_Barrel", "Surf_Barrel")
+    k.box((0.3, 0.18, 0.22), (0, -0.21, 0.65), "steel", faces={"front": "steel_d", "top": "team"}, bevel=0.02)
+    k.cyl(0.052, 0.2, (0, -0.29, 0.65), "steel_d", axis="-y", seg=10)  # recoil sleeve
+    k.cyl(0.033, 0.5, (0, -0.36, 0.65), "gun", axis="-y", seg=8)  # barrel
+    k.cyl(0.05, 0.1, (0, -0.82, 0.65), "steel", axis="-y", seg=8)  # muzzle brake
+    k.box((0.13, 0.04, 0.035), (0, -0.875, 0.65), "black")  # brake ports
+    k.box((0.1, 0.2, 0.14), (0.2, -0.2, 0.62), "steel", faces={"top": "team"}, bevel=0.015)  # feed box
+    k.cyl(0.02, 0.1, (0.15, -0.24, 0.64), "black", axis="-x", seg=6)  # feed chute
     return k
 
 
