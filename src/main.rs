@@ -4752,9 +4752,17 @@ fn new_unit_tests(defs: &Defs) {
     }
 
     // --- drone operators
-    for (op, guard) in [("strike_operator", ""), ("strike_operator", "radar_tower2"), ("drone_operator", "")] {
+    // A jammer brings down only its share of drones (`JammerDef.success`, fixed per drone and jammer pair),
+    // so the guarded strike is run eight times, each with a different number of dummy troopers spawned
+    // first: that shifts the unit ids and so the pairs.
+    let cases: Vec<(&str, &str, usize)> = [("strike_operator", "", 0), ("drone_operator", "", 0)].into_iter().chain((0..8).map(|k| ("strike_operator", "radar_tower2", k))).collect();
+    let (mut guarded_total, mut guarded_stopped) = (0, 0);
+    for (op, guard, extra) in cases {
         let (mut app, map) = world_for(false);
         let world = app.world_mut();
+        for k in 0..extra {
+            put(world, &map, "trooper", 0, v2(20.0, 20.0 + 4.0 * k as f32), 0.0);
+        }
         let me = put(world, &map, op, 0, v2(100.0, 190.0), 0.0);
         let tank = put(world, &map, "overtaker", 1, v2(190.0, 190.0), std::f32::consts::PI);
         // Strike drones need their target known: a radar shows the tank to the operator's side.
@@ -4762,7 +4770,8 @@ fn new_unit_tests(defs: &Defs) {
             put(world, &map, "radar_tower", 0, v2(95.0, 200.0), 0.0);
         }
         if !guard.is_empty() {
-            put(world, &map, guard, 1, v2(185.0, 175.0), 0.0);
+            // On the flight path, so a drone has to cross the whole radius (not just reach the tank inside it).
+            put(world, &map, guard, 1, v2(162.0, 180.0), 0.0);
         }
         let h0 = hp(world, tank);
         let mut furthest = 0.0f32;
@@ -4793,10 +4802,15 @@ fn new_unit_tests(defs: &Defs) {
             if guard.is_empty() { String::new() } else { format!(" vs a tank guarded by a {guard}") }, seen_at.map(|t| t as f32 / 10.0));
         match (op, guard) {
             ("strike_operator", "") => assert!(h1 < h0 - 150.0, "strike drone hits"),
-            ("strike_operator", _) => assert!(h1 >= h0 - 1.0, "jammer stops strike drones"),
+            ("strike_operator", _) => {
+                guarded_total += 1;
+                guarded_stopped += (h1 >= h0 - 1.0) as usize;
+            }
             _ => assert!(furthest > 40.0 && furthest <= 111.0 && seen_at.is_some(), "recon drone scouts on its leash"),
         }
     }
+    println!("== Jammer vs strike drones: {guarded_stopped} of {guarded_total} stopped (radar tower Mk2, 85 % success)");
+    assert!(guarded_stopped >= 4, "jammer stops most strike drones");
 
     // --- radar decoys
     {
