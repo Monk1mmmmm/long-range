@@ -766,13 +766,19 @@ fn drone_leash() -> f32 {
 // **Electronic warfare** (unit JSON `jammer: {radius, time}`, radar towers Mk2 / Mk3): enemy drones (category
 // `drone`: recon and strike drones, Dove) inside the radius of a working jammer (finished, switched on, its side not
 // out of power) lose their link: after `time` seconds in it they fall (`sim::Jam` counts up, drains outside at the
-// same rate). Mk2: 45 / 2.5 s, Mk3: 70 / 1 s. Cruise missiles fly on their own and are not jammed.
+// same rate). Not every drone is caught: `success` is the share of drones a jammer can bring down at all. Which
+// drones get through is fixed per (drone, jammer) pair (`jam_roll`), so a drone that slips past one jammer keeps
+// slipping past it, and the outcome is the same on every machine and after rollback. Mk2: 55 / 2 s / 85 %, Mk3:
+// 80 / 1 s / 90 %. Cruise missiles fly on their own and are not jammed.
 /// Brings down enemy drones near it.
 #[derive(Deserialize, Clone, Copy, Debug)]
 pub struct JammerDef {
     pub radius: f32,
     /// Seconds a drone survives inside the radius.
     pub time: f32,
+    /// Share of enemy drones this jammer can bring down (0..1, default 1).
+    #[serde(default = "one")]
+    pub success: f32,
 }
 
 // **Decoys** (unit JSON `decoys: {unit, count, radius, cooldown}`, Radar Tower Mk3): the building keeps `count`

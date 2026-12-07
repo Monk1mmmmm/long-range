@@ -5225,6 +5225,17 @@ fn on_leash(p: V2, home: V2, leash: f32) -> V2 {
     }
 }
 
+/// Whether a jammer's link-cutting reaches a drone: a fixed number in [0, 1) per (drone, jammer) pair, from an
+/// integer hash, so no random state is kept and every machine (and every rollback) agrees. A jammer with
+/// `success` s brings down the drones whose number is below s.
+fn jam_roll(drone: u32, jammer: u32) -> f32 {
+    let mut x = ((drone as u64) << 32 | jammer as u64).wrapping_add(0x9E37_79B9_7F4A_7C15);
+    x = (x ^ (x >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    x = (x ^ (x >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    x ^= x >> 31;
+    (x >> 40) as f32 / (1u64 << 24) as f32
+}
+
 /// Drones, decoys and jamming (see `DroneDef`, `DecoyDef`, `JammerDef`): keepers launch new ones
 /// when theirs are lost, drones are steered (after `think`, so their own orders are kept on the
 /// leash), decoys wander, and drones inside enemy jammers fall.
@@ -5241,11 +5252,11 @@ fn drones(
 ) {
     // What keepers ordered their guns at (a strike drone goes for it).
     let mut focus: Vec<(u32, u32)> = vec![];
-    // Working jammers: (position, radius, time, team).
-    let mut jammers: Vec<(V2, f32, f32, u8)> = vec![];
+    // Working jammers: (position, radius, time, team, id, success).
+    let mut jammers: Vec<(V2, f32, f32, u8, u32, f32)> = vec![];
     for c in &census.list {
         if let Some(j) = defs.get(c.def).jammer.filter(|_| !c.hosted && working(&game, c)) {
-            jammers.push((c.pos, j.radius, j.time.max(0.1), c.team));
+            jammers.push((c.pos, j.radius, j.time.max(0.1), c.team, c.id, j.success.clamp(0.0, 1.0)));
         }
     }
     let mut spawns: Vec<(DefId, u8, V2, f32, u32)> = vec![];
@@ -5312,8 +5323,8 @@ fn drones(
         // --- jamming: a drone inside an enemy jammer loses its link and falls
         if let Some(mut jam) = jam {
             let mut rate: f32 = 0.0;
-            for &(p, r, t, team) in &jammers {
-                if hostile(team, me.team) && p.dist(body.pos) < r {
+            for &(p, r, t, team, jid, success) in &jammers {
+                if hostile(team, me.team) && p.dist(body.pos) < r && jam_roll(u.id, jid) < success {
                     rate = rate.max(1.0 / t);
                 }
             }
