@@ -3050,6 +3050,7 @@ fn mine_avoid(occ: &[u8], map: &MapData, census: &Census, defs: &Defs, team: u8,
 
 fn locomotion(
     mut q: Query<(&Unit, &mut Body, &mut Mover, &mut Orders), (Without<UnderConstruction>, Without<Hosted>)>,
+    mut guns: Query<(&Unit, &mut Weapons), (Without<UnderConstruction>, Without<Hosted>)>,
     defs: Res<Defs>,
     map: Res<MapData>,
     mut nav: ResMut<Nav>,
@@ -3120,6 +3121,10 @@ fn locomotion(
     });
     let mut paths: Vec<(u32, Vec<V2>)> = wanted.iter().map(|w| w.0).zip(found).collect();
     paths.reverse();
+    // Turrets are carried round with the hull: whatever the hull turns this tick, each turret turns
+    // too (on top of its own traverse in `weapons`), so it never lags or runs ahead of the chassis.
+    let mut yaws: Vec<(u32, f32)> = q.iter().map(|(u, b, _, _)| (u.id, b.yaw)).collect();
+    yaws.sort_by_key(|y| y.0);
     for (u, mut body, mut m, mut orders) in q.iter_mut().sort_by_key::<&Unit, _>(|u| u.id) {
         let df = defs.get(u.def);
         // Decoys are moved by `drones`.
@@ -3325,6 +3330,19 @@ fn locomotion(
         m.spin = if was.len2() > 0.25 && body.vel.len2() > 0.25 { wrap(body.vel.angle() - was.angle()) / DT } else { 0.0 };
     }
     debug_assert!(paths.is_empty(), "locomotion planned paths it did not use");
+    for (u, b, _, _) in q.iter() {
+        let Ok(k) = yaws.binary_search_by_key(&u.id, |y| y.0) else { continue };
+        yaws[k].1 = wrap(b.yaw - yaws[k].1);
+    }
+    for (u, mut w) in guns.iter_mut() {
+        let Ok(k) = yaws.binary_search_by_key(&u.id, |y| y.0) else { continue };
+        let d = yaws[k].1;
+        if d != 0.0 {
+            for st in w.list.iter_mut() {
+                st.yaw = wrap(st.yaw + d);
+            }
+        }
+    }
 }
 
 /// How far past the map's edge planes may fly before they turn back.
