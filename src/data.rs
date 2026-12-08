@@ -237,7 +237,7 @@ fn revive_cooldown() -> f32 {
     60.0
 }
 fn repair_lockout() -> f32 {
-    30.0
+    15.0
 }
 fn trunk_color() -> [f32; 3] {
     [0.33, 0.24, 0.16]

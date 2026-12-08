@@ -227,6 +227,13 @@ pub struct UiParams<'w, 's> {
 fn rgb(c: [f32; 3]) -> Color32 {
     Color32::from_rgb((c[0] * 255.0) as u8, (c[1] * 255.0) as u8, (c[2] * 255.0) as u8)
 }
+/// Colour of an icon while its unit's repair lockout runs: greyer and darker.
+fn lockout_dim(c: Color32) -> Color32 {
+    let g = (c.r() as f32 * 0.3 + c.g() as f32 * 0.59 + c.b() as f32 * 0.11) * 0.7;
+    let m = |x: u8| (x as f32 * 0.35 + g * 0.65) as u8;
+    Color32::from_rgba_unmultiplied(m(c.r()), m(c.g()), m(c.b()), c.a())
+}
+
 fn rgba(r: u8, g: u8, b: u8, a: u8) -> Color32 {
     Color32::from_rgba_unmultiplied(r, g, b, a)
 }
@@ -2555,7 +2562,10 @@ pub fn ui_system(mut p: UiParams) -> Result {
                     if selected_here {
                         bg.circle_stroke(s.sp, size * 0.62, Stroke::new(1.5, Color32::WHITE));
                     }
-                    bg.image(tex.id(), egui::Rect::from_center_size(s.sp, egui::vec2(size, size)), UV, col);
+                    // Repair lockout running (damaged, hit lately): icon greyer and darker.
+                    let locked = infos.get(&s.id).map_or(false, |u| u.hurt.is_some() && u.hp < d.hp);
+                    let icol = if locked { lockout_dim(col) } else { col };
+                    bg.image(tex.id(), egui::Rect::from_center_size(s.sp, egui::vec2(size, size)), UV, icol);
                 }
             }
             (_, Some(d)) => {
@@ -3177,9 +3187,11 @@ pub fn ui_system(mut p: UiParams) -> Result {
             let u = lead;
             let r = rect(ix, py + 8.0, 52.0, 52.0);
             hud.rect_filled(r, 3.0, rgba(8, 10, 13, 255));
+            let locked = u.hurt.is_some() && u.hp < ld.hp;
+            let (pic_col, my_col) = if locked { (lockout_dim(Color32::WHITE), lockout_dim(my_col)) } else { (Color32::WHITE, my_col) };
             match p.assets.portrait(&ctx, ld) {
                 Some(t) => {
-                    hud.image(t.id(), r, UV, Color32::WHITE);
+                    hud.image(t.id(), r, UV, pic_col);
                     let ic = p.assets.icon(&ctx, ld);
                     hud.image(ic.id(), rect(r.max.x - 18.0, r.max.y - 18.0, 20.0, 20.0), UV, my_col);
                 }
