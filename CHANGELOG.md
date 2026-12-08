@@ -3,6 +3,29 @@
 Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 (`scripts/release.sh` / `scripts/release.ps1` pick it up automatically).
 
+## v0.20.1
+
+Mines
+- Mines are no longer laid on a regular grid. A circle order now scatters them at random inside the circle. The pattern is fixed by the circle's position, so the preview you see while dragging is exactly what gets laid, and the same circle always gives the same field.
+- Mines may now be placed anywhere, not only on the 2-unit cell grid, and may sit inside another mine's free ring (before, the ring made every mine keep a whole cell of clearance from the next).
+- Chain reactions: a mine that goes off sets off every mine within its blast radius, friend or foe, and so on outward. Only the first mine needs a victim; the rest blow in id order in the same tick, so the result is deterministic and identical on every machine (replays and netplay are unaffected).
+- Density now has a range of -3 to +4 on the mouse wheel (it was 0 to 4 cells). 0, the default, spaces mines just beyond their own blast radius, so a single detonation does not reach its neighbour. Wheel up (negative values) packs them closer than the blast, which makes the field chain; wheel down spreads them out. Spacing is measured in world units from the mine's blast radius rather than in whole cells.
+- One circle order can lay up to 300 mines (was 120), so dense fields fit in a single order.
+- The placement hint shows the real spacing to one decimal and says that mines closer than the blast set each other off. English and Ukrainian texts both updated.
+
+Tanks and movement
+- Turrets keep their last aim when there is nothing to shoot. Before, every turret swung back to face forward as soon as its target was gone, which wasted traverse time on slow-turning guns and undid the aim you had set up before a fight. Weapons without a turret still point along the hull, as before.
+- Turrets are carried round with the hull. When the chassis turns, each turret turns by the same amount in the same tick (on top of its own traverse), so a turret no longer lags behind or runs ahead of the hull while the tank is steering. A turret that is aimed at a target stays on it while the hull moves under it, within its own traverse limit.
+- Switching between forward and reverse resets the unit's speed to zero. Before, a unit could flip its reverse decision back and forth while moving and keep its speed; it now has to brake and accelerate again each time. Heavy, slow-to-turn units feel this most.
+
+Repair lockout
+- The lockout after a unit takes damage is 15 seconds (was 30). Changed in `rules.json`, the built-in default and the preset editor's default. Presets that set their own `repair_lockout` keep it, and the lobby option "Repair under fire" still skips the lockout entirely.
+- While a unit is locked out (hit lately and below full health), its icon is drawn greyer and darker: the strategic icon on the map and the portrait and corner icon of the lead unit in the selection panel. The orange health bar and countdown are unchanged.
+
+Notes
+- Simulation changed (mine chains, turret yaw, reverse speed, lockout length), so 0.20.1 and 0.20.0 players cannot be in the same game, and replays recorded on 0.20.0 may report a state mismatch where these rules came into play.
+- No new data files, map changes or save format changes.
+
 ## v0.20.0
 
 New
