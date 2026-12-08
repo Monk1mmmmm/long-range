@@ -3940,11 +3940,8 @@ fn weapons(
             let aim_at = gpoint.map(|p| (p, v2(0.0, 0.0), 0.0)).or(target.map(|c| (c.center() + Vec3::Y * lift, c.vel, c.spin)));
             let Some((tp, tv, spin)) = aim_at else {
                 burst!();
-                // Nothing to shoot: swing back to the front.
-                if let Some(t) = &w.turret {
-                    st.yaw = turn_toward(st.yaw, body.yaw, t.yaw_speed.to_radians() * DT * 0.5);
-                    st.pitch = turn_toward(st.pitch, 0.0, t.pitch_speed.to_radians() * DT);
-                } else {
+                // Nothing to shoot: a turret stays where it last pointed (no swing back to the front).
+                if w.turret.is_none() {
                     st.yaw = body.yaw;
                     st.pitch = 0.0;
                 }
