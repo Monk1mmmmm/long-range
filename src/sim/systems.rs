@@ -3254,6 +3254,7 @@ fn locomotion(
                 let desired = to.angle();
                 let diff_f = wrap(desired - body.yaw).abs();
                 let diff_r = PI - diff_f;
+                let was_reversing = m.reversing;
                 // Reverse when backing up costs less time than swinging the hull around.
                 if mv.reverse > 0.1 {
                     let cost_f = diff_f / turn.max(0.05) + remaining / mv.speed.max(0.1);
@@ -3267,6 +3268,10 @@ fn locomotion(
                     }
                 } else {
                     m.reversing = false;
+                }
+                // Changing between forward and reverse drops all built-up speed: no free acceleration from shuffling.
+                if m.reversing != was_reversing {
+                    m.speed = 0.0;
                 }
                 let face = if m.reversing { wrap(desired + PI) } else { desired };
                 body.yaw = steer(body.yaw, face, turn, mv.turn_accel.to_radians(), &mut m.yaw_rate);
