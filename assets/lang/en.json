@@ -424,7 +424,7 @@
     "hint_build_deposit": "BUILD {}: click a deposit, or drag a circle to queue every deposit inside",
     "hint_build": "BUILD {}: click, or drag for a row at any angle (hold Ctrl for a filled block). Shift keeps placing.",
     "hint_build_fieldwork": "BUILD {}: draw a line of any shape with the right button, or click / drag a straight line with the left. Shift keeps placing.",
-    "hint_build_mine": "LAY {0}: click for a small circle, drag for a bigger one. Mouse wheel: denser or sparser (now {1:.0} apart). Shift keeps placing."
+    "hint_build_mine": "LAY {0}: click for a small circle, drag for a bigger one. Mouse wheel: denser or sparser (now {1:.1} apart; closer than the blast, mines set each other off). Shift keeps placing."
   },
   "hud_screens": {
     "paused_by_you": " by you",

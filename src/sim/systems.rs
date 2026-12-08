@@ -2976,6 +2976,9 @@ fn mine_to_defuse(census: &Census, team: u8, from: V2, c: V2, r: f32) -> Option<
 /// whose hit box comes within `trigger` sets it off.
 fn mines(census: Res<Census>, defs: Res<Defs>, map: Res<MapData>, mut effects: ResMut<Effects>, mut fx: ResMut<FxLog>, mut known: Query<&mut Known>) {
     let ff = defs.rules.friendly_fire;
+    // Mines going off this tick: (mine, the unit that set it off, if any). A blast sets off every mine
+    // closer than its `radius` (chain), whoever's they are; those blow in id order, like the rest.
+    let mut going: Vec<(Cen, Option<u32>)> = vec![];
     for c in census.list.iter().filter(|c| c.mine && c.hp > 0.0 && c.done) {
         if c.seen & !c.known != 0 {
             if let Ok(mut k) = known.get_mut(c.e) {
@@ -2998,11 +3001,36 @@ fn mines(census: Res<Census>, defs: Res<Defs>, map: Res<MapData>, mut effects: R
                 victim = Some(o.id);
             }
         });
-        let Some(v) = victim else { continue };
-        effects.damage.push((v, m.damage, m.dtype, c.owner));
+        if victim.is_some() {
+            going.push((*c, victim));
+        }
+    }
+    let mut k = 0;
+    while k < going.len() {
+        let (c, _) = going[k];
+        let radius = defs.get(c.def).mine.as_ref().map_or(0.0, |m| m.radius);
+        if radius > 0.0 {
+            let mut next: Vec<Cen> = vec![];
+            census.near(c.pos, radius + 1.0, |o| {
+                if o.mine && o.hp > 0.0 && o.done && o.id != c.id && o.pos.dist(c.pos) < radius && !going.iter().any(|g| g.0.id == o.id) {
+                    next.push(*o);
+                }
+            });
+            next.sort_by_key(|o| o.id);
+            going.extend(next.into_iter().map(|o| (o, None)));
+        }
+        k += 1;
+    }
+    for (c, victim) in going {
+        let d = defs.get(c.def);
+        let Some(m) = &d.mine else { continue };
+        let at = c.pos.at(map.h(c.pos));
+        if let Some(v) = victim {
+            effects.damage.push((v, m.damage, m.dtype, c.owner));
+        }
         if m.radius > 0.0 && m.splash > 0.0 {
             census.near(c.pos, m.radius + 4.0, |o| {
-                if o.id == v || o.id == c.id || o.mine || o.decoy || o.air || o.hp <= 0.0 || o.hosted || (o.team == c.team && !ff) {
+                if Some(o.id) == victim || o.id == c.id || o.mine || o.decoy || o.air || o.hp <= 0.0 || o.hosted || (o.team == c.team && !ff) {
                     return;
                 }
                 let dist = o.hit_dist(at);
