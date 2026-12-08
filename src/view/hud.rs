@@ -875,28 +875,42 @@ impl Frame<'_> {
         out
     }
 
-    /// Cells between neighbouring mines of type `d` laid with density setting `gap`.
-    fn mine_step(&self, d: DefId, gap: u8) -> i32 {
+    /// Distance between neighbouring mines of type `d` at density setting `gap` (0 = just beyond the
+    /// blast radius, so none sets off its neighbour; negative = denser, they chain; positive = sparser).
+    fn mine_spacing(&self, d: DefId, gap: i8) -> f32 {
         let df = self.d(d);
-        df.footprint.max(1) + df.mine.as_ref().map_or(1, |m| m.clear) + gap as i32
+        let base = df.mine.as_ref().map_or(0.0, |m| m.radius).max(df.footprint.max(1) as f32 * CELL * 0.5) + 0.2;
+        base * if gap < 0 { 1.0 + 0.2 * gap as f32 } else { 1.0 + 0.4 * gap as f32 }
     }
 
-    /// Mines laid over the circle at `c`, radius `r`: staggered rows `mine_step` cells apart, at
-    /// most `MINE_MAX`, in the order a builder coming from `from` would walk them (nearest next).
-    /// Some may not fit (a building, another mine's clear ring): `order_build` leaves those out.
-    fn mine_spots(&self, d: DefId, c: V2, r: f32, gap: u8, from: V2) -> Vec<V2> {
-        let step = self.mine_step(d, gap);
-        let s = step as f32 * CELL;
-        let c0 = snap(self.defs, self.map, d, c);
-        let n = (r / s).ceil() as i32 + 1;
+    /// Mines laid over the circle at `c`, radius `r`: scattered at random (but the same every frame
+    /// for the same circle), never closer than `mine_spacing`, at most `MINE_MAX`, in the order a
+    /// builder coming from `from` would walk them (nearest next). Some may not fit (a building):
+    /// `order_build` leaves those out.
+    fn mine_spots(&self, d: DefId, c: V2, r: f32, gap: i8, from: V2) -> Vec<V2> {
+        let s = self.mine_spacing(d, gap).max(0.3);
+        let mut seed = ((c.x * 2.0).round() as i64 as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ ((c.y * 2.0).round() as i64 as u64).wrapping_mul(0xC2B2_AE3D_27D4_EB4F);
+        let mut rnd = move || {
+            seed = seed.wrapping_add(0x9E37_79B9_7F4A_7C15);
+            let mut z = seed;
+            z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+            ((z ^ (z >> 31)) >> 40) as f32 / (1u64 << 24) as f32
+        };
+        let tries = ((std::f32::consts::PI * r * r / (s * s)) * 30.0).clamp(50.0, 9000.0) as usize;
+        let mut grid: std::collections::HashMap<(i32, i32), Vec<V2>> = std::collections::HashMap::new();
         let mut left: Vec<V2> = vec![];
-        for j in -n..=n {
-            let off = if j.rem_euclid(2) == 1 { (step / 2) as f32 * CELL } else { 0.0 };
-            for i in -n..=n {
-                let p = c0 + v2(i as f32 * s + off, j as f32 * s);
-                if p.dist(c) <= r && self.map.on_map(p) {
-                    left.push(p);
-                }
+        for _ in 0..tries {
+            let (a, rr) = (rnd() * std::f32::consts::TAU, r * rnd().sqrt());
+            let p = c + v2(a.cos() * rr, a.sin() * rr);
+            if !self.map.on_map(p) {
+                continue;
+            }
+            let (gx, gy) = ((p.x / s).floor() as i32, (p.y / s).floor() as i32);
+            let free = (-1..=1).all(|dy| (-1..=1).all(|dx| grid.get(&(gx + dx, gy + dy)).map_or(true, |v| v.iter().all(|q| q.dist(p) >= s))));
+            if free {
+                grid.entry((gx, gy)).or_default().push(p);
+                left.push(p);
             }
         }
         let mut out = vec![];
@@ -1099,9 +1113,10 @@ fn build_tab_of(d: &UnitDef) -> usize {
 pub const MINE_CIRCLE: f32 = 7.0;
 pub const MINE_CIRCLE_MAX: f32 = 40.0;
 /// Most mines one circle order lays.
-const MINE_MAX: usize = 120;
-/// Most cells the mouse wheel adds to the closest spacing of mines.
-pub const MINE_GAP_MAX: u8 = 4;
+const MINE_MAX: usize = 300;
+/// Density settings of the mouse wheel: sparser up to `MINE_GAP_MAX`, denser (mines chain) down to `MINE_GAP_MIN`.
+pub const MINE_GAP_MAX: i8 = 4;
+pub const MINE_GAP_MIN: i8 = -3;
 
 /// Engineer build menu tabs (keys in `hud_tabs`).
 const SITE_TABS: [&str; 6] = [tx!("hud_tabs.economy"), tx!("hud_tabs.factories"), tx!("hud_tabs.defence"), tx!("hud_tabs.aa"), tx!("hud_tabs.radar"), tx!("hud_tabs.others")];
@@ -1500,8 +1515,8 @@ pub fn ui_system(mut p: UiParams) -> Result {
         let wheel: f32 = p.wheel.read().map(|w| w.y.signum()).sum();
         let laying = matches!(view.mode, Mode::Place(d) if defs.get(d).is_mine());
         if wheel != 0.0 && !over_hud && laying {
-            // Laying mines the wheel sets how densely: up is denser, never closer than the data allows.
-            view.mine_gap = (view.mine_gap as f32 - wheel).clamp(0.0, MINE_GAP_MAX as f32) as u8;
+            // Laying mines the wheel sets how densely: up is denser (below the blast radius mines chain).
+            view.mine_gap = (view.mine_gap as f32 - wheel).clamp(MINE_GAP_MIN as f32, MINE_GAP_MAX as f32) as i8;
         } else if wheel != 0.0 && !over_hud && view.mode == Mode::Terraform {
             // While terraforming the wheel sets how far to raise or lower the ground.
             view.terra_delta = (view.terra_delta + wheel).clamp(-10.0, 10.0);
@@ -3854,7 +3869,7 @@ pub fn ui_system(mut p: UiParams) -> Result {
         Mode::Ferry if selected.iter().any(|u| fr.d(u.def).is_factory()) => tr!("hud_orders.hint_ferry_rally").to_string(),
         Mode::Ferry => tr!("hud_orders.hint_ferry_wait").to_string(),
         Mode::Place(d) if fr.d(d).needs_deposit => tr!("hud_orders.hint_build_deposit", unit_name(fr.d(d))),
-        Mode::Place(d) if fr.d(d).is_mine() => tr!("hud_orders.hint_build_mine", unit_name(fr.d(d)), fr.mine_step(d, view.mine_gap) as f32 * CELL),
+        Mode::Place(d) if fr.d(d).is_mine() => tr!("hud_orders.hint_build_mine", unit_name(fr.d(d)), fr.mine_spacing(d, view.mine_gap)),
         Mode::Place(d) if fr.d(d).is_fieldwork() => tr!("hud_orders.hint_build_fieldwork", unit_name(fr.d(d))),
         Mode::Place(d) => tr!("hud_orders.hint_build", unit_name(fr.d(d))),
         Mode::None => String::new(),

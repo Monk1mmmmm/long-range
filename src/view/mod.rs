@@ -124,8 +124,8 @@ pub struct ViewState {
     pub build_tab: usize,
     /// Terraform mode: how far to raise (+) or lower (-) the ground; 0 levels it.
     pub terra_delta: f32,
-    /// Laying mines: cells added to the closest spacing their data allows (mouse wheel, 0..=`hud::MINE_GAP_MAX`).
-    pub mine_gap: u8,
+    /// Laying mines: density setting (mouse wheel, `hud::MINE_GAP_MIN..=MINE_GAP_MAX`): 0 = closest spacing that does not chain, negative = denser.
+    pub mine_gap: i8,
     /// Selection of the previous frame, to notice when it changes (selection sounds).
     pub last_sel: Vec<u32>,
     /// The game is paused, by that player (set by the session).

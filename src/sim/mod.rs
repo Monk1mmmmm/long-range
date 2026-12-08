@@ -830,6 +830,10 @@ pub fn snap(defs: &Defs, map: &MapData, d: DefId, p: V2) -> V2 {
             return best.1;
         }
     }
+    if df.mine.is_some() && df.is_structure() {
+        // Mines lie where they are put (scattered, not on the cell grid).
+        return p;
+    }
     if df.footprint % 2 == 1 {
         v2(((p.x / CELL).floor() + 0.5) * CELL, ((p.y / CELL).floor() + 0.5) * CELL)
     } else {
@@ -869,7 +873,9 @@ pub fn can_place(defs: &Defs, map: &MapData, occ: &[u8], d: DefId, p: V2) -> boo
     let (mut lo, mut hi) = (f32::MAX, f32::MIN);
     for y in y0..y0 + f {
         for x in x0..x0 + f {
-            if !map.inside(x, y) || !matches!(occ[map.idx(x, y)], 0 | crate::map::OCC_RUBBLE) {
+            // A mine may lie in another mine's free ring (dense fields set each other off).
+            let ok = |o: u8| matches!(o, 0 | crate::map::OCC_RUBBLE) || (df.mine.is_some() && o == crate::map::OCC_MINE);
+            if !map.inside(x, y) || !ok(occ[map.idx(x, y)]) {
                 return false;
             }
         }

@@ -896,8 +896,10 @@ pub struct FieldworkDef {
 
 // **Mines** (unit JSON `mine`, a structure: T2 AT Mine, T1 AP Mine): laid only with a circle order (`hud::mine_spots`,
 // a click gives `hud::MINE_CIRCLE`, a drag widens it, the wheel sets the density), on cells marked `map::OCC_MINE`
-// together with `clear` cells all round (`sim::stamp_mine`): units cross them, nothing can be built there, so no
-// two mines are ever closer than `footprint + clear` cells (with 1 + 1 a tank still fits between). Never on radar
+// together with `clear` cells all round (`sim::stamp_mine`): units cross them, nothing else can be built there. Mines
+// lie where they are put (`sim::snap` leaves them off the grid) and may sit in each other's ring: the circle scatters
+// them at random, default spacing just above the blast `radius` (no chain), wheel down = denser; a mine that goes off
+// sets off every mine within its `radius` (`systems::mines`), chain. Never on radar
 // (`stealth` 3), made out only from within `sight` (sappers: twice that), after `spot_time` (1 s). `systems::mines` sets one off when an enemy of the
 // `targets` class (`vehicles`: every ground unit but infantry; `infantry`: infantry only) has its hit box within
 // `trigger` of it: that unit takes all `damage`, others within `radius` a fading `splash` share, and the mine is
