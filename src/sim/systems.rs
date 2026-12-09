@@ -4076,9 +4076,10 @@ fn weapons(
             st.cd = w.reload;
             st.burst = w.salvo.min(st.ammo_left(w).map_or(u8::MAX, |l| l.min(255) as u8)).saturating_sub(1);
             st.burst_cd = w.salvo_delay;
-            // Aircraft (gunships) and machine guns never stand still for a shot or a burst.
+            // Aircraft (gunships), machine guns and every weapon without a `hold` never stand still for a
+            // shot or a burst: only a weapon that asks for a set-up (mortars) stops its unit.
             // (Nor does a rider in a building: nothing would run the hold down while it is inside.)
-            if let Some(m) = mover.as_mut().filter(|_| !df.is_air() && !w.is_machine_gun() && hosted.is_none()) {
+            if let Some(m) = mover.as_mut().filter(|_| !df.is_air() && w.hold > 0.0 && hosted.is_none()) {
                 m.hold = m.hold.max(w.hold + w.salvo_delay * st.burst as f32);
             }
             ground_volleys |= gpoint.is_some() as u16;
