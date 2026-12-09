@@ -2044,6 +2044,10 @@ pub fn ui_system(mut p: UiParams) -> Result {
         view.pause_toggle = true;
     }
     let mut do_pause = !view.menu_open && has_sel && p.keys.just_pressed(KeyCode::Tab);
+    if p.keys.just_pressed(KeyCode::F2) && !ctx.egui_wants_keyboard_input() {
+        p.settings.show_hitboxes = !p.settings.show_hitboxes;
+        p.settings.save();
+    }
     if p.keys.just_pressed(KeyCode::F6) {
         p.settings.shadows = if p.settings.shadows > 0 { 0 } else { 2 };
         p.settings.save();

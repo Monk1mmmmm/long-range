@@ -264,7 +264,7 @@
     "neutral_buildings_tip": "Strategic icons of neutral map buildings (houses, civic and industrial buildings). Off: only their models, at any zoom. A building someone garrisons shows that player's icon.",
     "show_icons": "Show icons",
     "hitboxes": "Hit boxes",
-    "hitboxes_tip": "Draws the box shots and blasts hit around every unit in sight: translucent faces, bright edges.",
+    "hitboxes_tip": "Draws the box shots and blasts hit around every unit in sight: translucent faces, bright edges. Hotkey: F2.",
     "show_hitboxes": "Show hit boxes",
     "replays": "Replays",
     "replays_tip": "Every game is recorded to the replays folder (next to settings.json). Watch them from the main menu: Replays.",
