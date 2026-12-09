@@ -117,6 +117,7 @@ struct Info {
     owner: u8,
     pos: V2,
     y: f32,
+    yaw: f32,
     hp: f32,
     built: Option<f32>,
     upg: Option<f32>,
@@ -1353,6 +1354,7 @@ pub fn ui_system(mut p: UiParams) -> Result {
                 owner: u.owner,
                 pos: i.pos,
                 y: i.y,
+                yaw: i.yaw,
                 hp: h.0,
                 built: uc.map(|x| x.0),
                 upg: up.map(|x| x.0),
@@ -2513,6 +2515,46 @@ pub fn ui_system(mut p: UiParams) -> Result {
                 ring(g, map, *pt, size * 0.3, mark_col(m.owner, a));
                 let y = map.surface(*pt);
                 g.line(pt.at(y), pt.at(y + size * 2.5), mark_col(m.owner, a));
+            }
+        }
+    }
+
+    // Hit boxes (setting): faces translucent, edges bright; only units in direct sight (or all when revealed).
+    if p.settings.show_hitboxes {
+        let bgb = ctx.layer_painter(egui::LayerId::background());
+        const FACES: [[usize; 4]; 6] = [[0, 1, 3, 2], [4, 5, 7, 6], [0, 1, 5, 4], [2, 3, 7, 6], [0, 2, 6, 4], [1, 3, 7, 5]];
+        const EDGES: [[usize; 2]; 12] = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
+        for u in infos.values().filter(|u| u.seen && u.host == 0 && u.built.is_none()) {
+            let hb = defs.get(u.def).hit_box();
+            let (hw, hl) = (hb[0] * 0.5, hb[2] * 0.5);
+            let (fx, fz) = (u.yaw.cos(), u.yaw.sin());
+            // `Cen::hit_local`: across = dot with `face.perp()`, along = dot with `face`.
+            let pf = v2(fx, fz).perp();
+            let mut pts = [Pos2::ZERO; 8];
+            let mut ok = true;
+            for (k, pt) in pts.iter_mut().enumerate() {
+                let (sx, sz) = (if k & 1 == 0 { -hw } else { hw }, if k & 2 == 0 { -hl } else { hl });
+                let y = if k & 4 == 0 { u.y - crate::sim::HIT_BELOW } else { u.y + hb[1] };
+                match w2s(view, Vec3::new(u.pos.x + fx * sz + pf.x * sx, y, u.pos.y + fz * sz + pf.y * sx)) {
+                    Some((sp, _)) => *pt = sp,
+                    None => {
+                        ok = false;
+                        break;
+                    }
+                }
+            }
+            if !ok || pts.iter().all(|q| q.x < -50.0 || q.x > sw + 50.0 || q.y < -50.0 || q.y > sh + 50.0) {
+                continue;
+            }
+            let (_, c) = super::owner_color(defs, game, u.owner);
+            let c = rgb(c);
+            let fill = Color32::from_rgba_unmultiplied(c.r(), c.g(), c.b(), 28);
+            let edge = Color32::from_rgb(c.r().saturating_add(70), c.g().saturating_add(70), c.b().saturating_add(70));
+            for f in FACES {
+                bgb.add(egui::Shape::convex_polygon(f.iter().map(|&i| pts[i]).collect(), fill, Stroke::NONE));
+            }
+            for e in EDGES {
+                bgb.line_segment([pts[e[0]], pts[e[1]]], Stroke::new(1.5, edge));
             }
         }
     }
