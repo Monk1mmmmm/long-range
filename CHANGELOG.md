@@ -3,6 +3,20 @@
 Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 (`scripts/release.sh` / `scripts/release.ps1` pick it up automatically).
 
+## v0.20.2
+
+Combat and movement
+- A move order now clears any weapon hold, so shooting never delays a move.
+- Only weapons that ask for a set-up time (`hold`, e.g. mortars) stop their unit for a shot or burst. Everything else fires on the move; move orders are never frozen.
+
+Interface
+- Repair lockout is shown as an orange running-out disc beside the health bar, with the seconds under the bar. The unit icon is no longer dimmed.
+- Switching build tab or order mode now cancels an unfinished placement (including a mine circle) and any half-drawn line.
+- New setting to draw the hit boxes of units in sight (translucent faces, bright edges); F2 toggles it. English and Ukrainian texts added.
+
+Visuals
+- Ruins: shell holes no longer cut wall feet, which left floating slabs. Damaged buildings now lose window panes.
+
 ## v0.20.1
 
 Mines
