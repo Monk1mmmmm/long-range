@@ -174,6 +174,20 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     }
 
     if params.ints.z > 0u {
+        // Hurt buildings lose window panes: panes are the blue-tinted texels (not on roofs), broken per window
+        // (a grid cell about a window's size), the more the worse the damage. A broken pane is dark with a few
+        // glass shards left in the frame.
+        let roof_here = (flags & F_ROOF_ALPHA) != 0u && t.a > 0.3;
+        let blue = t.b > t.r + 0.065 && t.b >= t.g - 0.01 && (flags & F_MASK) == 0u && !roof_here;
+        if blue {
+            let wsd = params.ints.w ^ 0x5bd1u;
+            let cell = vec2<i32>(floor(texel / 14.0));
+            let p = select(0.45, 0.85, params.ints.z > 1u);
+            if lattice(cell.x, cell.y, wsd) < p {
+                let shard = sstep(0.56, 0.64, vnoise(texel * 0.3, wsd ^ 11u));
+                c = mix(vec3<f32>(0.025, 0.022, 0.02), c * 1.25 + vec3<f32>(0.05), shard * 0.8);
+            }
+        }
         c = wear_texel(c, in.uv.x, in.uv.y, params.ints.z, params.ints.w, 1.0 - sstep(0.35, 0.9, fw));
     }
 

@@ -496,7 +496,9 @@ fn wear_sync(
         let f = (hp.0 / d.hp).clamp(0.0, 1.0);
         // Thresholds shift 4 % towards the stage the unit is already in.
         let edge = |at: f32, stage: u8| if cur >= stage { at + 0.04 } else { at };
-        let stage = if f < edge(0.33, 2) { 2 } else if f < edge(0.68, 1) { 1 } else { 0 };
+        // Buildings show their first damage (windows blown out) at the first scratch.
+        let first = if d.is_structure() { 0.97 } else { 0.68 };
+        let stage = if f < edge(0.33, 2) { 2 } else if f < edge(first, 1) { 1 } else { 0 };
         if stage == cur {
             if fresh {
                 commands.entity(e).insert(Worn { stage, root });

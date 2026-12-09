@@ -945,7 +945,10 @@ fn ruin_mesh(src: &Mesh, gt: &Mat4, plan: &RuinPlan) -> Option<Cut> {
     for t in &tris {
         let w = [gt.transform_point3(t.0[0]), gt.transform_point3(t.0[1]), gt.transform_point3(t.0[2])];
         let c = (w[0] + w[1] + w[2]) / 3.0;
-        if c.y > plan.cut(c) || plan.holes.iter().any(|(h, r)| c.distance(*h) < *r) {
+        // Shell holes never cut the foot of the walls: a wall with its bottom bitten away hangs in the air from
+        // one corner (looks like a floating ruin).
+        let foot = c.y < plan.lo.y + 0.1 * plan.ext.y;
+        if c.y > plan.cut(c) || (!foot && plan.holes.iter().any(|(h, r)| c.distance(*h) < *r)) {
             continue;
         }
         for k in 0..3 {
