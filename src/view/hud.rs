@@ -3508,6 +3508,12 @@ pub fn ui_system(mut p: UiParams) -> Result {
                     hud.text(r.center(), Align2::CENTER_CENTER, label, font(12.0), Color32::WHITE);
                     if hov && lmb_down {
                         view.build_tab = *t;
+                        // A placement mode (mines' circle included) from another tab ends with the switch.
+                        if matches!(view.mode, Mode::Place(m) if tab_of(fr.d(m)) != *t) {
+                            view.mode = Mode::None;
+                            view.drag_start = None;
+                            view.pathing = None;
+                        }
                     }
                     tx0 += w + 3.0;
                 }
@@ -3781,6 +3787,11 @@ pub fn ui_system(mut p: UiParams) -> Result {
     if let Some(m) = new_mode {
         if m == Mode::Terraform && view.mode != Mode::Terraform {
             view.terra_delta = 0.0;
+        }
+        if view.mode != m {
+            // Another order or building: drop a half-drawn circle and any field-work line.
+            view.drag_start = None;
+            view.pathing = None;
         }
         view.mode = m;
     }
