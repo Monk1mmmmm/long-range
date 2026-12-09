@@ -1314,6 +1314,10 @@ fn think(
                     }
                 } else {
                     goal = Some(p);
+                    // A move order overrides any set-up or recoil hold, queued or not.
+                    if let Some(m) = mover.as_mut() {
+                        m.hold = 0.0;
+                    }
                 }
             }
             Some(Order::AttackMove(p)) | Some(Order::Patrol(p)) => {
