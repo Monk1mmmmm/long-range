@@ -227,13 +227,6 @@ pub struct UiParams<'w, 's> {
 fn rgb(c: [f32; 3]) -> Color32 {
     Color32::from_rgb((c[0] * 255.0) as u8, (c[1] * 255.0) as u8, (c[2] * 255.0) as u8)
 }
-/// Colour of an icon while its unit's repair lockout runs: greyer and darker.
-fn lockout_dim(c: Color32) -> Color32 {
-    let g = (c.r() as f32 * 0.3 + c.g() as f32 * 0.59 + c.b() as f32 * 0.11) * 0.7;
-    let m = |x: u8| (x as f32 * 0.35 + g * 0.65) as u8;
-    Color32::from_rgba_unmultiplied(m(c.r()), m(c.g()), m(c.b()), c.a())
-}
-
 fn rgba(r: u8, g: u8, b: u8, a: u8) -> Color32 {
     Color32::from_rgba_unmultiplied(r, g, b, a)
 }
@@ -2577,10 +2570,7 @@ pub fn ui_system(mut p: UiParams) -> Result {
                     if selected_here {
                         bg.circle_stroke(s.sp, size * 0.62, Stroke::new(1.5, Color32::WHITE));
                     }
-                    // Repair lockout running (damaged, hit lately): icon greyer and darker.
-                    let locked = infos.get(&s.id).map_or(false, |u| u.hurt.is_some() && u.hp < d.hp);
-                    let icol = if locked { lockout_dim(col) } else { col };
-                    bg.image(tex.id(), egui::Rect::from_center_size(s.sp, egui::vec2(size, size)), UV, icol);
+                    bg.image(tex.id(), egui::Rect::from_center_size(s.sp, egui::vec2(size, size)), UV, col);
                 }
             }
             (_, Some(d)) => {
@@ -3202,8 +3192,7 @@ pub fn ui_system(mut p: UiParams) -> Result {
             let u = lead;
             let r = rect(ix, py + 8.0, 52.0, 52.0);
             hud.rect_filled(r, 3.0, rgba(8, 10, 13, 255));
-            let locked = u.hurt.is_some() && u.hp < ld.hp;
-            let (pic_col, my_col) = if locked { (lockout_dim(Color32::WHITE), lockout_dim(my_col)) } else { (Color32::WHITE, my_col) };
+            let pic_col = Color32::WHITE;
             match p.assets.portrait(&ctx, ld) {
                 Some(t) => {
                     hud.image(t.id(), r, UV, pic_col);
@@ -3223,13 +3212,26 @@ pub fn ui_system(mut p: UiParams) -> Result {
             hud.rect_filled(hb, 2.0, rgba(0, 0, 0, 230));
             hud.rect_filled(rect(hb.min.x, hb.min.y, hb.width() * hp, hb.height()), 2.0, if hp > 0.6 { rgba(50, 190, 70, 255) } else if hp > 0.3 { rgba(215, 180, 40, 255) } else { rgba(215, 50, 45, 255) });
             text_c(hb.center().x, hb.center().y, &format!("{:.0} / {:.0}", u.hp.max(0.0), ld.hp), 11.0, Color32::WHITE);
-            // Under fire: repairs are blocked for a while after every hit.
+            // Under fire: repairs are blocked for a while after every hit. An orange disc beside the
+            // bar runs out with the lockout; the text goes under the bar.
+            let mut y = py + 66.0;
             if let (Some(secs), true) = (u.hurt, u.hp < ld.hp) {
                 let warn = rgba(255, 150, 40, 255);
-                hud.rect_stroke(hb.expand(1.0), 2.0, Stroke::new(2.0, warn), StrokeKind::Outside);
-                text(hb.max.x + 10.0, hb.min.y, &tr!("hud_unit_info.under_fire", secs.ceil()), 11.5, warn);
+                let total = fr.defs.rules.repair_lockout.max(0.1);
+                let left = (secs / total).clamp(0.0, 1.0);
+                let c = Pos2::new(hb.max.x + 12.0, hb.center().y);
+                let rad = 7.0;
+                hud.circle_stroke(c, rad + 1.0, Stroke::new(1.0, warn));
+                let n = ((left * 40.0).ceil() as usize).max(1);
+                let mut pts = vec![c];
+                for k in 0..=n {
+                    let a = -std::f32::consts::FRAC_PI_2 + left * std::f32::consts::TAU * (k as f32 / n as f32);
+                    pts.push(Pos2::new(c.x + a.cos() * rad, c.y + a.sin() * rad));
+                }
+                hud.add(egui::Shape::Path(egui::epaint::PathShape { points: pts, closed: true, fill: warn, stroke: egui::epaint::PathStroke::NONE }));
+                text(ix, y - 3.0, &tr!("hud_unit_info.under_fire", secs.ceil()), 11.5, warn);
+                y += 14.0;
             }
-            let mut y = py + 66.0;
             // One reload bar per weapon.
             for (wd, ws) in ld.weapons.iter().zip(u.weapons.iter()) {
                 let rb = rect(ix, y, 280.0, 13.0);
