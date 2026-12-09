@@ -83,11 +83,13 @@ pub struct Settings {
     /// Resolution of the 3D view in a game as a share of the window's (`view::scale`), 0.4 to 1; the interface stays sharp.
     /// Lower is faster on a weak GPU, whose cost is mostly per pixel.
     pub render_scale: f32,
+    /// Draws the hit box of every unit in sight (`view::hud`): translucent faces, bright edges.
+    pub show_hitboxes: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { backend: "auto".into(), shadows: 2, antialiasing: "off".into(), vsync: true, fullscreen: false, hotkeys: "default".into(), name: String::new(), menu_icon: 17.0, icon_scale: 1.0, icon_dist: 150.0, model_lod: true, sfx_volume: 0.6, flora_detail: 1, projectile_px: 5.0, effects: 2, ghost_models: true, neutral_icons: true, storage_gap: true, save_replays: true, language: String::new(), ui_scale: 1.0, sky: true, haze: true, clouds: true, terrain_detail: true, terrain_lod: true, building_detail: 1, grass_detail: 0, water_detail: 1, distance_blur: 0.0, weather_detail: 3, render_scale: 1.0 }
+        Settings { backend: "auto".into(), shadows: 2, antialiasing: "off".into(), vsync: true, fullscreen: false, hotkeys: "default".into(), name: String::new(), menu_icon: 17.0, icon_scale: 1.0, icon_dist: 150.0, model_lod: true, sfx_volume: 0.6, flora_detail: 1, projectile_px: 5.0, effects: 2, ghost_models: true, neutral_icons: true, storage_gap: true, save_replays: true, language: String::new(), ui_scale: 1.0, sky: true, haze: true, clouds: true, terrain_detail: true, terrain_lod: true, building_detail: 1, grass_detail: 0, water_detail: 1, distance_blur: 0.0, weather_detail: 3, render_scale: 1.0, show_hitboxes: false }
     }
 }
 
@@ -1153,6 +1155,9 @@ pub fn settings_ui(ui: &mut egui::Ui, s: &mut Settings, started_with: &Settings,
                 ui.end_row();
                 ui.label(tr!("settings.neutral_buildings")).on_hover_text(tr!("settings.neutral_buildings_tip"));
                 ui.checkbox(&mut s.neutral_icons, tr!("settings.show_icons"));
+                ui.end_row();
+                ui.label(tr!("settings.hitboxes")).on_hover_text(tr!("settings.hitboxes_tip"));
+                ui.checkbox(&mut s.show_hitboxes, tr!("settings.show_hitboxes"));
                 ui.end_row();
                 });
         }
