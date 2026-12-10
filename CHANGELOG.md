@@ -3,6 +3,14 @@
 Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 (`scripts/release.sh` / `scripts/release.ps1` pick it up automatically).
 
+## v0.20.3
+
+Interface
+- Menu buttons widen to fit their text (the Ukrainian restart button overflowed).
+
+Site
+- Unicode arrows removed from site text and the previous/next links.
+
 ## v0.20.2
 
 Combat and movement

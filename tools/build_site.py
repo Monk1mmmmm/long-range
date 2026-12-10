@@ -906,7 +906,7 @@ location.replace('{base}'+l+'/'{'' if not not_found else ''});}})();
       {taken_tbl}
     </div>
   </div>
-  <nav class="prevnext"><a href="{prev_u['id']}.html">← {esc(d.name(lang, prev_u))}</a><a href="{next_u['id']}.html">{esc(d.name(lang, next_u))} →</a></nav>
+  <nav class="prevnext"><a href="{prev_u['id']}.html">{esc(d.name(lang, prev_u))}</a><a href="{next_u['id']}.html">{esc(d.name(lang, next_u))}</a></nav>
 </div>"""
         self.write(p.path, self.layout(p, name, body, "units", desc=d.desc(lang, u)))
 
@@ -994,8 +994,8 @@ location.replace('{base}'+l+'/'{'' if not not_found else ''});}})();
                 f'<a href="{g.stem[3:]}.html"{" class=" + chr(34) + "on" + chr(34) if g == f else ""}>{esc(m.get("title", g.stem))}</a>'
                 for g, m, _ in metas)
             untranslated = f'<p class="note">{p.s("not_translated")}</p>' if lang != "en" and "/en/" in str(f) else ""
-            prev_l = f'<a href="{metas[k - 1][0].stem[3:]}.html">← {esc(metas[k - 1][1].get("title", ""))}</a>' if k > 0 else "<span></span>"
-            next_l = f'<a href="{metas[k + 1][0].stem[3:]}.html">{esc(metas[k + 1][1].get("title", ""))} →</a>' if k + 1 < len(metas) else "<span></span>"
+            prev_l = f'<a href="{metas[k - 1][0].stem[3:]}.html">{esc(metas[k - 1][1].get("title", ""))}</a>' if k > 0 else "<span></span>"
+            next_l = f'<a href="{metas[k + 1][0].stem[3:]}.html">{esc(metas[k + 1][1].get("title", ""))}</a>' if k + 1 < len(metas) else "<span></span>"
             body = f"""
 <div class="wrap withside">
   <aside class="side"><div class="sidein"><h4>{esc(title)}</h4>{side}{('<h4>' + p.s('on_this_page') + '</h4>' + toc) if toc else ''}</div></aside>

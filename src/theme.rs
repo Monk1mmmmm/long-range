@@ -129,6 +129,11 @@ pub fn title(ui: &mut egui::Ui, text: &str, size: f32) {
 
 /// A main-menu button: an upper-case label on a cut-corner plate, a bar on its left edge while hovered.
 pub fn menu_button(ui: &mut egui::Ui, text: &str, size: egui::Vec2, primary: bool) -> egui::Response {
+    // Grow past the asked width when the (translated) text would not fit.
+    let font = bold_font(ui.ctx(), if primary { 19.0 } else { 15.5 });
+    let label = text.to_uppercase();
+    let text_w = ui.painter().layout_no_wrap(label.clone(), font.clone(), Color32::WHITE).size().x;
+    let size = egui::vec2(size.x.max(text_w + 36.0), size.y);
     let (r, resp) = ui.allocate_exact_size(size, egui::Sense::click());
     if ui.is_rect_visible(r) {
         let p = ui.painter();
@@ -145,8 +150,7 @@ pub fn menu_button(ui: &mut egui::Ui, text: &str, size: egui::Vec2, primary: boo
             let bar = egui::Rect::from_min_max(egui::pos2(r.min.x + 1.0, r.min.y + 9.0), egui::pos2(r.min.x + 4.0, r.max.y - 1.0));
             p.rect_filled(bar, 0.0, ACCENT);
         }
-        let font = bold_font(ui.ctx(), if primary { 19.0 } else { 15.5 });
-        p.text(egui::pos2(r.min.x + 18.0, r.center().y), egui::Align2::LEFT_CENTER, text.to_uppercase(), font, col);
+        p.text(egui::pos2(r.min.x + 18.0, r.center().y), egui::Align2::LEFT_CENTER, label, font, col);
     }
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
