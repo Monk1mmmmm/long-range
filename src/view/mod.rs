@@ -377,7 +377,7 @@ fn foundation_fit(
         // Quads of `skirt_of`: top edge (first two corners) down to the bottom one.
         let mut lo = f32::MAX;
         for quad in pos.chunks_exact(4) {
-            let (p, r) = (q * (Vec3::from(quad[0]) * rt.scale), q * (Vec3::from(quad[1]) * rt.scale));
+            let (p, r) = (q * (rt.rotation * (Vec3::from(quad[0]) * rt.scale)), q * (rt.rotation * (Vec3::from(quad[1]) * rt.scale)));
             let steps = ((r - p).length() / 0.5).ceil().max(1.0) as u32;
             for k in 0..=steps {
                 let at = p.lerp(r, k as f32 / steps as f32);
