@@ -1077,6 +1077,9 @@ struct AppState {
     base_defs: Defs,
     /// The menu backdrop picture (`assets/ui/menu_bg.png`), loaded on the first menu frame.
     backdrop: Option<Option<egui::TextureHandle>>,
+    /// The menu's copy of the current `Defs` (the menu needs it while it changes the world), made
+    /// again only when the data (its hash) changes: cloning it every frame was a deep copy.
+    menu_defs: Option<std::sync::Arc<Defs>>,
 }
 
 /// Back to the built-in game data (after a game or lobby that used a preset or the host's data).
@@ -2460,7 +2463,17 @@ fn menu_ui(world: &mut World) {
             }
         }
     };
-    let defs = world.resource::<Defs>().clone();
+    let defs = {
+        let now = world.resource::<Defs>();
+        match &app.menu_defs {
+            Some(d) if d.hash == now.hash => d.clone(),
+            _ => {
+                let d = std::sync::Arc::new(now.clone());
+                app.menu_defs = Some(d.clone());
+                d
+            }
+        }
+    };
     let dt = world.resource::<Time>().delta_secs();
     let mut next: Option<Screen> = None;
     let playable = defs.playable_factions();
@@ -7574,7 +7587,7 @@ fn main() {
     .insert_resource(defs.clone())
     .insert_resource(longrange::settings::StartSettings(settings.clone()))
     .insert_resource(settings)
-    .insert_non_send(AppState { screen: Screen::Menu, name, ip: String::new(), message: String::new(), skirmish: args.iter().any(|a| a == "--skirmish" || a == "--bench"), settings_open: false, update: None, base_defs: defs, backdrop: None })
+    .insert_non_send(AppState { screen: Screen::Menu, name, ip: String::new(), message: String::new(), skirmish: args.iter().any(|a| a == "--skirmish" || a == "--bench"), settings_open: false, update: None, base_defs: defs, backdrop: None, menu_defs: None })
     .add_plugins((SimPlugin, view::ViewPlugin))
     .add_systems(Startup, setup)
     .add_systems(PreUpdate, session_update)
