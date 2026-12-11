@@ -762,6 +762,29 @@ impl MapData {
             }
         }
     }
+    /// The highest water anywhere (sea or any lake).
+    pub fn water_top(&self) -> f32 {
+        self.lakes.iter().fold(self.water, |a, l| a.max(*l))
+    }
+
+    /// True when `y` at (x, z) is surely above both the ground (by `top`, a `top_grid` as `Ground.top`
+    /// keeps it) and `wet` (`water_top() - 0.5`), so the test `y <= height.max(water_xz - 0.5)` is false
+    /// there without sampling either. False when not sure (or `top` is the wrong size).
+    #[inline]
+    pub fn above_top(&self, x: f32, z: f32, y: f32, top: &[f32], wet: f32) -> bool {
+        if y <= wet {
+            return false;
+        }
+        let (side, side_y) = self.top_side();
+        if top.len() != side * side_y {
+            return false;
+        }
+        // The block of the cell `height` samples there (same clamping as `walk_top`).
+        let (lim_x, lim_z) = (self.nx as f32 - 0.001, self.ny as f32 - 0.001);
+        let b = ((z / CELL).clamp(0.0, lim_z) as usize / TOP_BLOCK) * side + (x / CELL).clamp(0.0, lim_x) as usize / TOP_BLOCK;
+        y > top[b] + TOP_MARGIN
+    }
+
     /// `los` with a `top_grid` (that may be higher than the ground, never lower): the same answer,
     /// but a sample point above its block's highest vertex needs no terrain height. An empty or
     /// wrong-sized `top` checks every sample.

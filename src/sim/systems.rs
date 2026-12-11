@@ -1203,7 +1203,7 @@ fn think(
             let m = mover.as_mut()?;
             let keep = m.cover.filter(|c| c.dist(pos) > 0.5 && c.dist(pos) < 30.0);
             if (game.tick + id) % 10 == 0 {
-                m.cover = firing_spot(&defs, &census, &features, &wrecks, &map, &nav, id, team, df, pos, ws, keep, game.weather);
+                m.cover = firing_spot(&defs, &census, &features, &wrecks, &map, &terrain.top, &nav, id, team, df, pos, ws, keep, game.weather);
             }
             m.cover.filter(|c| c.dist(pos) > 0.5)
         };
@@ -2333,21 +2333,8 @@ fn set_down(map: &MapData, nav: &Nav, p: V2) -> V2 {
 /// growing radius round the unit (the nearest that works: a step aside, not a drive up to the
 /// target), the spot picked last time first (`keep`), so a unit does not dither between two spots.
 #[allow(clippy::too_many_arguments)]
-fn firing_spot(defs: &Defs, census: &Census, features: &Features, wrecks: &WreckList, map: &MapData, nav: &Nav, id: u32, team: u8, df: &crate::data::UnitDef, pos: V2, ws: &Weapons, keep: Option<V2>, weather: u8) -> Option<V2> {
-    let lane = Lane {
-        census,
-        map,
-        team,
-        friendly_fire: defs.rules.friendly_fire,
-        grace: defs.rules.cover_grace,
-        shooter: id,
-        host: 0,
-        g: defs.rules.gravity,
-        spread: defs.rules.weather_of(weather).spread,
-        features,
-        wrecks,
-        defs,
-    };
+fn firing_spot(defs: &Defs, census: &Census, features: &Features, wrecks: &WreckList, map: &MapData, top: &[f32], nav: &Nav, id: u32, team: u8, df: &crate::data::UnitDef, pos: V2, ws: &Weapons, keep: Option<V2>, weather: u8) -> Option<V2> {
+    let lane = Lane::new(census, map, defs, features, wrecks, top, team, id, 0, weather);
     let jobs: Vec<(&WeaponDef, &Cen)> = df
         .weapons
         .iter()
@@ -3606,6 +3593,31 @@ struct Lane<'a> {
     features: &'a Features,
     wrecks: &'a WreckList,
     defs: &'a Defs,
+    /// `Ground.top` and `water_top() - 0.5`: flight samples above both need no ground height (`MapData::above_top`).
+    top: &'a [f32],
+    wet: f32,
+}
+
+impl<'a> Lane<'a> {
+    #[allow(clippy::too_many_arguments)]
+    fn new(census: &'a Census, map: &'a MapData, defs: &'a Defs, features: &'a Features, wrecks: &'a WreckList, top: &'a [f32], team: u8, shooter: u32, host: u32, weather: u8) -> Lane<'a> {
+        Lane {
+            census,
+            map,
+            team,
+            friendly_fire: defs.rules.friendly_fire,
+            grace: defs.rules.cover_grace,
+            shooter,
+            host,
+            g: defs.rules.gravity,
+            spread: defs.rules.weather_of(weather).spread,
+            features,
+            wrecks,
+            defs,
+            top,
+            wet: map.water_top() - 0.5,
+        }
+    }
 }
 
 /// Least cover share for a tree, rock or wreck to count as in the way of a shot (bushes do not).
@@ -3683,7 +3695,11 @@ impl Lane<'_> {
         for i in 1..=steps {
             let s = end * i as f32 / steps as f32;
             let (x, z) = (origin.x + dir.x * s, origin.z + dir.y * s);
-            if y(s) <= self.map.height(x, z).max(self.map.water_xz(x, z) - 0.5) {
+            let ys = y(s);
+            if self.map.above_top(x, z, ys, self.top, self.wet) {
+                continue;
+            }
+            if ys <= self.map.height(x, z).max(self.map.water_xz(x, z) - 0.5) {
                 return false;
             }
         }
@@ -3770,7 +3786,7 @@ fn weapons(
     mut fx: ResMut<FxLog>,
     mut effects: ResMut<Effects>,
     mut commands: Commands,
-    (features, wreck_list): (Res<Features>, Res<WreckList>),
+    (features, wreck_list, terrain): (Res<Features>, Res<WreckList>, Res<Ground>),
 ) {
     let g = defs.rules.gravity;
     let tick = game.tick;
@@ -3821,20 +3837,7 @@ fn weapons(
         }
         let plane = df.is_plane();
         let (focus, ground) = (ws.focus, ws.ground);
-        let lane = Lane {
-            census: &census,
-            map: &map,
-            team,
-            friendly_fire: defs.rules.friendly_fire,
-            grace: defs.rules.cover_grace,
-            shooter: u.id,
-            host: hosted.map_or(0, |h| h.0),
-            g,
-            spread: wx_spread,
-            features: &features,
-            wrecks: &wreck_list,
-            defs: &defs,
-        };
+        let lane = Lane::new(&census, &map, &defs, &features, &wreck_list, &terrain.top, team, u.id, hosted.map_or(0, |h| h.0), game.weather);
         for (wi, w) in df.weapons.iter().enumerate() {
             let Some(st) = ws.list.get_mut(wi) else { continue };
             st.cd = (st.cd - DT).max(0.0);
@@ -4247,10 +4250,11 @@ fn projectiles(
     game: Res<Game>,
     mut effects: ResMut<Effects>,
     mut fx: ResMut<FxLog>,
-    (mut features, wreck_list): (ResMut<Features>, Res<WreckList>),
+    (mut features, wreck_list, terrain): (ResMut<Features>, Res<WreckList>, Res<Ground>),
     mut reactive: Query<&mut Reactive>,
     mut commands: Commands,
 ) {
+    let wet = map.water_top() - 0.5;
     let mut pushes: Vec<(u32, Vec3)> = vec![];
     let g = defs.rules.gravity;
     let ff = defs.rules.friendly_fire;
@@ -4321,6 +4325,9 @@ fn projectiles(
             for i in 1..=steps {
                 let t = i as f32 / steps as f32;
                 let s = a + seg * t;
+                if map.above_top(s.x, s.z, s.y, &terrain.top, wet) {
+                    continue;
+                }
                 if s.y <= map.height(s.x, s.z).max(map.water_xz(s.x, s.z) - 0.5) {
                     ground_t = Some(t);
                     break;
