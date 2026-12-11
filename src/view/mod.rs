@@ -377,7 +377,7 @@ fn foundation_fit(
         // Quads of `skirt_of`: top edge (first two corners) down to the bottom one.
         let mut lo = f32::MAX;
         for quad in pos.chunks_exact(4) {
-            let (p, r) = (q * (Vec3::from(quad[0]) * rt.scale), q * (Vec3::from(quad[1]) * rt.scale));
+            let (p, r) = (q * (rt.rotation * (Vec3::from(quad[0]) * rt.scale)), q * (rt.rotation * (Vec3::from(quad[1]) * rt.scale)));
             let steps = ((r - p).length() / 0.5).ceil().max(1.0) as u32;
             for k in 0..=steps {
                 let at = p.lerp(r, k as f32 / steps as f32);
@@ -703,13 +703,17 @@ fn unit_transforms(
         } else if !d.is_structure() && !d.is_air() {
             rot = Quat::from_rotation_arc(Vec3::Y, map.normal(pos.x, pos.y)) * rot;
         }
-        t.translation = pos.at(y);
-        t.rotation = rot;
         // Buildings rise out of the ground while under construction.
-        t.scale = match uc {
+        let scale = match uc {
             Some(p) if d.is_structure() => Vec3::new(1.0, 0.25 + 0.75 * p.0.clamp(0.0, 1.0), 1.0),
             _ => Vec3::ONE,
         };
+        // Written only when it moved: a changed `Transform` re-propagates the whole model tree, and
+        // most units (every building) stand still most frames.
+        let want = Transform { translation: pos.at(y), rotation: rot, scale };
+        if *t != want {
+            *t = want;
+        }
         let visible = !hosted && (reveal || intel.seen & (1 << team) != 0) && !model_lod(&view, &settings, d, u.owner, t.translation);
         let want = if visible { Visibility::Visible } else { Visibility::Hidden };
         if *vis != want {

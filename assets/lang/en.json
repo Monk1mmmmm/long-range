@@ -780,7 +780,19 @@
       "name": "Stone House",
       "desc": "Residential building."
     },
+    "adr_stone_house_l": {
+      "name": "Stone House",
+      "desc": "Residential building."
+    },
+    "adr_stone_house_t": {
+      "name": "Stone House",
+      "desc": "Residential building."
+    },
     "adr_townhouse": {
+      "name": "Town House",
+      "desc": "Residential building."
+    },
+    "adr_townhouse_t": {
       "name": "Town House",
       "desc": "Residential building."
     },
@@ -788,7 +800,19 @@
       "name": "Plaster House",
       "desc": "Residential building."
     },
+    "ce_plaster_house_l": {
+      "name": "Plaster House",
+      "desc": "Residential building."
+    },
+    "ce_plaster_house_t": {
+      "name": "Plaster House",
+      "desc": "Residential building."
+    },
     "ce_gabled_townhouse": {
+      "name": "Gabled Townhouse",
+      "desc": "Residential building."
+    },
+    "ce_gabled_townhouse_t": {
       "name": "Gabled Townhouse",
       "desc": "Residential building."
     },
@@ -796,11 +820,31 @@
       "name": "Log House",
       "desc": "Residential building."
     },
+    "vil_log_house_l": {
+      "name": "Log House",
+      "desc": "Residential building."
+    },
+    "vil_log_house_t": {
+      "name": "Log House",
+      "desc": "Residential building."
+    },
     "vil_white_house": {
       "name": "Whitewashed House",
       "desc": "Residential building."
     },
+    "vil_white_house_l": {
+      "name": "Whitewashed House",
+      "desc": "Residential building."
+    },
+    "vil_white_house_t": {
+      "name": "Whitewashed House",
+      "desc": "Residential building."
+    },
     "sov_stalinka": {
+      "name": "Stalin-Era Block",
+      "desc": "Residential building."
+    },
+    "sov_stalinka_t": {
       "name": "Stalin-Era Block",
       "desc": "Residential building."
     },
@@ -809,6 +853,14 @@
       "desc": "Residential building."
     },
     "ind_flat_house": {
+      "name": "Flat-Roofed House",
+      "desc": "Residential building."
+    },
+    "ind_flat_house_l": {
+      "name": "Flat-Roofed House",
+      "desc": "Residential building."
+    },
+    "ind_flat_house_t": {
       "name": "Flat-Roofed House",
       "desc": "Residential building."
     },

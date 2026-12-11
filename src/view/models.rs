@@ -1319,7 +1319,28 @@ impl ModelCache {
         }
     }
 
-    /// The model that stands in for building type `def` (the theme's choice for this building, `variant`).
+    /// A theme's stand-in model is made to fit the box shots hit on the building it replaces (the simulation only knows
+/// that one): turned a quarter if that fits better, then stretched per axis, at most 0.6-1.4 x. Returns
+/// (rotation, scale in the model's own axes).
+pub fn theme_fit(want: [f32; 3], have: [f32; 3]) -> (Quat, Vec3) {
+    let fit = |w: [f32; 3], h: [f32; 3]| Vec3::new(w[0] / h[0].max(0.01), w[1] / h[1].max(0.01), w[2] / h[2].max(0.01)).clamp(Vec3::splat(0.6), Vec3::splat(1.4));
+    let err = |k: Vec3, h: [f32; 3], turned: bool| {
+        let (x, z) = if turned { (h[2], h[0]) } else { (h[0], h[2]) };
+        let (ex, ey, ez) = ((x * if turned { k.z } else { k.x } / want[0]).ln(), (h[1] * k.y / want[1]).ln(), (z * if turned { k.x } else { k.z } / want[2]).ln());
+        ex.abs() + ey.abs() + ez.abs()
+    };
+    let straight = fit(want, have);
+    // Turned a quarter: the model's own x runs along the box's length, z across its width.
+    let turned = fit([want[2], want[1], want[0]], have);
+    let k_turned = Vec3::new(turned.x, turned.y, turned.z);
+    if err(k_turned, have, true) + 0.05 < err(straight, have, false) {
+        (Quat::from_rotation_y(std::f32::consts::FRAC_PI_2), k_turned)
+    } else {
+        (Quat::IDENTITY, straight)
+    }
+}
+
+/// The model that stands in for building type `def` (the theme's choice for this building, `variant`).
     pub fn look(&self, defs: &Defs, def: DefId) -> DefId {
         if self.detail < 2 {
             return def;
@@ -2251,7 +2272,8 @@ pub fn spawn_model_dim(
     } else {
         Vec3::ONE
     };
-    let root = commands.spawn((ModelRoot { def, building, detail: cache.detail, low_poly: cache.low_poly }, Transform::from_scale(Vec3::splat(model.scale) * jitter), Visibility::Inherited)).id();
+    let (fit_rot, fit) = ModelCache::theme_fit(d.hit_box(), defs.get(look).hit_box());
+    let root = commands.spawn((ModelRoot { def, building, detail: cache.detail, low_poly: cache.low_poly }, Transform { rotation: fit_rot, scale: Vec3::splat(model.scale) * jitter * fit, ..default() }, Visibility::Inherited)).id();
     let live = override_mat.is_none();
     let mut ents: Vec<Entity> = Vec::with_capacity(model.parts.len());
     for (pi, part) in model.parts.iter().enumerate() {

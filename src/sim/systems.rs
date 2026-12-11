@@ -272,6 +272,7 @@ fn census_build(
             hurt: hurt.map_or(false, |h| h.0 > 0.0),
         });
     }
+    census.finish();
     wrecks.0.clear();
     // Falling debris cannot be reclaimed, hit or hidden behind until it lands.
     wrecks.0.extend(wq.iter().filter(|w| !w.falling).map(|w| (w.id, w.pos, w.mass, w.def, w.piece, w.revive_at, w.heap)));
@@ -318,7 +319,7 @@ fn apply_commands(
                         let (Order::Move(p) | Order::AttackMove(p) | Order::Patrol(p)) = o else { continue };
                         let Some(h) = census.get(c.host).filter(|h| h.structure && defs.get(h.def).is_garrison()) else { continue };
                         let p = map.clamp(p);
-                        let riders: Vec<u32> = census.list.iter().filter(|t| t.host == h.id).map(|t| t.id).collect();
+                        let riders: Vec<u32> = census.riders(h.id).map(|t| t.id).collect();
                         let k = riders.iter().position(|r| *r == c.id).unwrap_or(0);
                         from = garrison_door(&map, &nav, h.pos, defs.get(h.def).radius(), p, k, riders.len());
                         commands.entity(e).remove::<Hosted>().insert(Body { pos: from, y: map.h(from), yaw: (p - from).angle(), vel: v2(0.0, 0.0) });
@@ -1129,7 +1130,7 @@ fn think(
 ) {
     // Free cargo slots of a transport, counting what was loaded earlier in this tick.
     let room = |effects: &Effects, tid: u32, cap: u8| -> i32 {
-        let aboard: i32 = census.list.iter().filter(|c| c.host == tid).map(|c| defs.get(c.def).cargo as i32).sum();
+        let aboard: i32 = census.riders(tid).map(|c| defs.get(c.def).cargo as i32).sum();
         let coming: i32 = effects.loaded.iter().filter(|l| l.1 == tid).filter_map(|l| census.get(l.0)).map(|c| defs.get(c.def).cargo as i32).sum();
         cap as i32 - aboard - coming
     };
@@ -1203,7 +1204,7 @@ fn think(
             let m = mover.as_mut()?;
             let keep = m.cover.filter(|c| c.dist(pos) > 0.5 && c.dist(pos) < 30.0);
             if (game.tick + id) % 10 == 0 {
-                m.cover = firing_spot(&defs, &census, &features, &wrecks, &map, &nav, id, team, df, pos, ws, keep, game.weather);
+                m.cover = firing_spot(&defs, &census, &features, &wrecks, &map, &terrain.top, &nav, id, team, df, pos, ws, keep, game.weather);
             }
             m.cover.filter(|c| c.dist(pos) > 0.5)
         };
@@ -1509,7 +1510,7 @@ fn think(
                 let lift = lifts.iter().find(|l| l.factory == tid).unwrap();
                 let fac = census.get(tid).unwrap();
                 let free = room(&effects, id, df.transport.as_ref().map_or(0, |t| t.capacity));
-                let aboard = census.list.iter().any(|t| t.host == id) || effects.loaded.iter().any(|l| l.1 == id);
+                let aboard = census.riders(id).next().is_some() || effects.loaded.iter().any(|l| l.1 == id);
                 let mut best: Option<(f32, u32)> = None;
                 for t in lift.fresh.iter().filter_map(|f| census.get(*f)) {
                     let td = defs.get(t.def);
@@ -1813,7 +1814,7 @@ fn think(
                             goal = Some(t.pos);
                         }
                     }
-                } else if let Some(t) = census.get(tid).filter(|t| t.done && !t.hosted && t.hp > 0.0 && carriable(df) && df.assault > 0.0 && defs.get(t.def).is_garrison() && census.list.iter().any(|r| r.host == t.id && r.done && r.hp > 0.0 && hostile(team, r.team))) {
+                } else if let Some(t) = census.get(tid).filter(|t| t.done && !t.hosted && t.hp > 0.0 && carriable(df) && df.assault > 0.0 && defs.get(t.def).is_garrison() && census.riders(t.id).any(|r| r.done && r.hp > 0.0 && hostile(team, r.team))) {
                     // An enemy-held building: storm it (`assaults` fights it out at the door), then walk in.
                     pop = false;
                     if near(t) {
@@ -1839,7 +1840,7 @@ fn think(
                 }
             }
             Some(Order::Ferry { pos: c, pick }) if ferries(df) => {
-                let aboard = census.list.iter().any(|t| t.host == id) || effects.loaded.iter().any(|l| l.1 == id);
+                let aboard = census.riders(id).next().is_some() || effects.loaded.iter().any(|l| l.1 == id);
                 // The next route point round the loop: when it is the beacon, this is the drop point.
                 let next_pick = orders.0.iter().skip(1).find_map(|o| if let Order::Ferry { pick, .. } = o { Some(*pick) } else { None });
                 match (pick, next_pick) {
@@ -1958,7 +1959,7 @@ fn think(
                         c = v2((x as f32 + 0.5) * CELL, (y as f32 + 0.5) * CELL);
                     }
                 }
-                let cargo: Vec<&Cen> = census.list.iter().filter(|t| t.host == id).collect();
+                let cargo: Vec<&Cen> = census.riders(id).collect();
                 if df.transport.is_none() || cargo.is_empty() {
                     pop = true;
                 } else if is_struct {
@@ -2019,7 +2020,7 @@ fn think(
                         let mut room_left: Vec<(u32, V2, i32)> = vec![];
                         for b in census.list.iter().filter(|b| b.structure && b.done && !b.hosted && b.hp > 0.0 && b.host != id && defs.get(b.def).is_garrison() && c.dist(b.pos) <= radius + b.radius) {
                             let Some(tr) = &defs.get(b.def).transport else { continue };
-                            let used: i32 = census.list.iter().filter(|r| r.host == b.id && r.hp > 0.0).map(|r| defs.get(r.def).cargo as i32).sum();
+                            let used: i32 = census.riders(b.id).filter(|r| r.hp > 0.0).map(|r| defs.get(r.def).cargo as i32).sum();
                             room_left.push((b.id, b.pos, tr.capacity as i32 - used));
                         }
                         room_left.sort_by_key(|r| r.0);
@@ -2251,7 +2252,7 @@ fn may_board(defs: &Defs, census: &Census, df: &crate::data::UnitDef, t: &Cen, t
     if td.is_garrison() {
         // Every garrison (houses, bunkers, field bunkers, watch towers) belongs to whoever holds
         // it: an empty one is open to anybody but the hostile side's.
-        let empty = || !census.list.iter().any(|r| r.host == t.id && r.hp > 0.0);
+        let empty = || !census.riders(t.id).any(|r| r.hp > 0.0);
         df.is_infantry() && (t.team == team || t.owner == NEUTRAL || (t.owner != HOSTILE && empty()))
     } else {
         t.team == team && (td.transport.is_none() || fits(td, df))
@@ -2262,7 +2263,7 @@ fn may_board(defs: &Defs, census: &Census, df: &crate::data::UnitDef, t: &Cen, t
 /// enemy infantry? Only infantry with an `assault` value do.
 fn storms(defs: &Defs, census: &Census, df: &crate::data::UnitDef, t: &Cen, team: u8) -> bool {
     let td = defs.get(t.def);
-    df.is_infantry() && df.assault > 0.0 && carriable(df) && td.is_garrison() && t.done && t.hp > 0.0 && hostile(team, t.team) && census.list.iter().any(|r| r.host == t.id && r.done && r.hp > 0.0 && hostile(team, r.team))
+    df.is_infantry() && df.assault > 0.0 && carriable(df) && td.is_garrison() && t.done && t.hp > 0.0 && hostile(team, t.team) && census.riders(t.id).any(|r| r.done && r.hp > 0.0 && hostile(team, r.team))
 }
 
 /// A finished, standing trench piece (a field work dug into the ground).
@@ -2333,21 +2334,8 @@ fn set_down(map: &MapData, nav: &Nav, p: V2) -> V2 {
 /// growing radius round the unit (the nearest that works: a step aside, not a drive up to the
 /// target), the spot picked last time first (`keep`), so a unit does not dither between two spots.
 #[allow(clippy::too_many_arguments)]
-fn firing_spot(defs: &Defs, census: &Census, features: &Features, wrecks: &WreckList, map: &MapData, nav: &Nav, id: u32, team: u8, df: &crate::data::UnitDef, pos: V2, ws: &Weapons, keep: Option<V2>, weather: u8) -> Option<V2> {
-    let lane = Lane {
-        census,
-        map,
-        team,
-        friendly_fire: defs.rules.friendly_fire,
-        grace: defs.rules.cover_grace,
-        shooter: id,
-        host: 0,
-        g: defs.rules.gravity,
-        spread: defs.rules.weather_of(weather).spread,
-        features,
-        wrecks,
-        defs,
-    };
+fn firing_spot(defs: &Defs, census: &Census, features: &Features, wrecks: &WreckList, map: &MapData, top: &[f32], nav: &Nav, id: u32, team: u8, df: &crate::data::UnitDef, pos: V2, ws: &Weapons, keep: Option<V2>, weather: u8) -> Option<V2> {
+    let lane = Lane::new(census, map, defs, features, wrecks, top, team, id, 0, weather);
     let jobs: Vec<(&WeaponDef, &Cen)> = df
         .weapons
         .iter()
@@ -2531,7 +2519,7 @@ fn assaults(census: Res<Census>, defs: Res<Defs>, mut effects: ResMut<Effects>) 
         // Defenders: the enemy infantry inside a building, or standing in a trench piece.
         let inside: Vec<&Cen> = match census.get(bid).filter(|t| is_trench(&defs, t)) {
             Some(piece) => trench_holders(&census, &defs, piece, team).into_iter().filter_map(|id| census.get(id)).collect(),
-            None => census.list.iter().filter(|r| r.host == bid && r.done && r.hp > 0.0 && hostile(team, r.team)).collect(),
+            None => census.riders(bid).filter(|r| r.done && r.hp > 0.0 && hostile(team, r.team)).collect(),
         };
         let (Some(a0), Some(d0)) = (attackers.first(), inside.first()) else { continue };
         let hit: f32 = attackers.iter().map(|c| defs.get(c.def).assault).sum::<f32>() * DT;
@@ -3606,6 +3594,31 @@ struct Lane<'a> {
     features: &'a Features,
     wrecks: &'a WreckList,
     defs: &'a Defs,
+    /// `Ground.top` and `water_top() - 0.5`: flight samples above both need no ground height (`MapData::above_top`).
+    top: &'a [f32],
+    wet: f32,
+}
+
+impl<'a> Lane<'a> {
+    #[allow(clippy::too_many_arguments)]
+    fn new(census: &'a Census, map: &'a MapData, defs: &'a Defs, features: &'a Features, wrecks: &'a WreckList, top: &'a [f32], team: u8, shooter: u32, host: u32, weather: u8) -> Lane<'a> {
+        Lane {
+            census,
+            map,
+            team,
+            friendly_fire: defs.rules.friendly_fire,
+            grace: defs.rules.cover_grace,
+            shooter,
+            host,
+            g: defs.rules.gravity,
+            spread: defs.rules.weather_of(weather).spread,
+            features,
+            wrecks,
+            defs,
+            top,
+            wet: map.water_top() - 0.5,
+        }
+    }
 }
 
 /// Least cover share for a tree, rock or wreck to count as in the way of a shot (bushes do not).
@@ -3683,7 +3696,11 @@ impl Lane<'_> {
         for i in 1..=steps {
             let s = end * i as f32 / steps as f32;
             let (x, z) = (origin.x + dir.x * s, origin.z + dir.y * s);
-            if y(s) <= self.map.height(x, z).max(self.map.water_xz(x, z) - 0.5) {
+            let ys = y(s);
+            if self.map.above_top(x, z, ys, self.top, self.wet) {
+                continue;
+            }
+            if ys <= self.map.height(x, z).max(self.map.water_xz(x, z) - 0.5) {
                 return false;
             }
         }
@@ -3770,7 +3787,7 @@ fn weapons(
     mut fx: ResMut<FxLog>,
     mut effects: ResMut<Effects>,
     mut commands: Commands,
-    (features, wreck_list): (Res<Features>, Res<WreckList>),
+    (features, wreck_list, terrain): (Res<Features>, Res<WreckList>, Res<Ground>),
 ) {
     let g = defs.rules.gravity;
     let tick = game.tick;
@@ -3821,20 +3838,7 @@ fn weapons(
         }
         let plane = df.is_plane();
         let (focus, ground) = (ws.focus, ws.ground);
-        let lane = Lane {
-            census: &census,
-            map: &map,
-            team,
-            friendly_fire: defs.rules.friendly_fire,
-            grace: defs.rules.cover_grace,
-            shooter: u.id,
-            host: hosted.map_or(0, |h| h.0),
-            g,
-            spread: wx_spread,
-            features: &features,
-            wrecks: &wreck_list,
-            defs: &defs,
-        };
+        let lane = Lane::new(&census, &map, &defs, &features, &wreck_list, &terrain.top, team, u.id, hosted.map_or(0, |h| h.0), game.weather);
         for (wi, w) in df.weapons.iter().enumerate() {
             let Some(st) = ws.list.get_mut(wi) else { continue };
             st.cd = (st.cd - DT).max(0.0);
@@ -3854,14 +3858,13 @@ fn weapons(
             let mut gpoint: Option<Vec3> = None;
             let mut checked = false;
             // Target priority (weapon `prefer`): the class this weapon goes for first.
-            let preferred = |c: &Cen| -> bool {
-                match w.prefer.as_str() {
-                    "armored" => defs.get(c.def).is_armored(),
-                    "infantry" => defs.get(c.def).is_infantry(),
-                    _ => false,
-                }
+            let want = match w.prefer.as_str() {
+                "armored" => crate::data::CAT_ARMORED,
+                "infantry" => crate::data::CAT_INFANTRY,
+                _ => 0,
             };
-            let prioritised = matches!(w.prefer.as_str(), "armored" | "infantry");
+            let preferred = |c: &Cen| -> bool { defs.get(c.def).cat_bits & want != 0 };
+            let prioritised = want != 0;
             if let Some((gp, radius)) = ground.filter(|_| w.hits_land) {
                 let d = gp.dist(body.pos);
                 if d <= w.range + radius && d >= w.min_range {
@@ -3934,7 +3937,7 @@ fn weapons(
                 }
             }
             // A sniper rifle ignores buildings with nobody of the enemy inside.
-            if w.snipe && target.is_some_and(|c| defs.get(c.def).is_garrison() && !census.list.iter().any(|r| r.host == c.id && r.done && r.hp > 0.0 && hostile(team, r.team))) {
+            if w.snipe && target.is_some_and(|c| defs.get(c.def).is_garrison() && !census.riders(c.id).any(|r| r.done && r.hp > 0.0 && hostile(team, r.team))) {
                 target = None;
             }
             // Direct fire: find where on the target a shell gets to before the ground (checked
@@ -4248,10 +4251,11 @@ fn projectiles(
     game: Res<Game>,
     mut effects: ResMut<Effects>,
     mut fx: ResMut<FxLog>,
-    (mut features, wreck_list): (ResMut<Features>, Res<WreckList>),
+    (mut features, wreck_list, terrain): (ResMut<Features>, Res<WreckList>, Res<Ground>),
     mut reactive: Query<&mut Reactive>,
     mut commands: Commands,
 ) {
+    let wet = map.water_top() - 0.5;
     let mut pushes: Vec<(u32, Vec3)> = vec![];
     let g = defs.rules.gravity;
     let ff = defs.rules.friendly_fire;
@@ -4322,6 +4326,9 @@ fn projectiles(
             for i in 1..=steps {
                 let t = i as f32 / steps as f32;
                 let s = a + seg * t;
+                if map.above_top(s.x, s.z, s.y, &terrain.top, wet) {
+                    continue;
+                }
                 if s.y <= map.height(s.x, s.z).max(map.water_xz(s.x, s.z) - 0.5) {
                     ground_t = Some(t);
                     break;
@@ -4380,7 +4387,7 @@ fn projectiles(
         if victim != 0 && p.snipe {
             // Through the window: the lowest-id enemy rider takes it, the building nothing.
             let rider = census.get(victim).filter(|c| defs.get(c.def).is_garrison()).and_then(|_| {
-                census.list.iter().filter(|r| r.host == victim && r.done && r.hp > 0.0 && hostile(team, r.team)).min_by_key(|r| r.id)
+                census.riders(victim).filter(|r| r.done && r.hp > 0.0 && hostile(team, r.team)).min_by_key(|r| r.id)
             });
             match rider {
                 Some(r) => effects.damage.push((r.id, p.damage, p.dtype as usize, p.owner)),
@@ -4769,7 +4776,7 @@ fn can_seize(census: &Census, defs: &Defs, team: u8, t: &Cen) -> bool {
         && t.team != team
         && t.known_to(team)
         && seizable(defs.get(t.def))
-        && !(defs.get(t.def).is_garrison() && census.list.iter().any(|r| r.host == t.id && r.hp > 0.0))
+        && !(defs.get(t.def).is_garrison() && census.riders(t.id).any(|r| r.hp > 0.0))
 }
 
 /// The nearest building within `infantry_capture_reach` that infantry of `team` standing at `pos`
@@ -4931,7 +4938,7 @@ fn deaths(
             commands.entity(e).insert(Hurt(defs.rules.repair_lockout));
         }
         if standing && d.is_garrison() && defs.rules.garrison_damage > 0.0 {
-            for r in census.list.iter().filter(|r| r.host == id && r.done) {
+            for r in census.riders(id).filter(|r| r.done) {
                 riders_hit.push((r.id, dmg * defs.rules.garrison_damage, dtype, by));
             }
         }
@@ -5008,7 +5015,7 @@ fn deaths(
             // Infantry inside are thrown out of the ruin, hurt (unless it was taken apart quietly);
             // infantry riding an armoured carrier bail out of the wreck the same way (anything else
             // in it - vehicles, a commander - dies with it).
-            let inside: Vec<&Cen> = census.list.iter().filter(|r| r.host == u.id && r.done && (!carrier || defs.get(r.def).is_infantry())).collect();
+            let inside: Vec<&Cen> = census.riders(u.id).filter(|r| r.done && (!carrier || defs.get(r.def).is_infantry())).collect();
             for (k, r) in inside.iter().enumerate() {
                 let p = set_down(&map, &nav, b.pos + V2::from_angle(k as f32 * 2.4 + u.id as f32) * (d.radius() + 1.0));
                 commands.entity(r.e).try_remove::<Hosted>().try_insert((Body { pos: p, y: map.h(p), yaw: (p - b.pos).angle(), vel: v2(0.0, 0.0) }, Orders::default(), Mover { anchor: p, path_goal: p, ..default() }));

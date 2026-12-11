@@ -76,7 +76,7 @@ pub struct LobbyInfo {
     pub data_hash: u64,
 }
 
-// **Game browser** (main menu "Join game" -> `Screen::Browse`, `main.rs::browser_ui`): table of games found by UDP
+// **Game browser** (main menu "Join game" -> `Screen::Browse`, `menu.rs::browser_ui`): table of games found by UDP
 // discovery (`net::Discovery`, broadcast + localhost once second, Refresh/F5 asks again, hosts silent 4 s drop off).
 // A host answers with version and `net::GameAd` (host name, map folder or random size, 48x48 RGB picture + starts,
 // players/AIs/slots/observers, mode, preset, data hash, started), set by `Host::advertise` whenever lobby is dirty
@@ -172,7 +172,7 @@ pub enum C2S {
     /// A ping or a line drawn on the map, for the player's team (the host passes it on).
     Mark(Mark),
     /// The player quits the game on purpose: the host resigns them at once instead of waiting
-    /// for them to come back (a connection that only broke is waited for, `main.rs::Away`).
+    /// for them to come back (a connection that only broke is waited for, `session.rs::Away`).
     Leave,
 }
 

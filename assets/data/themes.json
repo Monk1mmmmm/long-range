@@ -125,122 +125,79 @@
    ],
    "looks": {
     "house": [
-     "adr_stone_house",
-     "adr_stone_house",
-     "adr_townhouse",
-     "adr_townhouse",
-     "corner_house2"
+     "adr_stone_house_l",
+     "adr_stone_house_l"
     ],
     "house2": [
-     "adr_stone_house",
-     "adr_stone_house",
-     "adr_townhouse",
-     "adr_townhouse",
-     "corner_house2"
+     "adr_stone_house_l",
+     "adr_stone_house_l"
     ],
     "house3": [
-     "adr_stone_house",
-     "adr_stone_house",
-     "adr_townhouse",
-     "adr_townhouse",
-     "corner_house2"
+     "adr_stone_house_l",
+     "adr_stone_house_l"
     ],
     "house4": [
-     "adr_stone_house",
-     "adr_stone_house",
-     "adr_townhouse",
-     "adr_townhouse",
-     "corner_house2"
+     "adr_stone_house_l",
+     "adr_stone_house_l"
     ],
     "house5": [
-     "adr_stone_house",
-     "adr_stone_house",
-     "adr_townhouse",
-     "adr_townhouse",
-     "corner_house2"
+     "adr_stone_house_l",
+     "adr_stone_house_l"
     ],
     "house6": [
-     "adr_stone_house",
-     "adr_stone_house",
-     "adr_townhouse",
-     "adr_townhouse",
-     "corner_house2"
+     "adr_stone_house_l",
+     "adr_stone_house_l"
     ],
     "house7": [
-     "adr_stone_house",
-     "adr_stone_house",
-     "adr_townhouse",
-     "adr_townhouse",
-     "corner_house2"
+     "adr_stone_house_l",
+     "adr_stone_house_l"
     ],
     "house8": [
-     "adr_stone_house",
-     "adr_stone_house",
-     "adr_townhouse",
-     "adr_townhouse",
-     "corner_house2"
+     "adr_stone_house_l",
+     "adr_stone_house_l"
     ],
     "house9": [
-     "adr_stone_house",
-     "adr_stone_house",
-     "adr_townhouse",
-     "adr_townhouse",
-     "corner_house2"
+     "adr_stone_house_l",
+     "adr_stone_house_l"
     ],
     "corner_house1": [
-     "adr_stone_house",
-     "adr_stone_house",
-     "adr_townhouse",
-     "adr_townhouse",
+     "adr_stone_house_t",
+     "adr_stone_house_t",
      "corner_house2"
     ],
     "corner_house2": [
-     "adr_stone_house",
-     "adr_stone_house",
-     "adr_townhouse",
-     "adr_townhouse",
+     "adr_stone_house_t",
+     "adr_stone_house_t",
      "corner_house2"
     ],
     "corner_house3": [
-     "adr_stone_house",
-     "adr_stone_house",
-     "adr_townhouse",
-     "adr_townhouse",
+     "adr_stone_house_t",
+     "adr_stone_house_t",
      "corner_house2"
     ],
     "corner_house4": [
-     "adr_stone_house",
-     "adr_stone_house",
-     "adr_townhouse",
-     "adr_townhouse",
+     "adr_stone_house_t",
+     "adr_stone_house_t",
      "corner_house2"
     ],
     "row_house": [
-     "adr_stone_house",
-     "adr_stone_house",
-     "adr_townhouse",
-     "adr_townhouse",
+     "adr_stone_house_t",
+     "adr_stone_house_t",
      "corner_house2"
     ],
     "old_house2": [
-     "adr_stone_house",
-     "adr_stone_house",
-     "adr_townhouse",
-     "adr_townhouse",
+     "adr_stone_house_t",
+     "adr_stone_house_t",
      "corner_house2"
     ],
     "old_house3": [
-     "adr_stone_house",
-     "adr_stone_house",
-     "adr_townhouse",
-     "adr_townhouse",
+     "adr_stone_house_t",
+     "adr_stone_house_t",
      "corner_house2"
     ],
     "old_house4": [
-     "adr_stone_house",
-     "adr_stone_house",
-     "adr_townhouse",
-     "adr_townhouse",
+     "adr_stone_house_t",
+     "adr_stone_house_t",
      "corner_house2"
     ],
     "khata": [
@@ -338,138 +295,86 @@
    ],
    "looks": {
     "house": [
-     "ce_plaster_house",
-     "ce_gabled_townhouse",
-     "ce_plaster_house",
-     "ce_gabled_townhouse",
-     "corner_house3",
-     "old_house3"
+     "ce_plaster_house_l",
+     "ce_plaster_house_l"
     ],
     "house2": [
-     "ce_plaster_house",
-     "ce_gabled_townhouse",
-     "ce_plaster_house",
-     "ce_gabled_townhouse",
-     "corner_house3",
-     "old_house3"
+     "ce_plaster_house_l",
+     "ce_plaster_house_l"
     ],
     "house3": [
-     "ce_plaster_house",
-     "ce_gabled_townhouse",
-     "ce_plaster_house",
-     "ce_gabled_townhouse",
-     "corner_house3",
-     "old_house3"
+     "ce_plaster_house_l",
+     "ce_plaster_house_l"
     ],
     "house4": [
-     "ce_plaster_house",
-     "ce_gabled_townhouse",
-     "ce_plaster_house",
-     "ce_gabled_townhouse",
-     "corner_house3",
-     "old_house3"
+     "ce_plaster_house_l",
+     "ce_plaster_house_l"
     ],
     "house5": [
-     "ce_plaster_house",
-     "ce_gabled_townhouse",
-     "ce_plaster_house",
-     "ce_gabled_townhouse",
-     "corner_house3",
-     "old_house3"
+     "ce_plaster_house_l",
+     "ce_plaster_house_l"
     ],
     "house6": [
-     "ce_plaster_house",
-     "ce_gabled_townhouse",
-     "ce_plaster_house",
-     "ce_gabled_townhouse",
-     "corner_house3",
-     "old_house3"
+     "ce_plaster_house_l",
+     "ce_plaster_house_l"
     ],
     "house7": [
-     "ce_plaster_house",
-     "ce_gabled_townhouse",
-     "ce_plaster_house",
-     "ce_gabled_townhouse",
-     "corner_house3",
-     "old_house3"
+     "ce_plaster_house_l",
+     "ce_plaster_house_l"
     ],
     "house8": [
-     "ce_plaster_house",
-     "ce_gabled_townhouse",
-     "ce_plaster_house",
-     "ce_gabled_townhouse",
-     "corner_house3",
-     "old_house3"
+     "ce_plaster_house_l",
+     "ce_plaster_house_l"
     ],
     "house9": [
-     "ce_plaster_house",
-     "ce_gabled_townhouse",
-     "ce_plaster_house",
-     "ce_gabled_townhouse",
-     "corner_house3",
-     "old_house3"
+     "ce_plaster_house_l",
+     "ce_plaster_house_l"
     ],
     "corner_house1": [
-     "ce_plaster_house",
-     "ce_gabled_townhouse",
-     "ce_plaster_house",
-     "ce_gabled_townhouse",
+     "ce_plaster_house_t",
+     "ce_plaster_house_t",
      "corner_house3",
      "old_house3"
     ],
     "corner_house2": [
-     "ce_plaster_house",
-     "ce_gabled_townhouse",
-     "ce_plaster_house",
-     "ce_gabled_townhouse",
+     "ce_plaster_house_t",
+     "ce_plaster_house_t",
      "corner_house3",
      "old_house3"
     ],
     "corner_house3": [
-     "ce_plaster_house",
-     "ce_gabled_townhouse",
-     "ce_plaster_house",
-     "ce_gabled_townhouse",
+     "ce_plaster_house_t",
+     "ce_plaster_house_t",
      "corner_house3",
      "old_house3"
     ],
     "corner_house4": [
-     "ce_plaster_house",
-     "ce_gabled_townhouse",
-     "ce_plaster_house",
-     "ce_gabled_townhouse",
+     "ce_plaster_house_t",
+     "ce_plaster_house_t",
      "corner_house3",
      "old_house3"
     ],
     "row_house": [
-     "ce_plaster_house",
-     "ce_gabled_townhouse",
-     "ce_plaster_house",
-     "ce_gabled_townhouse",
+     "ce_plaster_house_t",
+     "ce_plaster_house_t",
      "corner_house3",
      "old_house3"
     ],
     "old_house2": [
-     "ce_plaster_house",
-     "ce_gabled_townhouse",
-     "ce_plaster_house",
-     "ce_gabled_townhouse",
+     "ce_plaster_house_t",
+     "ce_plaster_house_t",
      "corner_house3",
      "old_house3"
     ],
     "old_house3": [
-     "ce_plaster_house",
-     "ce_gabled_townhouse",
-     "ce_plaster_house",
-     "ce_gabled_townhouse",
+     "ce_plaster_house_t",
+     "ce_plaster_house_t",
      "corner_house3",
      "old_house3"
     ],
     "old_house4": [
-     "ce_plaster_house",
-     "ce_gabled_townhouse",
-     "ce_plaster_house",
-     "ce_gabled_townhouse",
+     "ce_plaster_house_t",
+     "ce_plaster_house_t",
      "corner_house3",
      "old_house3"
     ],
@@ -496,15 +401,11 @@
     "church": [
      "church_gothic"
     ],
-    "grocery": [
-     "shop_central"
-    ],
+    "grocery": [],
     "apartment2": [
      "ce_tenement"
     ],
-    "apartment": [
-     "ce_apartment_block"
-    ],
+    "apartment": [],
     "residential_tower": [
      "ce_apartment_block",
      "sov_block5"
@@ -573,123 +474,115 @@
    ],
    "looks": {
     "house": [
-     "vil_log_house",
-     "vil_white_house",
-     "vil_white_house",
-     "vil_log_house",
+     "vil_log_house_l",
+     "vil_white_house_l",
+     "vil_white_house_l",
+     "vil_log_house_l",
      "house"
     ],
     "house2": [
-     "vil_log_house",
-     "vil_white_house",
-     "vil_white_house",
-     "vil_log_house",
+     "vil_log_house_l",
+     "vil_white_house_l",
+     "vil_white_house_l",
+     "vil_log_house_l",
      "house"
     ],
     "house3": [
-     "vil_log_house",
-     "vil_white_house",
-     "vil_white_house",
-     "vil_log_house",
+     "vil_log_house_l",
+     "vil_white_house_l",
+     "vil_white_house_l",
+     "vil_log_house_l",
      "house"
     ],
     "house4": [
-     "vil_log_house",
-     "vil_white_house",
-     "vil_white_house",
-     "vil_log_house",
+     "vil_log_house_l",
+     "vil_white_house_l",
+     "vil_white_house_l",
+     "vil_log_house_l",
      "house"
     ],
     "house5": [
-     "vil_log_house",
-     "vil_white_house",
-     "vil_white_house",
-     "vil_log_house",
+     "vil_log_house_l",
+     "vil_white_house_l",
+     "vil_white_house_l",
+     "vil_log_house_l",
      "house"
     ],
     "house6": [
-     "vil_log_house",
-     "vil_white_house",
-     "vil_white_house",
-     "vil_log_house",
+     "vil_log_house_l",
+     "vil_white_house_l",
+     "vil_white_house_l",
+     "vil_log_house_l",
      "house"
     ],
     "house7": [
-     "vil_log_house",
-     "vil_white_house",
-     "vil_white_house",
-     "vil_log_house",
+     "vil_log_house_l",
+     "vil_white_house_l",
+     "vil_white_house_l",
+     "vil_log_house_l",
      "house"
     ],
     "house8": [
-     "vil_log_house",
-     "vil_white_house",
-     "vil_white_house",
-     "vil_log_house",
+     "vil_log_house_l",
+     "vil_white_house_l",
+     "vil_white_house_l",
+     "vil_log_house_l",
      "house"
     ],
     "house9": [
-     "vil_log_house",
-     "vil_white_house",
-     "vil_white_house",
-     "vil_log_house",
+     "vil_log_house_l",
+     "vil_white_house_l",
+     "vil_white_house_l",
+     "vil_log_house_l",
      "house"
     ],
     "corner_house1": [
-     "vil_log_house",
-     "vil_white_house",
-     "vil_white_house",
-     "vil_log_house",
-     "house"
+     "vil_log_house_t",
+     "vil_white_house_t",
+     "vil_white_house_t",
+     "vil_log_house_t"
     ],
     "corner_house2": [
-     "vil_log_house",
-     "vil_white_house",
-     "vil_white_house",
-     "vil_log_house",
-     "house"
+     "vil_log_house_t",
+     "vil_white_house_t",
+     "vil_white_house_t",
+     "vil_log_house_t"
     ],
     "corner_house3": [
-     "vil_log_house",
-     "vil_white_house",
-     "vil_white_house",
-     "vil_log_house",
-     "house"
+     "vil_log_house_t",
+     "vil_white_house_t",
+     "vil_white_house_t",
+     "vil_log_house_t"
     ],
     "corner_house4": [
-     "vil_log_house",
-     "vil_white_house",
-     "vil_white_house",
-     "vil_log_house",
-     "house"
+     "vil_log_house_t",
+     "vil_white_house_t",
+     "vil_white_house_t",
+     "vil_log_house_t"
     ],
     "row_house": [
-     "vil_log_house",
-     "vil_white_house",
-     "vil_white_house",
-     "vil_log_house",
-     "house"
+     "vil_log_house_t",
+     "vil_white_house_t",
+     "vil_white_house_t",
+     "vil_log_house_t"
     ],
     "old_house2": [
-     "vil_log_house",
-     "vil_white_house",
-     "vil_white_house",
-     "vil_log_house",
-     "house"
+     "vil_log_house_t",
+     "vil_white_house_t",
+     "vil_white_house_t",
+     "vil_log_house_t"
     ],
     "old_house3": [
-     "vil_log_house",
-     "vil_white_house",
-     "vil_white_house",
-     "vil_log_house",
-     "house"
+     "vil_log_house_t",
+     "vil_white_house_t",
+     "vil_white_house_t",
+     "vil_log_house_t"
     ],
     "old_house4": [
-     "vil_log_house",
-     "vil_white_house",
-     "vil_white_house",
-     "vil_log_house",
-     "house"
+     "vil_log_house_t",
+     "vil_white_house_t",
+     "vil_white_house_t",
+     "vil_log_house_t"
     ],
     "khata": [
      "khata",
@@ -788,106 +681,90 @@
    ],
    "looks": {
     "house": [
-     "ind_flat_house",
-     "ind_flat_house",
+     "ind_flat_house_l",
+     "ind_flat_house_l",
      "house",
      "house9"
     ],
     "house2": [
-     "ind_flat_house",
-     "ind_flat_house",
+     "ind_flat_house_l",
+     "ind_flat_house_l",
      "house",
      "house9"
     ],
     "house3": [
-     "ind_flat_house",
-     "ind_flat_house",
+     "ind_flat_house_l",
+     "ind_flat_house_l",
      "house",
      "house9"
     ],
     "house4": [
-     "ind_flat_house",
-     "ind_flat_house",
+     "ind_flat_house_l",
+     "ind_flat_house_l",
      "house",
      "house9"
     ],
     "house5": [
-     "ind_flat_house",
-     "ind_flat_house",
+     "ind_flat_house_l",
+     "ind_flat_house_l",
      "house",
      "house9"
     ],
     "house6": [
-     "ind_flat_house",
-     "ind_flat_house",
+     "ind_flat_house_l",
+     "ind_flat_house_l",
      "house",
      "house9"
     ],
     "house7": [
-     "ind_flat_house",
-     "ind_flat_house",
+     "ind_flat_house_l",
+     "ind_flat_house_l",
      "house",
      "house9"
     ],
     "house8": [
-     "ind_flat_house",
-     "ind_flat_house",
+     "ind_flat_house_l",
+     "ind_flat_house_l",
      "house",
      "house9"
     ],
     "house9": [
-     "ind_flat_house",
-     "ind_flat_house",
+     "ind_flat_house_l",
+     "ind_flat_house_l",
      "house",
      "house9"
     ],
     "corner_house1": [
-     "ind_flat_house",
-     "ind_flat_house",
-     "house",
-     "house9"
+     "ind_flat_house_t",
+     "ind_flat_house_t"
     ],
     "corner_house2": [
-     "ind_flat_house",
-     "ind_flat_house",
-     "house",
-     "house9"
+     "ind_flat_house_t",
+     "ind_flat_house_t"
     ],
     "corner_house3": [
-     "ind_flat_house",
-     "ind_flat_house",
-     "house",
-     "house9"
+     "ind_flat_house_t",
+     "ind_flat_house_t"
     ],
     "corner_house4": [
-     "ind_flat_house",
-     "ind_flat_house",
-     "house",
-     "house9"
+     "ind_flat_house_t",
+     "ind_flat_house_t"
     ],
     "row_house": [
-     "ind_flat_house",
-     "ind_flat_house",
-     "house",
-     "house9"
+     "ind_flat_house_t",
+     "ind_flat_house_t"
     ],
     "old_house2": [
-     "ind_flat_house",
-     "ind_flat_house",
-     "house",
-     "house9"
+     "ind_flat_house_t",
+     "ind_flat_house_t"
     ],
     "old_house3": [
-     "ind_flat_house",
-     "ind_flat_house",
-     "house",
-     "house9"
+     "ind_flat_house_t",
+     "ind_flat_house_t"
     ],
     "old_house4": [
-     "ind_flat_house",
-     "ind_flat_house",
-     "house",
-     "house9"
+     "ind_flat_house_t",
+     "ind_flat_house_t"
     ],
     "khata": [
      "khata_slate",
@@ -963,106 +840,71 @@
    ],
    "looks": {
     "house": [
-     "sov_stalinka",
-     "sov_stalinka",
-     "corner_house1",
      "house5"
     ],
     "house2": [
-     "sov_stalinka",
-     "sov_stalinka",
-     "corner_house1",
      "house5"
     ],
     "house3": [
-     "sov_stalinka",
-     "sov_stalinka",
-     "corner_house1",
      "house5"
     ],
     "house4": [
-     "sov_stalinka",
-     "sov_stalinka",
-     "corner_house1",
      "house5"
     ],
     "house5": [
-     "sov_stalinka",
-     "sov_stalinka",
-     "corner_house1",
      "house5"
     ],
     "house6": [
-     "sov_stalinka",
-     "sov_stalinka",
-     "corner_house1",
      "house5"
     ],
     "house7": [
-     "sov_stalinka",
-     "sov_stalinka",
-     "corner_house1",
      "house5"
     ],
     "house8": [
-     "sov_stalinka",
-     "sov_stalinka",
-     "corner_house1",
      "house5"
     ],
     "house9": [
-     "sov_stalinka",
-     "sov_stalinka",
-     "corner_house1",
      "house5"
     ],
     "corner_house1": [
-     "sov_stalinka",
-     "sov_stalinka",
-     "corner_house1",
-     "house5"
+     "sov_stalinka_t",
+     "sov_stalinka_t",
+     "corner_house1"
     ],
     "corner_house2": [
-     "sov_stalinka",
-     "sov_stalinka",
-     "corner_house1",
-     "house5"
+     "sov_stalinka_t",
+     "sov_stalinka_t",
+     "corner_house1"
     ],
     "corner_house3": [
-     "sov_stalinka",
-     "sov_stalinka",
-     "corner_house1",
-     "house5"
+     "sov_stalinka_t",
+     "sov_stalinka_t",
+     "corner_house1"
     ],
     "corner_house4": [
-     "sov_stalinka",
-     "sov_stalinka",
-     "corner_house1",
-     "house5"
+     "sov_stalinka_t",
+     "sov_stalinka_t",
+     "corner_house1"
     ],
     "row_house": [
-     "sov_stalinka",
-     "sov_stalinka",
-     "corner_house1",
-     "house5"
+     "sov_stalinka_t",
+     "sov_stalinka_t",
+     "corner_house1"
     ],
     "old_house2": [
-     "sov_stalinka",
-     "sov_stalinka",
-     "corner_house1",
-     "house5"
+     "sov_stalinka_t",
+     "sov_stalinka_t",
+     "corner_house1"
     ],
     "old_house3": [
-     "sov_stalinka",
-     "sov_stalinka",
-     "corner_house1",
-     "house5"
+     "sov_stalinka_t",
+     "sov_stalinka_t",
+     "corner_house1"
     ],
     "old_house4": [
-     "sov_stalinka",
-     "sov_stalinka",
-     "corner_house1",
-     "house5"
+     "sov_stalinka_t",
+     "sov_stalinka_t",
+     "corner_house1"
     ],
     "residential_tower": [
      "sov_block5"

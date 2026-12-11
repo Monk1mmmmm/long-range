@@ -21,7 +21,11 @@
     1.88,
     4.0
    ],
-   "hit_box": [2.25, 1.9, 3.75],
+   "hit_box": [
+    3.0,
+    2.0,
+    3.0
+   ],
    "footprint": 2,
    "transport": {
     "capacity": 3
@@ -56,8 +60,16 @@
     "energy": 40,
     "time": 100
    },
-   "size": [2.0, 1.7, 2.0],
-   "hit_box": [1.6, 1.7, 1.9],
+   "size": [
+    2.0,
+    1.7,
+    2.0
+   ],
+   "hit_box": [
+    1.6,
+    1.7,
+    1.9
+   ],
    "footprint": 1,
    "transport": {
     "capacity": 2
@@ -77,7 +89,7 @@
    },
    "categories": [
     "civilian",
-     "residential"
+    "residential"
    ]
   },
   {
@@ -92,8 +104,16 @@
     "energy": 40,
     "time": 100
    },
-   "size": [2.0, 1.7, 2.0],
-   "hit_box": [1.7, 1.7, 1.9],
+   "size": [
+    2.0,
+    1.7,
+    2.0
+   ],
+   "hit_box": [
+    1.7,
+    1.7,
+    1.9
+   ],
    "footprint": 1,
    "transport": {
     "capacity": 2
@@ -113,7 +133,7 @@
    },
    "categories": [
     "civilian",
-     "residential"
+    "residential"
    ]
   },
   {
@@ -128,8 +148,16 @@
     "energy": 50,
     "time": 100
    },
-   "size": [2.0, 1.9, 2.0],
-   "hit_box": [1.8, 1.9, 2.0],
+   "size": [
+    2.0,
+    1.9,
+    2.0
+   ],
+   "hit_box": [
+    1.8,
+    1.9,
+    2.0
+   ],
    "footprint": 1,
    "transport": {
     "capacity": 2
@@ -149,7 +177,7 @@
    },
    "categories": [
     "civilian",
-     "residential"
+    "residential"
    ]
   },
   {
@@ -164,8 +192,16 @@
     "energy": 40,
     "time": 100
    },
-   "size": [2.0, 1.6, 2.0],
-   "hit_box": [1.6, 1.6, 1.9],
+   "size": [
+    2.0,
+    1.6,
+    2.0
+   ],
+   "hit_box": [
+    1.6,
+    1.6,
+    1.9
+   ],
    "footprint": 1,
    "transport": {
     "capacity": 2
@@ -185,7 +221,7 @@
    },
    "categories": [
     "civilian",
-     "residential"
+    "residential"
    ]
   },
   {
@@ -200,8 +236,16 @@
     "energy": 25,
     "time": 100
    },
-   "size": [2.0, 1.4, 2.0],
-   "hit_box": [1.7, 1.4, 1.9],
+   "size": [
+    2.0,
+    1.4,
+    2.0
+   ],
+   "hit_box": [
+    1.7,
+    1.4,
+    1.9
+   ],
    "footprint": 1,
    "icon": {
     "shape": "civilian",
@@ -232,8 +276,16 @@
     "energy": 90,
     "time": 100
    },
-   "size": [4.0, 2.5, 4.0],
-   "hit_box": [3.6, 2.5, 3.6],
+   "size": [
+    4.0,
+    2.5,
+    4.0
+   ],
+   "hit_box": [
+    3.6,
+    2.5,
+    3.6
+   ],
    "footprint": 2,
    "transport": {
     "capacity": 4
@@ -253,7 +305,7 @@
    },
    "categories": [
     "civilian",
-     "residential"
+    "residential"
    ]
   },
   {
@@ -273,7 +325,11 @@
     3.38,
     4.0
    ],
-   "hit_box": [3.4, 3.4, 3.0],
+   "hit_box": [
+    3.4,
+    3.4,
+    3.4
+   ],
    "footprint": 2,
    "transport": {
     "capacity": 3
@@ -313,7 +369,11 @@
     3.76,
     8.0
    ],
-   "hit_box": [3.0, 3.75, 9.0],
+   "hit_box": [
+    3.0,
+    3.75,
+    9.0
+   ],
    "footprint": 4,
    "transport": {
     "capacity": 6
@@ -354,7 +414,11 @@
     5.0,
     12.0
    ],
-   "hit_box": [4.75, 5.0, 12.0],
+   "hit_box": [
+    4.75,
+    5.0,
+    12.0
+   ],
    "footprint": 6,
    "transport": {
     "capacity": 8
@@ -394,7 +458,11 @@
     9.0,
     12.0
    ],
-   "hit_box": [10.2, 8.8, 9.74],
+   "hit_box": [
+    10.2,
+    8.8,
+    9.74
+   ],
    "footprint": 6,
    "icon": {
     "shape": "civilian",
@@ -436,7 +504,11 @@
     2.8,
     4.0
    ],
-   "hit_box": [3.82, 2.8, 3.82],
+   "hit_box": [
+    3.82,
+    2.8,
+    3.82
+   ],
    "footprint": 2,
    "icon": {
     "shape": "civilian",
@@ -477,7 +549,11 @@
     9.0,
     4.0
    ],
-   "hit_box": [3.8, 8.61, 1.92],
+   "hit_box": [
+    3.8,
+    8.61,
+    1.92
+   ],
    "footprint": 2,
    "icon": {
     "shape": "civilian",
@@ -514,7 +590,11 @@
     12.0,
     4.0
    ],
-   "hit_box": [2.2, 11.6, 3.6],
+   "hit_box": [
+    2.2,
+    11.6,
+    3.6
+   ],
    "footprint": 2,
    "icon": {
     "shape": "civilian",
@@ -531,7 +611,11 @@
     "spin": [
      {
       "bone": "Radar",
-      "axis": [0, 1, 0],
+      "axis": [
+       0,
+       1,
+       0
+      ],
       "speed": 40
      }
     ]
@@ -558,7 +642,11 @@
     7.2,
     4.0
    ],
-   "hit_box": [3.05, 7.2, 3.1],
+   "hit_box": [
+    3.05,
+    7.2,
+    3.1
+   ],
    "footprint": 2,
    "icon": {
     "shape": "civilian",
@@ -595,7 +683,11 @@
     1.88,
     4.0
    ],
-   "hit_box": [2.25, 1.9, 3.75],
+   "hit_box": [
+    3.0,
+    2.0,
+    3.0
+   ],
    "footprint": 2,
    "transport": {
     "capacity": 3
@@ -635,7 +727,11 @@
     1.88,
     4.0
    ],
-   "hit_box": [2.25, 1.9, 3.75],
+   "hit_box": [
+    3.0,
+    2.0,
+    3.0
+   ],
    "footprint": 2,
    "transport": {
     "capacity": 3
@@ -675,7 +771,11 @@
     1.88,
     4.0
    ],
-   "hit_box": [2.25, 1.9, 3.75],
+   "hit_box": [
+    3.0,
+    2.0,
+    3.0
+   ],
    "footprint": 2,
    "transport": {
     "capacity": 3
@@ -715,7 +815,11 @@
     1.88,
     4.0
    ],
-   "hit_box": [3.0, 1.9, 3.0],
+   "hit_box": [
+    3.0,
+    2.0,
+    3.0
+   ],
    "footprint": 2,
    "transport": {
     "capacity": 3
@@ -755,7 +859,11 @@
     1.88,
     4.0
    ],
-   "hit_box": [3.0, 1.9, 3.0],
+   "hit_box": [
+    3.0,
+    2.0,
+    3.0
+   ],
    "footprint": 2,
    "transport": {
     "capacity": 3
@@ -795,7 +903,11 @@
     1.88,
     4.0
    ],
-   "hit_box": [3.0, 1.9, 3.0],
+   "hit_box": [
+    3.0,
+    2.0,
+    3.0
+   ],
    "footprint": 2,
    "transport": {
     "capacity": 3
@@ -835,7 +947,11 @@
     2.06,
     4.0
    ],
-   "hit_box": [2.25, 2.05, 3.0],
+   "hit_box": [
+    3.0,
+    2.0,
+    3.0
+   ],
    "footprint": 2,
    "transport": {
     "capacity": 3
@@ -875,7 +991,11 @@
     2.06,
     4.0
    ],
-   "hit_box": [2.25, 2.05, 3.0],
+   "hit_box": [
+    3.0,
+    2.0,
+    3.0
+   ],
    "footprint": 2,
    "transport": {
     "capacity": 3
@@ -915,7 +1035,11 @@
     3.38,
     4.0
    ],
-   "hit_box": [3.4, 3.4, 3.0],
+   "hit_box": [
+    3.4,
+    3.4,
+    3.4
+   ],
    "footprint": 2,
    "transport": {
     "capacity": 3
@@ -955,7 +1079,11 @@
     3.38,
     4.0
    ],
-   "hit_box": [3.4, 3.4, 3.0],
+   "hit_box": [
+    3.4,
+    3.4,
+    3.4
+   ],
    "footprint": 2,
    "transport": {
     "capacity": 3
@@ -995,7 +1123,11 @@
     3.38,
     4.0
    ],
-   "hit_box": [3.4, 3.4, 3.0],
+   "hit_box": [
+    3.4,
+    3.4,
+    3.4
+   ],
    "footprint": 2,
    "transport": {
     "capacity": 3
@@ -1035,7 +1167,11 @@
     3.38,
     4.0
    ],
-   "hit_box": [3.0, 3.4, 3.0],
+   "hit_box": [
+    3.4,
+    3.4,
+    3.4
+   ],
    "footprint": 2,
    "transport": {
     "capacity": 3
@@ -1075,7 +1211,11 @@
     3.38,
     4.0
    ],
-   "hit_box": [3.0, 3.4, 3.0],
+   "hit_box": [
+    3.4,
+    3.4,
+    3.4
+   ],
    "footprint": 2,
    "transport": {
     "capacity": 3
@@ -1115,7 +1255,11 @@
     3.38,
     4.0
    ],
-   "hit_box": [3.0, 3.4, 3.0],
+   "hit_box": [
+    3.4,
+    3.4,
+    3.4
+   ],
    "footprint": 2,
    "transport": {
     "capacity": 3
@@ -1155,7 +1299,11 @@
     3.38,
     4.0
    ],
-   "hit_box": [3.0, 3.4, 3.0],
+   "hit_box": [
+    3.4,
+    3.4,
+    3.4
+   ],
    "footprint": 2,
    "transport": {
     "capacity": 3
@@ -1195,7 +1343,11 @@
     3.76,
     4.0
    ],
-   "hit_box": [3.0, 3.75, 3.0],
+   "hit_box": [
+    3.0,
+    3.75,
+    3.0
+   ],
    "footprint": 2,
    "transport": {
     "capacity": 3
@@ -1235,7 +1387,11 @@
     5.62,
     4.0
    ],
-   "hit_box": [3.0, 5.6, 4.9],
+   "hit_box": [
+    3.0,
+    5.6,
+    4.9
+   ],
    "footprint": 2,
    "transport": {
     "capacity": 3
@@ -1275,7 +1431,11 @@
     1.5,
     4.0
    ],
-   "hit_box": [4.5, 1.5, 4.5],
+   "hit_box": [
+    4.5,
+    1.5,
+    4.5
+   ],
    "footprint": 2,
    "transport": {
     "capacity": 3
@@ -1315,7 +1475,11 @@
     1.94,
     4.0
    ],
-   "hit_box": [3.9, 1.95, 4.6],
+   "hit_box": [
+    3.9,
+    1.95,
+    4.6
+   ],
    "footprint": 2,
    "icon": {
     "shape": "civilian",
@@ -1352,7 +1516,11 @@
     3.88,
     4.0
    ],
-   "hit_box": [3.85, 3.9, 4.65],
+   "hit_box": [
+    3.85,
+    3.9,
+    4.65
+   ],
    "footprint": 2,
    "icon": {
     "shape": "civilian",
@@ -1389,7 +1557,11 @@
     7.8,
     8.0
    ],
-   "hit_box": [7.94, 8.05, 8.0],
+   "hit_box": [
+    7.94,
+    8.05,
+    8.0
+   ],
    "footprint": 4,
    "transport": {
     "capacity": 6
@@ -1429,7 +1601,11 @@
     4.9,
     8.0
    ],
-   "hit_box": [7.2, 6.9, 7.54],
+   "hit_box": [
+    7.2,
+    6.9,
+    7.54
+   ],
    "footprint": 4,
    "transport": {
     "capacity": 6
@@ -1469,7 +1645,11 @@
     3.68,
     8.0
    ],
-   "hit_box": [6.7, 5.5, 5.8],
+   "hit_box": [
+    6.7,
+    5.5,
+    5.8
+   ],
    "footprint": 4,
    "transport": {
     "capacity": 6
@@ -1509,7 +1689,11 @@
     7.12,
     12.0
    ],
-   "hit_box": [11.14, 7.35, 8.4],
+   "hit_box": [
+    11.14,
+    7.35,
+    8.4
+   ],
    "footprint": 6,
    "transport": {
     "capacity": 8
@@ -1549,7 +1733,11 @@
     8.44,
     8.0
    ],
-   "hit_box": [6.6, 10.16, 6.3],
+   "hit_box": [
+    6.6,
+    10.16,
+    6.3
+   ],
    "footprint": 4,
    "transport": {
     "capacity": 6
@@ -1589,7 +1777,11 @@
     4.38,
     12.0
    ],
-   "hit_box": [11.44, 4.28, 9.79],
+   "hit_box": [
+    11.44,
+    4.28,
+    9.79
+   ],
    "footprint": 6,
    "transport": {
     "capacity": 8
@@ -1629,7 +1821,11 @@
     4.82,
     8.0
    ],
-   "hit_box": [7.0, 6.1, 5.4],
+   "hit_box": [
+    7.0,
+    6.1,
+    5.4
+   ],
    "footprint": 4,
    "transport": {
     "capacity": 6
@@ -1669,7 +1865,11 @@
     1.8,
     4.0
    ],
-   "hit_box": [3.7, 1.85, 4.0],
+   "hit_box": [
+    3.7,
+    1.85,
+    4.0
+   ],
    "footprint": 2,
    "transport": {
     "capacity": 4
@@ -1760,6 +1960,102 @@
    ]
   },
   {
+   "id": "adr_stone_house_l",
+   "name": "Stone House",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 300,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 15,
+    "energy": 75,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    2.0,
+    4.0
+   ],
+   "hit_box": [
+    3.0,
+    2.0,
+    3.0
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/adr_stone_house_l.glb",
+    "albedo": "models/adr_stone_house_l_albedo.png",
+    "team_mask": "models/adr_stone_house_l_team.png",
+    "mesh_low": "models/adr_stone_house_l_low.glb",
+    "albedo_low": "models/adr_stone_house_l_low_albedo.png",
+    "team_mask_low": "models/adr_stone_house_l_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "residential",
+    "themed"
+   ]
+  },
+  {
+   "id": "adr_stone_house_t",
+   "name": "Stone House",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 300,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 15,
+    "energy": 75,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    3.4,
+    4.0
+   ],
+   "hit_box": [
+    3.4,
+    3.4,
+    3.4
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/adr_stone_house_t.glb",
+    "albedo": "models/adr_stone_house_t_albedo.png",
+    "team_mask": "models/adr_stone_house_t_team.png",
+    "mesh_low": "models/adr_stone_house_t_low.glb",
+    "albedo_low": "models/adr_stone_house_t_low_albedo.png",
+    "team_mask_low": "models/adr_stone_house_t_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "residential",
+    "themed"
+   ]
+  },
+  {
    "id": "adr_townhouse",
    "name": "Town House",
    "desc": "Residential building.",
@@ -1808,6 +2104,54 @@
    ]
   },
   {
+   "id": "adr_townhouse_t",
+   "name": "Town House",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 300,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 15,
+    "energy": 75,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    3.4,
+    4.0
+   ],
+   "hit_box": [
+    3.4,
+    3.4,
+    3.4
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/adr_townhouse_t.glb",
+    "albedo": "models/adr_townhouse_t_albedo.png",
+    "team_mask": "models/adr_townhouse_t_team.png",
+    "mesh_low": "models/adr_townhouse_t_low.glb",
+    "albedo_low": "models/adr_townhouse_t_low_albedo.png",
+    "team_mask_low": "models/adr_townhouse_t_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "residential",
+    "themed"
+   ]
+  },
+  {
    "id": "ce_plaster_house",
    "name": "Plaster House",
    "desc": "Residential building.",
@@ -1820,15 +2164,15 @@
     "time": 100
    },
    "size": [
-   4.0,
-   4.13,
-   4.0
-  ],
+    4.0,
+    4.13,
+    4.0
+   ],
    "hit_box": [
-   3.88,
-   4.13,
-   3.9
-  ],
+    3.88,
+    4.13,
+    3.9
+   ],
    "footprint": 2,
    "transport": {
     "capacity": 3
@@ -1846,6 +2190,102 @@
     "mesh_low": "models/ce_plaster_house_low.glb",
     "albedo_low": "models/ce_plaster_house_low_albedo.png",
     "team_mask_low": "models/ce_plaster_house_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "residential",
+    "themed"
+   ]
+  },
+  {
+   "id": "ce_plaster_house_l",
+   "name": "Plaster House",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 300,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 15,
+    "energy": 75,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    2.0,
+    4.0
+   ],
+   "hit_box": [
+    3.0,
+    2.0,
+    3.0
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/ce_plaster_house_l.glb",
+    "albedo": "models/ce_plaster_house_l_albedo.png",
+    "team_mask": "models/ce_plaster_house_l_team.png",
+    "mesh_low": "models/ce_plaster_house_l_low.glb",
+    "albedo_low": "models/ce_plaster_house_l_low_albedo.png",
+    "team_mask_low": "models/ce_plaster_house_l_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "residential",
+    "themed"
+   ]
+  },
+  {
+   "id": "ce_plaster_house_t",
+   "name": "Plaster House",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 300,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 15,
+    "energy": 75,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    3.4,
+    4.0
+   ],
+   "hit_box": [
+    3.4,
+    3.4,
+    3.4
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/ce_plaster_house_t.glb",
+    "albedo": "models/ce_plaster_house_t_albedo.png",
+    "team_mask": "models/ce_plaster_house_t_team.png",
+    "mesh_low": "models/ce_plaster_house_t_low.glb",
+    "albedo_low": "models/ce_plaster_house_t_low_albedo.png",
+    "team_mask_low": "models/ce_plaster_house_t_low_team.png",
     "scale": 1,
     "brightness": 1.0
    },
@@ -1904,6 +2344,54 @@
    ]
   },
   {
+   "id": "ce_gabled_townhouse_t",
+   "name": "Gabled Townhouse",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 300,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 15,
+    "energy": 75,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    3.4,
+    4.0
+   ],
+   "hit_box": [
+    3.4,
+    3.4,
+    3.4
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/ce_gabled_townhouse_t.glb",
+    "albedo": "models/ce_gabled_townhouse_t_albedo.png",
+    "team_mask": "models/ce_gabled_townhouse_t_team.png",
+    "mesh_low": "models/ce_gabled_townhouse_t_low.glb",
+    "albedo_low": "models/ce_gabled_townhouse_t_low_albedo.png",
+    "team_mask_low": "models/ce_gabled_townhouse_t_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "residential",
+    "themed"
+   ]
+  },
+  {
    "id": "vil_log_house",
    "name": "Log House",
    "desc": "Residential building.",
@@ -1942,6 +2430,102 @@
     "mesh_low": "models/vil_log_house_low.glb",
     "albedo_low": "models/vil_log_house_low_albedo.png",
     "team_mask_low": "models/vil_log_house_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "residential",
+    "themed"
+   ]
+  },
+  {
+   "id": "vil_log_house_l",
+   "name": "Log House",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 300,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 15,
+    "energy": 75,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    2.0,
+    4.0
+   ],
+   "hit_box": [
+    3.0,
+    2.0,
+    3.0
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/vil_log_house_l.glb",
+    "albedo": "models/vil_log_house_l_albedo.png",
+    "team_mask": "models/vil_log_house_l_team.png",
+    "mesh_low": "models/vil_log_house_l_low.glb",
+    "albedo_low": "models/vil_log_house_l_low_albedo.png",
+    "team_mask_low": "models/vil_log_house_l_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "residential",
+    "themed"
+   ]
+  },
+  {
+   "id": "vil_log_house_t",
+   "name": "Log House",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 300,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 15,
+    "energy": 75,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    3.4,
+    4.0
+   ],
+   "hit_box": [
+    3.4,
+    3.4,
+    3.4
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/vil_log_house_t.glb",
+    "albedo": "models/vil_log_house_t_albedo.png",
+    "team_mask": "models/vil_log_house_t_team.png",
+    "mesh_low": "models/vil_log_house_t_low.glb",
+    "albedo_low": "models/vil_log_house_t_low_albedo.png",
+    "team_mask_low": "models/vil_log_house_t_low_team.png",
     "scale": 1,
     "brightness": 1.0
    },
@@ -2000,6 +2584,102 @@
    ]
   },
   {
+   "id": "vil_white_house_l",
+   "name": "Whitewashed House",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 300,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 15,
+    "energy": 75,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    2.0,
+    4.0
+   ],
+   "hit_box": [
+    3.0,
+    2.0,
+    3.0
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/vil_white_house_l.glb",
+    "albedo": "models/vil_white_house_l_albedo.png",
+    "team_mask": "models/vil_white_house_l_team.png",
+    "mesh_low": "models/vil_white_house_l_low.glb",
+    "albedo_low": "models/vil_white_house_l_low_albedo.png",
+    "team_mask_low": "models/vil_white_house_l_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "residential",
+    "themed"
+   ]
+  },
+  {
+   "id": "vil_white_house_t",
+   "name": "Whitewashed House",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 300,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 15,
+    "energy": 75,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    3.4,
+    4.0
+   ],
+   "hit_box": [
+    3.4,
+    3.4,
+    3.4
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/vil_white_house_t.glb",
+    "albedo": "models/vil_white_house_t_albedo.png",
+    "team_mask": "models/vil_white_house_t_team.png",
+    "mesh_low": "models/vil_white_house_t_low.glb",
+    "albedo_low": "models/vil_white_house_t_low_albedo.png",
+    "team_mask_low": "models/vil_white_house_t_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "residential",
+    "themed"
+   ]
+  },
+  {
    "id": "sov_stalinka",
    "name": "Stalin-Era Block",
    "desc": "Residential building.",
@@ -2038,6 +2718,54 @@
     "mesh_low": "models/sov_stalinka_low.glb",
     "albedo_low": "models/sov_stalinka_low_albedo.png",
     "team_mask_low": "models/sov_stalinka_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "residential",
+    "themed"
+   ]
+  },
+  {
+   "id": "sov_stalinka_t",
+   "name": "Stalin-Era Block",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 300,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 15,
+    "energy": 75,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    3.4,
+    4.0
+   ],
+   "hit_box": [
+    3.4,
+    3.4,
+    3.4
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/sov_stalinka_t.glb",
+    "albedo": "models/sov_stalinka_t_albedo.png",
+    "team_mask": "models/sov_stalinka_t_team.png",
+    "mesh_low": "models/sov_stalinka_t_low.glb",
+    "albedo_low": "models/sov_stalinka_t_low_albedo.png",
+    "team_mask_low": "models/sov_stalinka_t_low_team.png",
     "scale": 1,
     "brightness": 1.0
    },
@@ -2134,6 +2862,102 @@
     "mesh_low": "models/ind_flat_house_low.glb",
     "albedo_low": "models/ind_flat_house_low_albedo.png",
     "team_mask_low": "models/ind_flat_house_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "residential",
+    "themed"
+   ]
+  },
+  {
+   "id": "ind_flat_house_l",
+   "name": "Flat-Roofed House",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 300,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 15,
+    "energy": 75,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    2.0,
+    4.0
+   ],
+   "hit_box": [
+    3.0,
+    2.0,
+    3.0
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/ind_flat_house_l.glb",
+    "albedo": "models/ind_flat_house_l_albedo.png",
+    "team_mask": "models/ind_flat_house_l_team.png",
+    "mesh_low": "models/ind_flat_house_l_low.glb",
+    "albedo_low": "models/ind_flat_house_l_low_albedo.png",
+    "team_mask_low": "models/ind_flat_house_l_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "residential",
+    "themed"
+   ]
+  },
+  {
+   "id": "ind_flat_house_t",
+   "name": "Flat-Roofed House",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 300,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 15,
+    "energy": 75,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    3.4,
+    4.0
+   ],
+   "hit_box": [
+    3.4,
+    3.4,
+    3.4
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/ind_flat_house_t.glb",
+    "albedo": "models/ind_flat_house_t_albedo.png",
+    "team_mask": "models/ind_flat_house_t_team.png",
+    "mesh_low": "models/ind_flat_house_t_low.glb",
+    "albedo_low": "models/ind_flat_house_t_low_albedo.png",
+    "team_mask_low": "models/ind_flat_house_t_low_team.png",
     "scale": 1,
     "brightness": 1.0
    },

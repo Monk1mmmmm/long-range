@@ -104,6 +104,11 @@ impl HostSim {
         true
     }
 
+    /// Our fingerprint of `tick`, if it is one we took.
+    pub fn hash_of(&self, tick: u32) -> Option<u64> {
+        self.hashes.iter().find(|h| h.0 == tick).map(|h| h.1)
+    }
+
     /// False when a client's fingerprint for `tick` differs from ours.
     pub fn matches(&self, tick: u32, hash: u64) -> bool {
         self.hashes.iter().find(|h| h.0 == tick).map_or(true, |h| h.1 == hash)
@@ -271,6 +276,7 @@ impl ClientSim {
                 }
             }
             restore(world, &self.confirmed);
+            let mut last: Option<(u32, Snapshot)> = None;
             for (tick, cmds) in std::mem::take(&mut self.turns) {
                 let plain: Vec<(u8, Command)> = cmds.iter().map(|(p, _, c)| (*p, c.clone())).collect();
                 if tick <= k {
@@ -291,7 +297,9 @@ impl ClientSim {
                 step(world, plain, &mut self.fx_high);
                 k = tick;
                 if k % HASH_EVERY == 0 {
-                    let hash = state_hash(&make_snapshot(world));
+                    let snap = make_snapshot(world);
+                    let hash = state_hash(&snap);
+                    last = Some((k, snap));
                     out.push(C2S::Hash { tick: k, hash });
                     // A machine that has diverged once may have recorded wrong fingerprints since.
                     if k % crate::replay::HASH_EVERY == 0 && self.resyncs == 0 {
@@ -299,7 +307,11 @@ impl ClientSim {
                     }
                 }
             }
-            self.confirmed = make_snapshot(world);
+            // The fingerprint's snapshot is the confirmed state when it was taken after the last turn.
+            self.confirmed = match last {
+                Some((t, snap)) if t == k => snap,
+                _ => make_snapshot(world),
+            };
         }
         // Paused: the host simulates nothing more, so drop the prediction and show what it confirmed.
         // The turns before the pause arrived ahead of the pause message, so this is the paused tick.

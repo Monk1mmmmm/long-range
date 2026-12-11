@@ -1209,9 +1209,15 @@ pub fn settings_ui(ui: &mut egui::Ui, s: &mut Settings, started_with: &Settings,
             restart();
         }
     });
-    if *s != before {
+    // Written when the edit is over (no button held, no text field focused, or the window closes),
+    // not on every frame a slider moves: each save is a JSON write and a rename.
+    let unsaved = egui::Id::new("settings_unsaved");
+    let mut dirty = *s != before || ui.data(|d| d.get_temp(unsaved)).unwrap_or(false);
+    if dirty && (close || (!ui.ctx().input(|i| i.pointer.any_down()) && ui.ctx().memory(|m| m.focused().is_none()))) {
         s.save();
+        dirty = false;
     }
+    ui.data_mut(|d| d.insert_temp(unsaved, dirty));
     close
 }
 

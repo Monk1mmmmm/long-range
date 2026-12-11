@@ -540,7 +540,7 @@ pub struct Game {
     #[serde(default)]
     pub infantry_capture: bool,
     /// Infantry dig trenches under themselves (`Order::DigIn`). On by default; the lobby checkbox
-    /// is commented out in `main.rs`, so this is only switched off by `LR_DIGIN=0` for tests.
+    /// is commented out in `lobby.rs`, so this is only switched off by `LR_DIGIN=0` for tests.
     #[serde(default)]
     pub dig_in: bool,
     /// Lobby option (off by default): every player gets the game speed slider; any of them may
@@ -1104,6 +1104,8 @@ pub struct Census {
     /// Only looked up, never iterated: the faster (not keyed) hasher changes nothing.
     pub index: bevy::platform::collections::HashMap<u32, usize>,
     grid: bevy::platform::collections::HashMap<(i32, i32), Vec<u32>>,
+    /// (host id, index in `list`) of every unit inside another, sorted (`finish`): `riders`.
+    inside: Vec<(u32, u32)>,
 }
 
 const GRID: f32 = 16.0;
@@ -1112,10 +1114,23 @@ impl Census {
     pub fn clear(&mut self) {
         self.list.clear();
         self.index.clear();
+        self.inside.clear();
         // The cells keep their buffers from tick to tick (clearing them in any order is the same).
         for v in self.grid.values_mut() {
             v.clear();
         }
+    }
+    /// After the last `push`: indexes who is inside whom (hosts do not change during a tick).
+    pub fn finish(&mut self) {
+        self.inside.clear();
+        self.inside.extend(self.list.iter().enumerate().filter(|(_, c)| c.host != 0).map(|(i, c)| (c.host, i as u32)));
+        self.inside.sort_unstable();
+    }
+    /// The units inside `host` (a transport, garrison or trench holder), in id order: the same as
+    /// walking `list` for `host == id`, without walking it. Nothing for 0.
+    pub fn riders(&self, host: u32) -> impl Iterator<Item = &Cen> {
+        let from = self.inside.partition_point(|r| r.0 < host);
+        self.inside[from..].iter().take_while(move |r| r.0 == host && host != 0).map(|r| &self.list[r.1 as usize])
     }
     pub fn push(&mut self, c: Cen) {
         let i = self.list.len();
@@ -1215,7 +1230,7 @@ pub type WreckRow = (u32, V2, f32, DefId, f32, u32, bool);
 
 /// Lookup grid over `WreckList` (cells of `WRECK_CELL`, indices ascending); lookup only, never iterated.
 #[derive(Default)]
-struct WreckGrid(std::collections::HashMap<(i32, i32), Vec<u32>>);
+struct WreckGrid(bevy::platform::collections::HashMap<(i32, i32), Vec<u32>>);
 
 const WRECK_CELL: f32 = 16.0;
 
@@ -1223,7 +1238,10 @@ impl WreckList {
     /// Sort by id and rebuild the grid (call after filling `.0`).
     pub fn finish(&mut self) {
         self.0.sort_by_key(|w| w.0);
-        self.1 .0.clear();
+        // The cells keep their buffers from tick to tick (rebuilt every tick: re-allocating them showed).
+        for v in self.1 .0.values_mut() {
+            v.clear();
+        }
         for (i, w) in self.0.iter().enumerate() {
             let k = ((w.1.x / WRECK_CELL).floor() as i32, (w.1.y / WRECK_CELL).floor() as i32);
             self.1 .0.entry(k).or_default().push(i as u32);
@@ -2211,12 +2229,26 @@ pub fn make_snapshot(world: &mut World) -> Snapshot {
 }
 
 /// Fingerprint of a state; machines that simulated the same ticks get the same value.
+/// FNV-1a over the bincode bytes, streamed: the whole state is never held as one buffer.
 pub fn state_hash(s: &Snapshot) -> u64 {
-    let mut h = 0xcbf29ce484222325u64;
-    for b in bincode::serialize(s).unwrap_or_default() {
-        h = (h ^ b as u64).wrapping_mul(0x100000001b3);
+    struct Fnv(u64);
+    impl std::io::Write for Fnv {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            for b in buf {
+                self.0 = (self.0 ^ *b as u64).wrapping_mul(0x100000001b3);
+            }
+            Ok(buf.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
     }
-    h
+    let mut h = Fnv(0xcbf29ce484222325);
+    if bincode::serialize_into(&mut h, s).is_err() {
+        // The old code hashed an empty buffer on failure.
+        return 0xcbf29ce484222325;
+    }
+    h.0
 }
 
 /// Entities that exist in the world but not in the state a client just rolled back to. They are

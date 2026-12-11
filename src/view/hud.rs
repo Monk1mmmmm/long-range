@@ -32,7 +32,7 @@ pub struct HudAssets {
     icons: HashMap<DefId, TextureHandle>,
     portraits: HashMap<DefId, Option<TextureHandle>>,
     blip: Option<TextureHandle>,
-    orders: HashMap<&'static str, TextureHandle>,
+    orders: std::sync::Arc<HashMap<&'static str, TextureHandle>>,
     minimap: Option<TextureHandle>,
 }
 
@@ -47,15 +47,18 @@ impl HudAssets {
             .clone()
     }
     /// Textures of the order-button icons, created on first use.
-    fn order_icons(&mut self, ctx: &egui::Context) -> HashMap<&'static str, TextureHandle> {
+    /// Shared, so the several panels asking for it each frame clone a pointer, not the map.
+    fn order_icons(&mut self, ctx: &egui::Context) -> std::sync::Arc<HashMap<&'static str, TextureHandle>> {
         if self.orders.is_empty() {
+            let mut orders = HashMap::new();
             for k in ["move", "attack_move", "patrol", "ground", "reclaim", "stop", "pause", "resume", "repeat", "upgrade", "assist", "mass", "energy", "time", "power", "capture", "revive", "terraform", "load", "unload", "ferry", "flag", "dig"] {
                 // Made near the pixel size the buttons show them at (24 points): sharper than
                 // shrinking the big sheet texture, which egui does without mipmaps.
                 let n = ((24.0 * ctx.pixels_per_point()).round() as usize).clamp(20, icons::ICON);
                 let px = icons::render_order_sized(k, n);
-                self.orders.insert(k, ctx.load_texture(format!("order_{k}"), egui::ColorImage::from_rgba_unmultiplied([n, n], &px), egui::TextureOptions::LINEAR));
+                orders.insert(k, ctx.load_texture(format!("order_{k}"), egui::ColorImage::from_rgba_unmultiplied([n, n], &px), egui::TextureOptions::LINEAR));
             }
+            self.orders = std::sync::Arc::new(orders);
         }
         self.orders.clone()
     }
@@ -1359,7 +1362,8 @@ pub fn ui_system(mut p: UiParams) -> Result {
                 built: uc.map(|x| x.0),
                 upg: up.map(|x| x.0),
                 orders: if own { orders.0.clone() } else { vec![] },
-                weapons: w.map(|w| w.list.clone()).unwrap_or_default(),
+                // Reload bars are drawn for own units only (map and selection panel).
+                weapons: if own { w.map(|w| w.list.clone()).unwrap_or_default() } else { vec![] },
                 factory: if own { f.cloned() } else { None },
                 work: b.map_or(0, |b| b.work),
                 seen: reveal || intel.seen & (1 << team) != 0,
@@ -2540,8 +2544,10 @@ pub fn ui_system(mut p: UiParams) -> Result {
                 let (sx, sz) = (if k & 1 == 0 { -hw } else { hw }, if k & 2 == 0 { -hl } else { hl });
                 let y = if k & 4 == 0 { u.y - crate::sim::HIT_BELOW } else { u.y + hb[1] };
                 match w2s(view, Vec3::new(u.pos.x + fx * sz + pf.x * sx, y, u.pos.y + fz * sz + pf.y * sx)) {
-                    Some((sp, _)) => *pt = sp,
-                    None => {
+                    // Corners nearer than the camera's near plane project to huge, wrong coordinates (giant
+                    // translucent planes across the view): such a box is skipped whole.
+                    Some((sp, depth)) if depth >= (view.cam_dist * 0.02).max(0.3) => *pt = sp,
+                    _ => {
                         ok = false;
                         break;
                     }

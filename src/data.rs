@@ -1337,7 +1337,15 @@ pub struct UnitDef {
     /// AI leaves it alone.
     #[serde(skip)]
     pub spawned: bool,
+    /// Categories `infantry`, `armored`, `drone` (bits `CAT_*`), worked out at load: hot paths test
+    /// them for every candidate, and a string compare over `categories` showed up there.
+    #[serde(skip)]
+    pub cat_bits: u8,
 }
+
+pub const CAT_INFANTRY: u8 = 1;
+pub const CAT_ARMORED: u8 = 2;
+pub const CAT_DRONE: u8 = 4;
 
 impl UnitDef {
     pub fn is_structure(&self) -> bool {
@@ -1369,7 +1377,7 @@ impl UnitDef {
     }
     /// A drone (category `drone`): radar towers with a `jammer` bring it down.
     pub fn is_drone(&self) -> bool {
-        self.has_category("drone")
+        self.cat_bits & CAT_DRONE != 0
     }
     /// A false radar echo (`decoy`).
     pub fn is_decoy(&self) -> bool {
@@ -1457,11 +1465,11 @@ impl UnitDef {
     }
     /// Foot soldiers (category "infantry"): they take cover and can occupy buildings.
     pub fn is_infantry(&self) -> bool {
-        self.has_category("infantry")
+        self.cat_bits & CAT_INFANTRY != 0
     }
     /// Tanks and other heavy vehicles (category "armored"): what cannons go for first.
     pub fn is_armored(&self) -> bool {
-        self.has_category("armored")
+        self.cat_bits & CAT_ARMORED != 0
     }
     /// A building infantry can occupy and fire from (a structure with a `transport` block).
     pub fn is_garrison(&self) -> bool {
@@ -1901,6 +1909,12 @@ impl Defs {
         }
         for d in spawned {
             units[d as usize].spawned = true;
+        }
+        for u in units.iter_mut() {
+            u.cat_bits = [("infantry", CAT_INFANTRY), ("armored", CAT_ARMORED), ("drone", CAT_DRONE)]
+                .iter()
+                .filter(|(c, _)| u.has_category(c))
+                .fold(0, |a, (_, b)| a | b);
         }
         let snapshot = units.clone();
         let mut icons: HashMap<(IconDef, u8), String> = HashMap::new();
