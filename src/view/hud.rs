@@ -2540,8 +2540,10 @@ pub fn ui_system(mut p: UiParams) -> Result {
                 let (sx, sz) = (if k & 1 == 0 { -hw } else { hw }, if k & 2 == 0 { -hl } else { hl });
                 let y = if k & 4 == 0 { u.y - crate::sim::HIT_BELOW } else { u.y + hb[1] };
                 match w2s(view, Vec3::new(u.pos.x + fx * sz + pf.x * sx, y, u.pos.y + fz * sz + pf.y * sx)) {
-                    Some((sp, _)) => *pt = sp,
-                    None => {
+                    // Corners nearer than the camera's near plane project to huge, wrong coordinates (giant
+                    // translucent planes across the view): such a box is skipped whole.
+                    Some((sp, depth)) if depth >= (view.cam_dist * 0.02).max(0.3) => *pt = sp,
+                    _ => {
                         ok = false;
                         break;
                     }
