@@ -3,6 +3,23 @@
 Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 (`scripts/release.sh` / `scripts/release.ps1` pick it up automatically).
 
+## v0.20.4
+
+Visuals
+- Themed map buildings: stand-in house models (stone, plaster, log, whitewashed, flat-roofed, town houses, Stalin-era blocks...) are now built per base building box, in a low (3x2x3) and a tall (3.4x3.4x3.4) variant, so every theme fits the hit box of the building it replaces. Stand-ins that no turning or stretching (0.6-1.4x) made fit were dropped. New unit names and descriptions in English and Ukrainian.
+- Hit box drawing skips boxes with a corner nearer than the camera's near plane (giant planes across the view).
+
+Performance
+- Unit and debris transforms are written only when they change, so standing models no longer re-propagate every frame.
+- Line of fire and shell flight skip ground samples that are surely above the terrain top and every water level (same answers as before).
+- Wreck grid keeps its cell buffers between ticks instead of re-allocating them; units inside a transport or garrison come from a sorted index instead of whole-census scans.
+- State hash is streamed instead of built in a full buffer, and the client reuses the hash snapshot as its confirmed state.
+- Unit categories (infantry, armored, drone) are bit flags set at load, not string compares in hot loops.
+- Menu keeps its data copy in an `Arc` (re-made only when the data hash changes); HUD shares order icons and copies weapon states for own units only; settings are saved when an edit ends, not every frame a slider moves.
+
+Internal
+- `main.rs` split into `lobby.rs`, `session.rs`, `menu.rs`, `presets.rs` and `selftest.rs`; the zone AI's `army()` and `eco()` split into phase functions. Moved code only, orders and simulation unchanged (state hashes equal).
+
 ## v0.20.3
 
 Interface
