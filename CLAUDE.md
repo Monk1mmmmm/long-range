@@ -298,7 +298,8 @@ drops terrain at screen sides (edit `fov/near/far` in place).
 | `src/view/marks.rs` | pings and map drawings (`Marks`: own ones to send, shown ones), team filter, sound |
 | `src/view/icons.rs` | procedural strategic icons, order icons, mouse cursors |
 | `src/view/cursor.rs` | hardware mouse cursor showing the click's action (`CursorWant` set by HUD from `hud::Frame::context` / order mode); takes cursor control from egui |
-| `src/main.rs` | menu, lobby, preset editor, host/client session loop, headless tests |
+| `src/main.rs` | menu, lobby, preset editor, host/client session loop, `headless` / `load_defs` helpers |
+| `src/selftest.rs` | headless tests: `--selftest`, `--combattest` (its `*_tests`), `--nettest`, `--replaytest` (child module of `main.rs`, uses its items via `super`) |
 | `src/update.rs`, `scripts/exe_updates.sh` | in-game updater: changed assets via tag's git tree + raw downloads, exe via zstd patch, curl, install + restart |
 | `src/theme.rs`, `assets/fonts/` | interface look (game, menus, editor): Play (all text, Cyrillic) and Michroma (title only, Latin) embedded, flat egui style (square, 1 px lines, no shadows, gradients or glows: requested), menu plates/buttons with cut corners, backdrop `assets/ui/menu_bg.png` |
 | `src/i18n.rs`, `assets/lang/` | localisation: `tr!` / `tx!` / `tr`, language files, completeness test |
