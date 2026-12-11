@@ -2574,11 +2574,13 @@ fn menu_ui(world: &mut World) {
                         ui.label(egui::RichText::new(tr!("common.name").to_uppercase()).font(theme::bold_font(ui.ctx(), 14.0)).color(theme::TEXT_DIM));
                         ui.add_space(6.0);
                         let edit = egui::TextEdit::singleline(&mut app.name).desired_width(ui.available_width()).char_limit(16).font(egui::FontId::proportional(16.0));
-                        if ui.add(edit).changed() {
-                            // Remembered for the next start.
-                            let mut s = world.resource_mut::<longrange::settings::Settings>();
-                            s.name = app.name.clone();
-                            s.save();
+                        let r = ui.add(edit);
+                        if r.changed() {
+                            world.resource_mut::<longrange::settings::Settings>().name = app.name.clone();
+                        }
+                        if r.lost_focus() {
+                            // Remembered for the next start (saved once typing is over).
+                            world.resource::<longrange::settings::Settings>().save();
                         }
                     });
                     ui.add_space(14.0);
