@@ -127,120 +127,86 @@
     "house": [
      "adr_stone_house",
      "adr_stone_house",
-     "adr_townhouse",
-     "adr_townhouse",
      "corner_house2"
     ],
     "house2": [
      "adr_stone_house",
      "adr_stone_house",
-     "adr_townhouse",
-     "adr_townhouse",
      "corner_house2"
     ],
     "house3": [
      "adr_stone_house",
      "adr_stone_house",
-     "adr_townhouse",
-     "adr_townhouse",
      "corner_house2"
     ],
     "house4": [
      "adr_stone_house",
      "adr_stone_house",
-     "adr_townhouse",
-     "adr_townhouse",
      "corner_house2"
     ],
     "house5": [
      "adr_stone_house",
      "adr_stone_house",
-     "adr_townhouse",
-     "adr_townhouse",
      "corner_house2"
     ],
     "house6": [
      "adr_stone_house",
      "adr_stone_house",
-     "adr_townhouse",
-     "adr_townhouse",
      "corner_house2"
     ],
     "house7": [
      "adr_stone_house",
      "adr_stone_house",
-     "adr_townhouse",
-     "adr_townhouse",
      "corner_house2"
     ],
     "house8": [
      "adr_stone_house",
      "adr_stone_house",
-     "adr_townhouse",
-     "adr_townhouse",
      "corner_house2"
     ],
     "house9": [
      "adr_stone_house",
      "adr_stone_house",
-     "adr_townhouse",
-     "adr_townhouse",
      "corner_house2"
     ],
     "corner_house1": [
      "adr_stone_house",
      "adr_stone_house",
-     "adr_townhouse",
-     "adr_townhouse",
      "corner_house2"
     ],
     "corner_house2": [
      "adr_stone_house",
      "adr_stone_house",
-     "adr_townhouse",
-     "adr_townhouse",
      "corner_house2"
     ],
     "corner_house3": [
      "adr_stone_house",
      "adr_stone_house",
-     "adr_townhouse",
-     "adr_townhouse",
      "corner_house2"
     ],
     "corner_house4": [
      "adr_stone_house",
      "adr_stone_house",
-     "adr_townhouse",
-     "adr_townhouse",
      "corner_house2"
     ],
     "row_house": [
      "adr_stone_house",
      "adr_stone_house",
-     "adr_townhouse",
-     "adr_townhouse",
      "corner_house2"
     ],
     "old_house2": [
      "adr_stone_house",
      "adr_stone_house",
-     "adr_townhouse",
-     "adr_townhouse",
      "corner_house2"
     ],
     "old_house3": [
      "adr_stone_house",
      "adr_stone_house",
-     "adr_townhouse",
-     "adr_townhouse",
      "corner_house2"
     ],
     "old_house4": [
      "adr_stone_house",
      "adr_stone_house",
-     "adr_townhouse",
-     "adr_townhouse",
      "corner_house2"
     ],
     "khata": [
@@ -339,137 +305,103 @@
    "looks": {
     "house": [
      "ce_plaster_house",
-     "ce_gabled_townhouse",
      "ce_plaster_house",
-     "ce_gabled_townhouse",
      "corner_house3",
      "old_house3"
     ],
     "house2": [
      "ce_plaster_house",
-     "ce_gabled_townhouse",
      "ce_plaster_house",
-     "ce_gabled_townhouse",
      "corner_house3",
      "old_house3"
     ],
     "house3": [
      "ce_plaster_house",
-     "ce_gabled_townhouse",
      "ce_plaster_house",
-     "ce_gabled_townhouse",
      "corner_house3",
      "old_house3"
     ],
     "house4": [
      "ce_plaster_house",
-     "ce_gabled_townhouse",
      "ce_plaster_house",
-     "ce_gabled_townhouse",
      "corner_house3",
      "old_house3"
     ],
     "house5": [
      "ce_plaster_house",
-     "ce_gabled_townhouse",
      "ce_plaster_house",
-     "ce_gabled_townhouse",
      "corner_house3",
      "old_house3"
     ],
     "house6": [
      "ce_plaster_house",
-     "ce_gabled_townhouse",
      "ce_plaster_house",
-     "ce_gabled_townhouse",
      "corner_house3",
      "old_house3"
     ],
     "house7": [
      "ce_plaster_house",
-     "ce_gabled_townhouse",
      "ce_plaster_house",
-     "ce_gabled_townhouse",
      "corner_house3",
      "old_house3"
     ],
     "house8": [
      "ce_plaster_house",
-     "ce_gabled_townhouse",
      "ce_plaster_house",
-     "ce_gabled_townhouse",
      "corner_house3",
      "old_house3"
     ],
     "house9": [
      "ce_plaster_house",
-     "ce_gabled_townhouse",
      "ce_plaster_house",
-     "ce_gabled_townhouse",
      "corner_house3",
      "old_house3"
     ],
     "corner_house1": [
      "ce_plaster_house",
-     "ce_gabled_townhouse",
      "ce_plaster_house",
-     "ce_gabled_townhouse",
      "corner_house3",
      "old_house3"
     ],
     "corner_house2": [
      "ce_plaster_house",
-     "ce_gabled_townhouse",
      "ce_plaster_house",
-     "ce_gabled_townhouse",
      "corner_house3",
      "old_house3"
     ],
     "corner_house3": [
      "ce_plaster_house",
-     "ce_gabled_townhouse",
      "ce_plaster_house",
-     "ce_gabled_townhouse",
      "corner_house3",
      "old_house3"
     ],
     "corner_house4": [
      "ce_plaster_house",
-     "ce_gabled_townhouse",
      "ce_plaster_house",
-     "ce_gabled_townhouse",
      "corner_house3",
      "old_house3"
     ],
     "row_house": [
      "ce_plaster_house",
-     "ce_gabled_townhouse",
      "ce_plaster_house",
-     "ce_gabled_townhouse",
      "corner_house3",
      "old_house3"
     ],
     "old_house2": [
      "ce_plaster_house",
-     "ce_gabled_townhouse",
      "ce_plaster_house",
-     "ce_gabled_townhouse",
      "corner_house3",
      "old_house3"
     ],
     "old_house3": [
      "ce_plaster_house",
-     "ce_gabled_townhouse",
      "ce_plaster_house",
-     "ce_gabled_townhouse",
      "corner_house3",
      "old_house3"
     ],
     "old_house4": [
      "ce_plaster_house",
-     "ce_gabled_townhouse",
      "ce_plaster_house",
-     "ce_gabled_townhouse",
      "corner_house3",
      "old_house3"
     ],
@@ -496,15 +428,11 @@
     "church": [
      "church_gothic"
     ],
-    "grocery": [
-     "shop_central"
-    ],
+    "grocery": [],
     "apartment2": [
      "ce_tenement"
     ],
-    "apartment": [
-     "ce_apartment_block"
-    ],
+    "apartment": [],
     "residential_tower": [
      "ce_apartment_block",
      "sov_block5"
