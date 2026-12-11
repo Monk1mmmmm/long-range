@@ -3854,14 +3854,13 @@ fn weapons(
             let mut gpoint: Option<Vec3> = None;
             let mut checked = false;
             // Target priority (weapon `prefer`): the class this weapon goes for first.
-            let preferred = |c: &Cen| -> bool {
-                match w.prefer.as_str() {
-                    "armored" => defs.get(c.def).is_armored(),
-                    "infantry" => defs.get(c.def).is_infantry(),
-                    _ => false,
-                }
+            let want = match w.prefer.as_str() {
+                "armored" => crate::data::CAT_ARMORED,
+                "infantry" => crate::data::CAT_INFANTRY,
+                _ => 0,
             };
-            let prioritised = matches!(w.prefer.as_str(), "armored" | "infantry");
+            let preferred = |c: &Cen| -> bool { defs.get(c.def).cat_bits & want != 0 };
+            let prioritised = want != 0;
             if let Some((gp, radius)) = ground.filter(|_| w.hits_land) {
                 let d = gp.dist(body.pos);
                 if d <= w.range + radius && d >= w.min_range {
