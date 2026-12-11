@@ -1215,7 +1215,7 @@ pub type WreckRow = (u32, V2, f32, DefId, f32, u32, bool);
 
 /// Lookup grid over `WreckList` (cells of `WRECK_CELL`, indices ascending); lookup only, never iterated.
 #[derive(Default)]
-struct WreckGrid(std::collections::HashMap<(i32, i32), Vec<u32>>);
+struct WreckGrid(bevy::platform::collections::HashMap<(i32, i32), Vec<u32>>);
 
 const WRECK_CELL: f32 = 16.0;
 
@@ -1223,7 +1223,10 @@ impl WreckList {
     /// Sort by id and rebuild the grid (call after filling `.0`).
     pub fn finish(&mut self) {
         self.0.sort_by_key(|w| w.0);
-        self.1 .0.clear();
+        // The cells keep their buffers from tick to tick (rebuilt every tick: re-allocating them showed).
+        for v in self.1 .0.values_mut() {
+            v.clear();
+        }
         for (i, w) in self.0.iter().enumerate() {
             let k = ((w.1.x / WRECK_CELL).floor() as i32, (w.1.y / WRECK_CELL).floor() as i32);
             self.1 .0.entry(k).or_default().push(i as u32);
