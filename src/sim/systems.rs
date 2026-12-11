@@ -272,6 +272,7 @@ fn census_build(
             hurt: hurt.map_or(false, |h| h.0 > 0.0),
         });
     }
+    census.finish();
     wrecks.0.clear();
     // Falling debris cannot be reclaimed, hit or hidden behind until it lands.
     wrecks.0.extend(wq.iter().filter(|w| !w.falling).map(|w| (w.id, w.pos, w.mass, w.def, w.piece, w.revive_at, w.heap)));
@@ -318,7 +319,7 @@ fn apply_commands(
                         let (Order::Move(p) | Order::AttackMove(p) | Order::Patrol(p)) = o else { continue };
                         let Some(h) = census.get(c.host).filter(|h| h.structure && defs.get(h.def).is_garrison()) else { continue };
                         let p = map.clamp(p);
-                        let riders: Vec<u32> = census.list.iter().filter(|t| t.host == h.id).map(|t| t.id).collect();
+                        let riders: Vec<u32> = census.riders(h.id).map(|t| t.id).collect();
                         let k = riders.iter().position(|r| *r == c.id).unwrap_or(0);
                         from = garrison_door(&map, &nav, h.pos, defs.get(h.def).radius(), p, k, riders.len());
                         commands.entity(e).remove::<Hosted>().insert(Body { pos: from, y: map.h(from), yaw: (p - from).angle(), vel: v2(0.0, 0.0) });
@@ -1129,7 +1130,7 @@ fn think(
 ) {
     // Free cargo slots of a transport, counting what was loaded earlier in this tick.
     let room = |effects: &Effects, tid: u32, cap: u8| -> i32 {
-        let aboard: i32 = census.list.iter().filter(|c| c.host == tid).map(|c| defs.get(c.def).cargo as i32).sum();
+        let aboard: i32 = census.riders(tid).map(|c| defs.get(c.def).cargo as i32).sum();
         let coming: i32 = effects.loaded.iter().filter(|l| l.1 == tid).filter_map(|l| census.get(l.0)).map(|c| defs.get(c.def).cargo as i32).sum();
         cap as i32 - aboard - coming
     };
@@ -1509,7 +1510,7 @@ fn think(
                 let lift = lifts.iter().find(|l| l.factory == tid).unwrap();
                 let fac = census.get(tid).unwrap();
                 let free = room(&effects, id, df.transport.as_ref().map_or(0, |t| t.capacity));
-                let aboard = census.list.iter().any(|t| t.host == id) || effects.loaded.iter().any(|l| l.1 == id);
+                let aboard = census.riders(id).next().is_some() || effects.loaded.iter().any(|l| l.1 == id);
                 let mut best: Option<(f32, u32)> = None;
                 for t in lift.fresh.iter().filter_map(|f| census.get(*f)) {
                     let td = defs.get(t.def);
@@ -1813,7 +1814,7 @@ fn think(
                             goal = Some(t.pos);
                         }
                     }
-                } else if let Some(t) = census.get(tid).filter(|t| t.done && !t.hosted && t.hp > 0.0 && carriable(df) && df.assault > 0.0 && defs.get(t.def).is_garrison() && census.list.iter().any(|r| r.host == t.id && r.done && r.hp > 0.0 && hostile(team, r.team))) {
+                } else if let Some(t) = census.get(tid).filter(|t| t.done && !t.hosted && t.hp > 0.0 && carriable(df) && df.assault > 0.0 && defs.get(t.def).is_garrison() && census.riders(t.id).any(|r| r.done && r.hp > 0.0 && hostile(team, r.team))) {
                     // An enemy-held building: storm it (`assaults` fights it out at the door), then walk in.
                     pop = false;
                     if near(t) {
@@ -1839,7 +1840,7 @@ fn think(
                 }
             }
             Some(Order::Ferry { pos: c, pick }) if ferries(df) => {
-                let aboard = census.list.iter().any(|t| t.host == id) || effects.loaded.iter().any(|l| l.1 == id);
+                let aboard = census.riders(id).next().is_some() || effects.loaded.iter().any(|l| l.1 == id);
                 // The next route point round the loop: when it is the beacon, this is the drop point.
                 let next_pick = orders.0.iter().skip(1).find_map(|o| if let Order::Ferry { pick, .. } = o { Some(*pick) } else { None });
                 match (pick, next_pick) {
@@ -1958,7 +1959,7 @@ fn think(
                         c = v2((x as f32 + 0.5) * CELL, (y as f32 + 0.5) * CELL);
                     }
                 }
-                let cargo: Vec<&Cen> = census.list.iter().filter(|t| t.host == id).collect();
+                let cargo: Vec<&Cen> = census.riders(id).collect();
                 if df.transport.is_none() || cargo.is_empty() {
                     pop = true;
                 } else if is_struct {
@@ -2019,7 +2020,7 @@ fn think(
                         let mut room_left: Vec<(u32, V2, i32)> = vec![];
                         for b in census.list.iter().filter(|b| b.structure && b.done && !b.hosted && b.hp > 0.0 && b.host != id && defs.get(b.def).is_garrison() && c.dist(b.pos) <= radius + b.radius) {
                             let Some(tr) = &defs.get(b.def).transport else { continue };
-                            let used: i32 = census.list.iter().filter(|r| r.host == b.id && r.hp > 0.0).map(|r| defs.get(r.def).cargo as i32).sum();
+                            let used: i32 = census.riders(b.id).filter(|r| r.hp > 0.0).map(|r| defs.get(r.def).cargo as i32).sum();
                             room_left.push((b.id, b.pos, tr.capacity as i32 - used));
                         }
                         room_left.sort_by_key(|r| r.0);
@@ -2251,7 +2252,7 @@ fn may_board(defs: &Defs, census: &Census, df: &crate::data::UnitDef, t: &Cen, t
     if td.is_garrison() {
         // Every garrison (houses, bunkers, field bunkers, watch towers) belongs to whoever holds
         // it: an empty one is open to anybody but the hostile side's.
-        let empty = || !census.list.iter().any(|r| r.host == t.id && r.hp > 0.0);
+        let empty = || !census.riders(t.id).any(|r| r.hp > 0.0);
         df.is_infantry() && (t.team == team || t.owner == NEUTRAL || (t.owner != HOSTILE && empty()))
     } else {
         t.team == team && (td.transport.is_none() || fits(td, df))
@@ -2262,7 +2263,7 @@ fn may_board(defs: &Defs, census: &Census, df: &crate::data::UnitDef, t: &Cen, t
 /// enemy infantry? Only infantry with an `assault` value do.
 fn storms(defs: &Defs, census: &Census, df: &crate::data::UnitDef, t: &Cen, team: u8) -> bool {
     let td = defs.get(t.def);
-    df.is_infantry() && df.assault > 0.0 && carriable(df) && td.is_garrison() && t.done && t.hp > 0.0 && hostile(team, t.team) && census.list.iter().any(|r| r.host == t.id && r.done && r.hp > 0.0 && hostile(team, r.team))
+    df.is_infantry() && df.assault > 0.0 && carriable(df) && td.is_garrison() && t.done && t.hp > 0.0 && hostile(team, t.team) && census.riders(t.id).any(|r| r.done && r.hp > 0.0 && hostile(team, r.team))
 }
 
 /// A finished, standing trench piece (a field work dug into the ground).
@@ -2518,7 +2519,7 @@ fn assaults(census: Res<Census>, defs: Res<Defs>, mut effects: ResMut<Effects>) 
         // Defenders: the enemy infantry inside a building, or standing in a trench piece.
         let inside: Vec<&Cen> = match census.get(bid).filter(|t| is_trench(&defs, t)) {
             Some(piece) => trench_holders(&census, &defs, piece, team).into_iter().filter_map(|id| census.get(id)).collect(),
-            None => census.list.iter().filter(|r| r.host == bid && r.done && r.hp > 0.0 && hostile(team, r.team)).collect(),
+            None => census.riders(bid).filter(|r| r.done && r.hp > 0.0 && hostile(team, r.team)).collect(),
         };
         let (Some(a0), Some(d0)) = (attackers.first(), inside.first()) else { continue };
         let hit: f32 = attackers.iter().map(|c| defs.get(c.def).assault).sum::<f32>() * DT;
@@ -3936,7 +3937,7 @@ fn weapons(
                 }
             }
             // A sniper rifle ignores buildings with nobody of the enemy inside.
-            if w.snipe && target.is_some_and(|c| defs.get(c.def).is_garrison() && !census.list.iter().any(|r| r.host == c.id && r.done && r.hp > 0.0 && hostile(team, r.team))) {
+            if w.snipe && target.is_some_and(|c| defs.get(c.def).is_garrison() && !census.riders(c.id).any(|r| r.done && r.hp > 0.0 && hostile(team, r.team))) {
                 target = None;
             }
             // Direct fire: find where on the target a shell gets to before the ground (checked
@@ -4386,7 +4387,7 @@ fn projectiles(
         if victim != 0 && p.snipe {
             // Through the window: the lowest-id enemy rider takes it, the building nothing.
             let rider = census.get(victim).filter(|c| defs.get(c.def).is_garrison()).and_then(|_| {
-                census.list.iter().filter(|r| r.host == victim && r.done && r.hp > 0.0 && hostile(team, r.team)).min_by_key(|r| r.id)
+                census.riders(victim).filter(|r| r.done && r.hp > 0.0 && hostile(team, r.team)).min_by_key(|r| r.id)
             });
             match rider {
                 Some(r) => effects.damage.push((r.id, p.damage, p.dtype as usize, p.owner)),
@@ -4775,7 +4776,7 @@ fn can_seize(census: &Census, defs: &Defs, team: u8, t: &Cen) -> bool {
         && t.team != team
         && t.known_to(team)
         && seizable(defs.get(t.def))
-        && !(defs.get(t.def).is_garrison() && census.list.iter().any(|r| r.host == t.id && r.hp > 0.0))
+        && !(defs.get(t.def).is_garrison() && census.riders(t.id).any(|r| r.hp > 0.0))
 }
 
 /// The nearest building within `infantry_capture_reach` that infantry of `team` standing at `pos`
@@ -4937,7 +4938,7 @@ fn deaths(
             commands.entity(e).insert(Hurt(defs.rules.repair_lockout));
         }
         if standing && d.is_garrison() && defs.rules.garrison_damage > 0.0 {
-            for r in census.list.iter().filter(|r| r.host == id && r.done) {
+            for r in census.riders(id).filter(|r| r.done) {
                 riders_hit.push((r.id, dmg * defs.rules.garrison_damage, dtype, by));
             }
         }
@@ -5014,7 +5015,7 @@ fn deaths(
             // Infantry inside are thrown out of the ruin, hurt (unless it was taken apart quietly);
             // infantry riding an armoured carrier bail out of the wreck the same way (anything else
             // in it - vehicles, a commander - dies with it).
-            let inside: Vec<&Cen> = census.list.iter().filter(|r| r.host == u.id && r.done && (!carrier || defs.get(r.def).is_infantry())).collect();
+            let inside: Vec<&Cen> = census.riders(u.id).filter(|r| r.done && (!carrier || defs.get(r.def).is_infantry())).collect();
             for (k, r) in inside.iter().enumerate() {
                 let p = set_down(&map, &nav, b.pos + V2::from_angle(k as f32 * 2.4 + u.id as f32) * (d.radius() + 1.0));
                 commands.entity(r.e).try_remove::<Hosted>().try_insert((Body { pos: p, y: map.h(p), yaw: (p - b.pos).angle(), vel: v2(0.0, 0.0) }, Orders::default(), Mover { anchor: p, path_goal: p, ..default() }));

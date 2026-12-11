@@ -1104,6 +1104,8 @@ pub struct Census {
     /// Only looked up, never iterated: the faster (not keyed) hasher changes nothing.
     pub index: bevy::platform::collections::HashMap<u32, usize>,
     grid: bevy::platform::collections::HashMap<(i32, i32), Vec<u32>>,
+    /// (host id, index in `list`) of every unit inside another, sorted (`finish`): `riders`.
+    inside: Vec<(u32, u32)>,
 }
 
 const GRID: f32 = 16.0;
@@ -1112,10 +1114,23 @@ impl Census {
     pub fn clear(&mut self) {
         self.list.clear();
         self.index.clear();
+        self.inside.clear();
         // The cells keep their buffers from tick to tick (clearing them in any order is the same).
         for v in self.grid.values_mut() {
             v.clear();
         }
+    }
+    /// After the last `push`: indexes who is inside whom (hosts do not change during a tick).
+    pub fn finish(&mut self) {
+        self.inside.clear();
+        self.inside.extend(self.list.iter().enumerate().filter(|(_, c)| c.host != 0).map(|(i, c)| (c.host, i as u32)));
+        self.inside.sort_unstable();
+    }
+    /// The units inside `host` (a transport, garrison or trench holder), in id order: the same as
+    /// walking `list` for `host == id`, without walking it. Nothing for 0.
+    pub fn riders(&self, host: u32) -> impl Iterator<Item = &Cen> {
+        let from = self.inside.partition_point(|r| r.0 < host);
+        self.inside[from..].iter().take_while(move |r| r.0 == host && host != 0).map(|r| &self.list[r.1 as usize])
     }
     pub fn push(&mut self, c: Cen) {
         let i = self.list.len();

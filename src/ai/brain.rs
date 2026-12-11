@@ -4046,7 +4046,7 @@ fn army(b: &mut Brain, pf: &Profile, me: u8, cx: &Ctx, mine: &[Mine], out: &mut 
         // piece with enemy infantry in it (attacking one of them storms the piece).
         let mut points: Vec<(u32, V2, f32)> = vec![];
         for (id, s) in b.memory.iter().filter(|(_, s)| s.structure && s.known && defs.get(s.def).is_garrison()) {
-            let held: f32 = census.list.iter().filter(|r| r.host == *id && r.hp > 0.0 && hostile(team, r.team)).map(|r| defs.get(r.def).assault.max(1.0)).sum();
+            let held: f32 = census.riders(*id).filter(|r| r.hp > 0.0 && hostile(team, r.team)).map(|r| defs.get(r.def).assault.max(1.0)).sum();
             if held > 0.0 {
                 points.push((*id, s.pos, held));
             }
