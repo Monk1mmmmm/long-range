@@ -640,7 +640,8 @@ fn host_ticks(w: &mut World, sim: &mut HostSim, cmds: Vec<(u8, Command)>, n: u32
         let hash = match &turn {
             // The fingerprint and the post-game statistics (so a replay that ends early still has them).
             S2C::Turn { tick, .. } if rec && tick % replay::HASH_EVERY == 0 => Some((
-                state_hash(&make_snapshot(w)),
+                // Replay fingerprints fall on network ones: the host took it already when hashing.
+                sim.hash_of(*tick).unwrap_or_else(|| state_hash(&make_snapshot(w))),
                 replay::StatsSheet::new(w.resource::<Game>(), w.resource::<Defs>()),
             )),
             _ => None,

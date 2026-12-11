@@ -2211,12 +2211,26 @@ pub fn make_snapshot(world: &mut World) -> Snapshot {
 }
 
 /// Fingerprint of a state; machines that simulated the same ticks get the same value.
+/// FNV-1a over the bincode bytes, streamed: the whole state is never held as one buffer.
 pub fn state_hash(s: &Snapshot) -> u64 {
-    let mut h = 0xcbf29ce484222325u64;
-    for b in bincode::serialize(s).unwrap_or_default() {
-        h = (h ^ b as u64).wrapping_mul(0x100000001b3);
+    struct Fnv(u64);
+    impl std::io::Write for Fnv {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            for b in buf {
+                self.0 = (self.0 ^ *b as u64).wrapping_mul(0x100000001b3);
+            }
+            Ok(buf.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
     }
-    h
+    let mut h = Fnv(0xcbf29ce484222325);
+    if bincode::serialize_into(&mut h, s).is_err() {
+        // The old code hashed an empty buffer on failure.
+        return 0xcbf29ce484222325;
+    }
+    h.0
 }
 
 /// Entities that exist in the world but not in the state a client just rolled back to. They are
