@@ -431,9 +431,11 @@ pub fn debris_visuals(
             let y = if w.falling { lerped.y.max(floor) } else { floor };
             Vec3::new(lerped.x, y, lerped.z)
         };
-        t.translation = pos;
-        t.rotation = rot;
-        t.scale = shape;
+        // Settled pieces keep the same pose: leave `Transform` unchanged then (no re-propagation).
+        let want = Transform { translation: pos, rotation: rot, scale: shape };
+        if *t != want {
+            *t = want;
+        }
         // Low effects: not shown while falling. Falling pieces only where we see (landed ones are
         // remembered like wrecks).
         let shown = if w.falling { level > 0 && fog.visible(flat(pos)) } else { true };
