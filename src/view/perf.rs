@@ -3,7 +3,7 @@
 //! binary). Measurement only: nothing reads it back, it is not part of the simulation state.
 //!
 //! Where a frame's time goes:
-//! - `session`: `main.rs::session_update` (simulation ticks, network, replay recording);
+//! - `session`: `session.rs::session_update` (simulation ticks, network, replay recording);
 //! - each view system of `ViewPlugin`'s chain (`VIEW_NAMES`), timed by `vmark::<I>` between them;
 //! - `hud`: the HUD's egui pass (`hud::ui_system`);
 //! - main world: First to Last of the main schedule; render world: its `Render` schedule (CPU,

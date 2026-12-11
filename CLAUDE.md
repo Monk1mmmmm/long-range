@@ -145,7 +145,7 @@ drops terrain at screen sides (edit `fov/near/far` in place).
   makes 2-player maps only (half turn is one rotation mapping rectangle onto itself), `scatter_features` /
   editor's towns use no symmetry on rectangle with more starts. Square maps simulate exactly as before.
 - Simulation: 10 ticks/s in schedule `SimTick`, run on EVERY machine (`netplay.rs`, called from
-  `main.rs::session_update`). Only commands cross network: host bundles each tick's commands (own,
+  `session.rs::session_update`). Only commands cross network: host bundles each tick's commands (own,
   AI's, clients') into `Turn`; clients show prediction `lead` ticks ahead, apply own commands
   at once, and on every turn roll back to last confirmed state (`sim::restore`) and re-simulate.
 - Simulation must stay deterministic, Linux and Windows alike (`--selftest` prints state hashes that
@@ -174,12 +174,12 @@ drops terrain at screen sides (edit `fov/near/far` in place).
     desyncs rollback, joining and state hash.
 - **Simulation thread** (`src/simrun.rs`, host and replays): a windowed host forks the simulation into a world of its own
   (`sim::fork_world`, set up the way a joining client is, AIs and `TurnLog` move along) and runs its ticks in batches
-  on the "simulation" thread (`main.rs::host_ticks`, at most `BATCH_SECS` wall time each, `Ran` brings back
+  on the "simulation" thread (`session.rs::host_ticks`, at most `BATCH_SECS` wall time each, `Ran` brings back
   `HostSim`, turns and replay fingerprints). The app's world is then only the view's copy: `sim::mirror` (snapshot +
   `restore`, visual events, wreck list, `SimProfile`) after each batch. A frame that finds the batch still running
   only draws (`Role::Host.idle` keeps its time); everything that reads or changes the game goes through `sw!()` in
   `session_frame` (the simulation world, or the app's world when there is no thread). No thread for the benchmark,
-  headless tests or with `LR_SIMTHREAD=0`. A watched replay does the same (`main.rs::replay_update`): its
+  headless tests or with `LR_SIMTHREAD=0`. A watched replay does the same (`session.rs::replay_update`): its
   `replay::Playback` is a resource of the simulation world, batches play (`replay_ticks`) or jump (`SEEK_BATCH_SECS`)
   there, `Played` says a batch is done. Clients still simulate in the app's world.
 - AI runs on host only; its commands reach clients inside turns. Its working state (`ai::Ai`,
@@ -191,17 +191,17 @@ drops terrain at screen sides (edit `fov/near/far` in place).
   `ClientSim.rewound`) and state fingerprint every `replay::HASH_EVERY` ticks. Host records turns it makes,
   client what it confirms (`ClientSim.log`, drained by session), so every player and observer gets one.
   Files: `replays/*.lrr` next to `settings.json`, oldest beyond `replay::KEEP` deleted, games under 15 s
-  leave none. Main menu "Replays" (`main.rs::replays_ui`) lists them; watching is `Role::Replay` (`replay_update`):
+  leave none. Main menu "Replays" (`menu.rs::replays_ui`) lists them; watching is `Role::Replay` (`replay_update`):
   re-simulates as `OBSERVER` with pause, speed slider (log scale x0.25-x32, double-click = x1), time line, vision (`ViewState.replay`, `hud::replay_bar`); jumping back
   restores nearest state kept every `HASH_EVERY` ticks. A fingerprint mismatch (another version) is shown, not
   fatal. `--nettest` writes host's and client's replay and plays both back.
 - A player who quits resigns (`C2S::Leave` -> `Command::Resign`), game goes on. A player whose connection only
-  breaks (closed, or silent `CLIENT_SILENT_SECS`) is `Away` (`main.rs`, details there): game pauses, they have
+  breaks (closed, or silent `CLIENT_SILENT_SECS`) is `Away` (`session.rs`, details there): game pauses, they have
   `DROP_WAIT_SECS` to come back - client reconnects to same host by itself (`RECONNECT_SECS`, `C2S::Rejoin`), or
   after restart joins again from browser under same name (`C2S::Hello` -> `S2C::Start` with current state);
   anyone may resume meanwhile. Debug: `LR_CUT=secs` breaks a client's connection once. A host that quits
   sends `S2C::Leaving`. When host leaves (said so, refused reconnect, or unreachable for `RECONNECT_SECS`),
-  remaining humans take over (host migration, `main.rs::take_over`): host
+  remaining humans take over (host migration, `session.rs::take_over`): host
   sends `S2C::Peers` (human players + addresses) at start and whenever someone leaves; lowest-numbered
   remaining human becomes host from its last confirmed state (AIs restart, old host's player resigns), others
   reconnect with `C2S::Rejoin` and get full state; game waits up to `REJOIN_WAIT_SECS` for them.
@@ -237,7 +237,7 @@ drops terrain at screen sides (edit `fov/near/far` in place).
 - All content lives in JSON under `assets/data`. Never hard-code unit stats or names in Rust; AI finds
   units by role (extractor, generator, factory...).
 - `Defs` resource is data set current game uses: built-in data, host-chosen preset,
-  or host's data received in `S2C::Start`. `main.rs::restore_defs` puts built-in data back on way
+  or host's data received in `S2C::Start`. `menu.rs::restore_defs` puts built-in data back on way
   to main menu. `Defs.pack` (`data::DataPack`) holds file texts it was built from.
 - JSON files under `assets/data` have CRLF line endings; keep them (data hash is taken of bytes).
 - Owners 250/251 are neutral and hostile sides (teams 14/15). Neutral units are never auto-targeted.
@@ -279,7 +279,7 @@ drops terrain at screen sides (edit `fov/near/far` in place).
 | `src/net.rs` | TCP host/client, UDP LAN discovery, message types |
 | `src/simrun.rs` | `SimRun`: the simulation world handed to a worker thread with a job, home between jobs (host's and replay's simulation thread) |
 | `src/netplay.rs` | `HostSim` (turn scheduling, hash check), `ClientSim` (prediction, rollback, resync) |
-| `src/replay.rs` | replays: file format, `Recorder` (fed by `main.rs::session_update`), list/load, `Playback` (re-simulation, jumping back via kept states) |
+| `src/replay.rs` | replays: file format, `Recorder` (fed by `session.rs::session_update`), list/load, `Playback` (re-simulation, jumping back via kept states) |
 | `src/view/mod.rs` | view state, unit visuals, interpolation, turret animation |
 | `src/view/stats.rs` | post-game statistics window (button under the VICTORY / DEFEAT banner): graphs and column charts of mass/energy produced, reclaimed, spent, wasted, and built / killed / lost by player and unit type, from `Game.stats` (`sim::Stats`, kept by `income`, `build_progress`, `deaths`; kill credit via the attacker in `sim::Hit`) |
 | `src/view/hud.rs` | camera, selection, orders, overlays, HUD panels (one egui pass) |
@@ -298,7 +298,11 @@ drops terrain at screen sides (edit `fov/near/far` in place).
 | `src/view/marks.rs` | pings and map drawings (`Marks`: own ones to send, shown ones), team filter, sound |
 | `src/view/icons.rs` | procedural strategic icons, order icons, mouse cursors |
 | `src/view/cursor.rs` | hardware mouse cursor showing the click's action (`CursorWant` set by HUD from `hud::Frame::context` / order mode); takes cursor control from egui |
-| `src/main.rs` | menu, lobby, preset editor, host/client session loop, `headless` / `load_defs` helpers |
+| `src/main.rs` | start-up (`main`, CLI dispatch, `setup`), dev tools (`icon_sheet`, `dev_screenshot`), `headless` / `load_defs` / `client_ai` helpers; child modules below use its items via `super::*` (moved items are `pub(crate)`) |
+| `src/lobby.rs` | `HostLobby` / `ClientLobby`, keeping a host's map, preset and downloads, `new_lobby`, `start_game` |
+| `src/session.rs` | `Role`, `Session`, host/client/replay frame loop (`session_update`, `session_frame`, `replay_update`), simulation thread (`host_ticks`, `deliver`), recording, host migration (`take_over`) |
+| `src/menu.rs` | `Screen`, `AppState`, `menu_ui`, lobby widgets (`slot_rows`, `observer_rows`, `map_picture`), game browser, replays list, updater window |
+| `src/presets.rs` | preset editor (`PresetUi`, `presets_ui`) |
 | `src/selftest.rs` | headless tests: `--selftest`, `--combattest` (its `*_tests`), `--nettest`, `--replaytest` (child module of `main.rs`, uses its items via `super`) |
 | `src/update.rs`, `scripts/exe_updates.sh` | in-game updater: changed assets via tag's git tree + raw downloads, exe via zstd patch, curl, install + restart |
 | `src/theme.rs`, `assets/fonts/` | interface look (game, menus, editor): Play (all text, Cyrillic) and Michroma (title only, Latin) embedded, flat egui style (square, 1 px lines, no shadows, gradients or glows: requested), menu plates/buttons with cut corners, backdrop `assets/ui/menu_bg.png` |
@@ -344,8 +348,8 @@ drops terrain at screen sides (edit `fov/near/far` in place).
 - **Suicide drones** (weapon `suicide: true`, `ammo: 1`; T2 Dove): the unit itself becomes a homing missile (`fire`). Details at `fire`.
 - **Movement**: land units accelerate/brake and choose forward or reverse by turn + travel time (`systems::locomotion`); Ctrl-held orders add `Command::Pace`. Details at `locomotion`.
 - **Adaptive maps** (`frankivsk_mini`, `frankivsk`, `liberec`; `tools/merge_variants.py`): `map.json` holds the union of starts + `variants` + `attached`; the lobby lists one entry (`folder#k`), `MapData::adapt` (host, `start_game`) trims to the slots played. Details at `adapt`.
-- **Game browser** (`Screen::Browse`, `main.rs::browser_ui`): UDP discovery (`net::Discovery`) + `net::GameAd`; joining by address too. Downloads of a host's map/data/assets: `main.rs::keep_downloads`. Details at `GameAd` / `keep_downloads`.
-- **Lobby** (`main.rs`): players, observers (`sim::OBSERVER`, `C2S::Observe`, never host), map preview, option tabs; a random map is made when chosen (`HostLobby::ensure_map`). Details at `ensure_map`.
+- **Game browser** (`Screen::Browse`, `menu.rs::browser_ui`): UDP discovery (`net::Discovery`) + `net::GameAd`; joining by address too. Downloads of a host's map/data/assets: `lobby.rs::keep_downloads`. Details at `GameAd` / `keep_downloads`.
+- **Lobby** (`lobby.rs`, UI in `menu.rs`): players, observers (`sim::OBSERVER`, `C2S::Observe`, never host), map preview, option tabs; a random map is made when chosen (`HostLobby::ensure_map`). Details at `ensure_map`.
 - **Pings and drawings** (`view/marks.rs`): not commands: `C2S::Mark` -> host -> `S2C::Mark`, so they skip sim, hash and replay. Details at `Marks`.
 - **Small village houses** (`khata`, `cottage`, `dacha`, `farmhouse`...; models `art/models_civilian.py`): `tools/small_houses.py` swaps a share of houses on real-life maps; `osm_map.py` places them. Details in that script.
 - **Model scale**: the mod's own models use 2.5x the blueprint's `UniformScale` (sizes, footprints too); our `art/` models are in world units at scale 1; civilian map buildings doubled; towns dense (1-cell streets). Details at `ModelDef`.

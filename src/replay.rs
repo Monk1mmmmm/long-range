@@ -2,8 +2,8 @@
 //!
 //! The simulation is deterministic and only commands cross the network, so a replay is the state a
 //! client would join with (map, game data, starting snapshot) plus the commands of every tick. Every
-//! machine records the turns it confirms (`main.rs::session_update`): the host the turns it makes, a
-//! client the turns it receives. Playing back re-simulates them (`main.rs::Playback`).
+//! machine records the turns it confirms (`session.rs::session_update`): the host the turns it makes, a
+//! client the turns it receives. Playing back re-simulates them (`Playback`, below).
 //!
 //! File (`replays/<date>_<map>.lrr` next to `settings.json`): `MAGIC`, then frames
 //! `[u32 length][u8 tag][bincode]`: `TAG_INFO` (`ReplayInfo`: small, read by the replay list),
@@ -527,7 +527,7 @@ pub fn load(path: &Path) -> Result<Loaded, String> {
 
 /// Plays a loaded replay into the simulation world: one tick at a time, or jumping to a tick
 /// (back: from the nearest state kept on the way, every `HASH_EVERY` ticks). A resource of the
-/// world it plays into (`main.rs::replay_ticks`).
+/// world it plays into (`session.rs::replay_ticks`).
 #[derive(bevy::prelude::Resource)]
 pub struct Playback {
     turns: Vec<Turn>,
