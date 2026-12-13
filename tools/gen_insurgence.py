@@ -72,7 +72,7 @@ add("leader", ("Resistance Leader", "Лідер опору",
     size=[0.8, 1.05, 0.8], hit_box=[0.55, 1.0, 0.5], icon={"shape": "commander", "glyphs": []},
     move=dict(WALK, speed=4.6), vision=45, spot_time=8, spot_time_moving=1.5,
     eco={"mass": 1, "energy": 15, "store_mass": 500, "store_energy": 3000},
-    build={"rate": 6, "range": 6, "categories": ["structure", "convert", "fortification"], "tier": 2},
+    build={"rate": 6, "range": 6, "categories": ["structure", "convert", "fortification"], "tier": 2, "revive": True, "revive_speed": 3.0, "revive_bonus": 0.4},
     weapons=[weapon("Leader's Carbine", "Карабін лідера", prefer="infantry", damage=4, range=20, reload=0.3, speed=45, kind="direct", damage_type="SmallArms", spread=0.4, turret=rifle_turret())],
     wreck=False)
 
@@ -84,20 +84,20 @@ infantry("gunner", ("Machine Gunner", "Кулеметник", "Infantry with a l
                     "Піхотинець із ручним кулеметом: довгі черги косять піхоту й машини та відскакують від броні."),
          1, 90, (60, 430, 150), 4.4, icon=("bot", ["plus", "bar"]),
          weapons=[weapon("Light Machine Gun", "Ручний кулемет", prefer="infantry", damage=2.4, range=21, reload=0.55, speed=60, kind="direct", damage_type="SmallArms", salvo=4, salvo_delay=0.06, spread=0.9, turret=rifle_turret())])
-infantry("organizer", ("Organizer", "Організатор", "Local organizer: fits out neutral and own buildings for the cause (workshops, generators, hangars), builds slums, barricades and nests. Slow, but a house converted costs a fraction of a house built.",
-                       "Місцевий організатор: облаштовує нейтральні й свої будівлі під потреби руху (майстерні, генератори, ангари), зводить халупи, барикади й гнізда. Повільний, але переобладнати будинок набагато дешевше, ніж звести новий."),
+infantry("organizer", ("Organizer", "Організатор", "Local organizer: fits out neutral and own buildings for the cause (workshops, generators, hangars), builds slums, barricades and nests. Slow, but a house converted costs a fraction of a house built. Like every engineer of the movement, brings wrecks back to life fast and cheap (right-click a wreck, or J and drag a circle).",
+                       "Місцевий організатор: облаштовує нейтральні й свої будівлі під потреби руху (майстерні, генератори, ангари), зводить халупи, барикади й гнізда. Повільний, але переобладнати будинок набагато дешевше, ніж звести новий. Як і кожен інженер руху, швидко й дешево оживляє уламки (ПКМ по уламку або J і коло)."),
          1, 90, (50, 250, 240), 4.2, icon=("bot", ["eng"]), regen=0.6, assault=3,
-         eco={"store_mass": 10}, build={"rate": 4, "range": 5, "categories": ["structure", "convert", "fortification"], "tier": 1}, cats=[],
+         eco={"store_mass": 10}, build={"rate": 4, "range": 5, "categories": ["structure", "convert", "fortification"], "tier": 1, "revive": True, "revive_speed": 3.0, "revive_bonus": 0.4}, cats=[],
          weapons=[weapon("Pistol", "Пістолет", prefer="infantry", damage=2, range=10, reload=0.5, speed=30, kind="direct", damage_type="SmallArms", spread=0.8, turret=rifle_turret())])
 infantry("foreman", ("Foreman", "Бригадир", "Experienced builder: faster, and able to fit out the bigger buildings (tier 2 conversions).",
                      "Досвідчений будівельник: швидший, і може облаштовувати більші будівлі (переобладнання 2 рівня)."),
          2, 110, (110, 700, 450), 4.2, icon=("bot", ["eng"]), regen=0.6, assault=3, model=mdl("organizer", 1.0, "organizer"),
-         eco={"store_mass": 20}, build={"rate": 7, "range": 6, "categories": ["structure", "convert", "fortification"], "tier": 2},
+         eco={"store_mass": 20}, build={"rate": 7, "range": 6, "categories": ["structure", "convert", "fortification"], "tier": 2, "revive": True, "revive_speed": 3.0, "revive_bonus": 0.4},
          weapons=[weapon("Pistol", "Пістолет", prefer="infantry", damage=2, range=10, reload=0.5, speed=30, kind="direct", damage_type="SmallArms", spread=0.8, turret=rifle_turret())])
 infantry("master_builder", ("Master Builder", "Майстер-будівельник", "The best organizer the movement has: the fastest builder, and the only one who can fit out the biggest buildings (tier 3 conversions).",
                             "Найкращий організатор руху: найшвидший будівельник, єдиний, хто може облаштовувати найбільші будівлі (переобладнання 3 рівня)."),
          3, 130, (220, 1500, 800), 4.2, icon=("bot", ["eng"]), regen=0.6, assault=3, model=mdl("organizer", 1.0, "organizer"),
-         eco={"store_mass": 30}, build={"rate": 12, "range": 7, "categories": ["structure", "convert", "fortification"], "tier": 3},
+         eco={"store_mass": 30}, build={"rate": 12, "range": 7, "categories": ["structure", "convert", "fortification"], "tier": 3, "revive": True, "revive_speed": 3.0, "revive_bonus": 0.4},
          weapons=[weapon("Pistol", "Пістолет", prefer="infantry", damage=2, range=10, reload=0.5, speed=30, kind="direct", damage_type="SmallArms", spread=0.8, turret=rifle_turret())])
 infantry("rpg", ("RPG Fighter", "Гранатометник", "Infantry with a rocket-propelled grenade. One strong shot at armour, then a long reload; best from a window.",
                  "Піхотинець із реактивним гранатометом. Один сильний постріл по броні, потім довга перезарядка; найкраще з вікна."),
@@ -181,6 +181,11 @@ car("rocket_truck", ("Rocket Truck", "Вантажівка-залпівник", 
                      "Вантажівка з батареєю ракетних труб. Дуже далеко, великі вибухи, болісно довге перезаряджання; потрібні розвідники."),
     3, 260, (520, 4200, 1500), (2.2, 2.1, 5.2), {"kind": "land", "speed": 3.8, "reverse": 2.6, "accel": 1.4, "turn": 55}, ["dot", "bar"], armor="LightTank", categories=["armored", "artillery"], vision=22,
     weapons=[weapon("Rocket Battery", "Ракетна батарея", damage=45, range=210, reload=20.0, speed=70, kind="arc", damage_type="Explosive", radius=5.5, min_range=50, salvo=8, salvo_delay=0.3, spread=10.0, aim_time=1.5, hold=5.0, turret=VEH_TURRET(14, 35))])
+
+car("bomb_truck", ("Bomb Truck", "Вантажівка-бомба", "A remote-controlled delivery van packed with explosives and driven by wire from afar. Give it a ground target (an Attack order): it races there and blows itself up with a huge blast. Fast, fragile, one use; a long way from Coalition's missiles, but just as final.",
+                   "Дистанційно кероване фургонне авто, набите вибухівкою, яким рулять здалеку. Дайте йому наземну ціль (наказ атаки): воно мчить туди й підриває себе величезним вибухом. Швидке, крихке, одноразове; далеко не ракета Коаліції, але так само остаточне."),
+    2, 110, (130, 900, 330), (1.8, 1.7, 4.0), {"kind": "land", "speed": 10.5, "reverse": 3.0, "accel": 5.0, "turn": 110}, ["chevron", "bar"], armor="Light", categories=["missile"], wreck=False, vision=22,
+    weapons=[weapon("Truck Bomb", "Автомобільна бомба", damage=1500, range=5, reload=1.0, speed=30, kind="missile", damage_type="Explosive", radius=6.5, turn_rate=400, ammo=1, suicide=True, targets=["land"])])
 
 # ------------------------------------------------------------------------------------------------ air
 AIR = dict(armor="Air", built_by="air", spot_time=4, spot_time_moving=1.0)

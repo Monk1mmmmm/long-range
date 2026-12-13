@@ -67,7 +67,10 @@
      "convert",
      "fortification"
     ],
-    "tier": 2
+    "tier": 2,
+    "revive": true,
+    "revive_speed": 3.0,
+    "revive_bonus": 0.4
    },
    "weapons": [
     {
@@ -253,7 +256,7 @@
   {
    "id": "organizer",
    "name": "Organizer",
-   "desc": "Local organizer: fits out neutral and own buildings for the cause (workshops, generators, hangars), builds slums, barricades and nests. Slow, but a house converted costs a fraction of a house built.",
+   "desc": "Local organizer: fits out neutral and own buildings for the cause (workshops, generators, hangars), builds slums, barricades and nests. Slow, but a house converted costs a fraction of a house built. Like every engineer of the movement, brings wrecks back to life fast and cheap (right-click a wreck, or J and drag a circle).",
    "stealth": 3,
    "assault": 3,
    "categories": [
@@ -326,7 +329,10 @@
      "convert",
      "fortification"
     ],
-    "tier": 1
+    "tier": 1,
+    "revive": true,
+    "revive_speed": 3.0,
+    "revive_bonus": 0.4
    },
    "model": {
     "mesh": "models/organizer.glb",
@@ -413,7 +419,10 @@
      "convert",
      "fortification"
     ],
-    "tier": 2
+    "tier": 2,
+    "revive": true,
+    "revive_speed": 3.0,
+    "revive_bonus": 0.4
    },
    "model": {
     "mesh": "models/organizer.glb",
@@ -500,7 +509,10 @@
      "convert",
      "fortification"
     ],
-    "tier": 3
+    "tier": 3,
+    "revive": true,
+    "revive_speed": 3.0,
+    "revive_bonus": 0.4
    },
    "model": {
     "mesh": "models/organizer.glb",
@@ -1776,6 +1788,78 @@
     "brightness": 1.0
    },
    "portrait": "icons/units/rocket_truck.png"
+  },
+  {
+   "id": "bomb_truck",
+   "name": "Bomb Truck",
+   "desc": "A remote-controlled delivery van packed with explosives and driven by wire from afar. Give it a ground target (an Attack order): it races there and blows itself up with a huge blast. Fast, fragile, one use; a long way from Coalition's missiles, but just as final.",
+   "armor": "Light",
+   "built_by": "land",
+   "select_sound": "select_vehicle",
+   "spot_time": 3,
+   "spot_time_moving": 1.0,
+   "tier": 2,
+   "hp": 110,
+   "cost": {
+    "mass": 130,
+    "energy": 900,
+    "time": 330
+   },
+   "size": [
+    1.8,
+    1.7,
+    4.0
+   ],
+   "hit_box": [
+    1.8,
+    1.7,
+    4.0
+   ],
+   "icon": {
+    "shape": "land",
+    "glyphs": [
+     "chevron",
+     "bar"
+    ]
+   },
+   "move": {
+    "kind": "land",
+    "speed": 10.5,
+    "reverse": 3.0,
+    "accel": 5.0,
+    "turn": 110
+   },
+   "vision": 22,
+   "weapons": [
+    {
+     "name": "Truck Bomb",
+     "damage": 1500,
+     "range": 5,
+     "reload": 1.0,
+     "speed": 30,
+     "kind": "missile",
+     "damage_type": "Explosive",
+     "radius": 6.5,
+     "turn_rate": 400,
+     "ammo": 1,
+     "suicide": true,
+     "targets": [
+      "land"
+     ]
+    }
+   ],
+   "categories": [
+    "missile"
+   ],
+   "wreck": false,
+   "model": {
+    "mesh": "models/bomb_truck.glb",
+    "albedo": "models/bomb_truck_albedo.png",
+    "team_mask": "models/bomb_truck_team.png",
+    "scale": 1.0,
+    "brightness": 1.0
+   },
+   "portrait": "icons/units/bomb_truck.png"
   },
   {
    "id": "deltaplane",

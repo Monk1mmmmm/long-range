@@ -1179,7 +1179,7 @@
     },
     "organizer": {
       "name": "Organizer",
-      "desc": "Local organizer: fits out neutral and own buildings for the cause (workshops, generators, hangars), builds slums, barricades and nests. Slow, but a house converted costs a fraction of a house built."
+      "desc": "Local organizer: fits out neutral and own buildings for the cause (workshops, generators, hangars), builds slums, barricades and nests. Slow, but a house converted costs a fraction of a house built. Like every engineer of the movement, brings wrecks back to life fast and cheap (right-click a wreck, or J and drag a circle)."
     },
     "foreman": {
       "name": "Foreman",
@@ -1412,6 +1412,10 @@
     "aid_station4": {
       "name": "Aid Station",
       "desc": "Volunteers who help with everything: automatically assists every construction, upgrade and repair within its radius. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version."
+    },
+    "bomb_truck": {
+      "name": "Bomb Truck",
+      "desc": "A remote-controlled delivery van packed with explosives and driven by wire from afar. Give it a ground target (an Attack order): it races there and blows itself up with a huge blast. Fast, fragile, one use; a long way from Coalition's missiles, but just as final."
     }
   },
   "weapons": {
@@ -1472,7 +1476,8 @@
     "nest_machine_gun": "Nest Machine Gun",
     "flak_machine_guns": "Flak Machine Guns",
     "heavy_rpg": "Heavy RPG",
-    "pit_mortar": "Pit Mortar"
+    "pit_mortar": "Pit Mortar",
+    "truck_bomb": "Truck Bomb"
   },
   "terrain": {
     "grass": "Grass",
@@ -1894,6 +1899,12 @@
     "build_station_tip": "Immobile builder that assists anything in range on its own.",
     "build_scavenger": "Scavenger",
     "build_scavenger_tip": "Cannot build or assist; reclaims wrecks and revives them as its owner's units.",
+    "build_revive": "Revives wrecks",
+    "build_revive_tip": "A builder that also revives wrecks as working units (right-click a wreck), while still building.",
+    "build_revive_speed": "Revive speed",
+    "build_revive_speed_tip": "Multiplies its work on a revival site (1 = as fast as it builds).",
+    "build_revive_bonus": "Revive head start",
+    "build_revive_bonus_tip": "Share of the unit counted as built before any work, on top of what the wreck holds: the higher, the cheaper and quicker the revival (0 to 0.9).",
     "binoculars_range": "Range",
     "binoculars_range_tip": "How far it sees inside the cone (hills, trees and rocks still block it).",
     "binoculars_angle": "Cone width (deg)",
