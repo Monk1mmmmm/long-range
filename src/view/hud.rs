@@ -215,7 +215,7 @@ pub struct UiParams<'w, 's> {
     wheel: MessageReader<'w, 's, MouseWheel>,
     gizmos: Gizmos<'w, 's>,
     #[allow(clippy::type_complexity)]
-    units: Query<'w, 's, (&'static Unit, &'static Interp, &'static Health, &'static Intel, &'static Orders, Option<&'static Weapons>, Option<&'static Factory>, Option<&'static Builder>, Option<&'static UnderConstruction>, Option<&'static Upgrading>, Option<&'static Hosted>, Has<Paused>, (Option<&'static Capture>, Option<&'static Reactive>, Option<&'static Hurt>))>,
+    units: Query<'w, 's, (&'static Unit, &'static Interp, &'static Health, &'static Intel, &'static Orders, Option<&'static Weapons>, Option<&'static Factory>, Option<&'static Builder>, Option<&'static UnderConstruction>, Option<&'static Upgrading>, Option<&'static Hosted>, Has<Paused>, (Option<&'static Capture>, Option<&'static Reactive>, Option<&'static Hurt>, Option<&'static Disguise>))>,
     ui_sounds: ResMut<'w, super::sound::UiSounds>,
     marks: ResMut<'w, super::marks::Marks>,
     cursor: ResMut<'w, super::cursor::CursorWant>,
@@ -1120,7 +1120,16 @@ const SITE_TABS: [&str; 6] = [tx!("hud_tabs.economy"), tx!("hud_tabs.factories")
 
 /// Which engineer tab a building belongs to.
 fn site_tab_of(d: &UnitDef) -> usize {
-    if d.is_fieldwork() || d.is_mine() {
+    if d.convert.is_some() {
+        // Fittings for existing buildings: factories, then power and the like, then support.
+        if d.is_factory() {
+            1
+        } else if d.is_station() {
+            5
+        } else {
+            0
+        }
+    } else if d.is_fieldwork() || d.is_mine() {
         // Fortifications and mines sit with the turrets.
         2
     } else if d.is_factory() {
@@ -1342,19 +1351,24 @@ pub fn ui_system(mut p: UiParams) -> Result {
 
     // ---------------------------------------------------------------- per-frame unit data
     let mut infos: Infos = Infos::with_capacity(512);
-    for (u, i, h, intel, orders, w, f, b, uc, up, host, paused, (cap, era, hurt)) in &p.units {
+    for (u, i, h, intel, orders, w, f, b, uc, up, host, paused, (cap, era, hurt, dis)) in &p.units {
         let known = reveal || game.team_of(u.owner) == team || (intel.seen | intel.radar) & (1 << team) != 0;
         let is_hosted = host.is_some();
         if !known && !is_hosted {
             continue;
         }
         let own = u.owner == me;
+        // Another side takes a converted building for what it was, nobody's (`sim::Disguise`).
+        let (shown_def, shown_owner) = match dis {
+            Some(d) if game.team_of(u.owner) != team && !reveal => (d.0, NEUTRAL),
+            _ => (u.def, u.owner),
+        };
         infos.insert(
             u.id,
             Info {
                 id: u.id,
-                def: u.def,
-                owner: u.owner,
+                def: shown_def,
+                owner: shown_owner,
                 pos: i.pos,
                 y: i.y,
                 yaw: i.yaw,
@@ -1641,6 +1655,18 @@ pub fn ui_system(mut p: UiParams) -> Result {
             if let Some(start) = view.drag_start.take() {
                 let radius = start.dist(ground);
                 match view.mode {
+                    // A conversion goes on a building: the one under the cursor, a neutral one or one of our own.
+                    Mode::Place(d) if fr.d(d).convert.is_some() => {
+                        let builders = fr.builders_of(view, d);
+                        let target = hover.map(|h| &seen[h]).filter(|t| t.contact == Contact::Visible && (t.owner == NEUTRAL || t.owner == me) && t.def.is_some_and(|x| fr.d(x).is_garrison()));
+                        if let (false, Some(t)) = (builders.is_empty(), target) {
+                            let ids: Vec<u32> = builders.iter().map(|u| u.id).collect();
+                            out.push(Command::Orders { ids, orders: vec![Order::Build { def: d, pos: t.pos }], queue: shift });
+                            if !shift {
+                                view.mode = Mode::None;
+                            }
+                        }
+                    }
                     Mode::Place(d) => {
                         let builders = fr.builders_of(view, d);
                         if !builders.is_empty() {
@@ -2412,6 +2438,14 @@ pub fn ui_system(mut p: UiParams) -> Result {
     // Previews for the active command.
     let preview = Color::srgba(1.0, 0.9, 0.4, 0.95);
     match view.mode {
+        Mode::Place(d) if !over_hud && fr.d(d).convert.is_some() => {
+            // Conversion: the building under the cursor lights up green where it can be fitted out.
+            if let Some(t) = hover.map(|h| &seen[h]).filter(|t| t.contact == Contact::Visible && t.def.is_some_and(|x| fr.d(x).is_garrison())) {
+                let ok = t.owner == NEUTRAL || t.owner == me;
+                let r = t.def.map_or(1.0, |x| fr.d(x).footprint as f32 * CELL * 0.5);
+                ring(g, map, t.pos, r + 0.5, if ok { Color::srgba(0.3, 1.0, 0.4, 1.0) } else { Color::srgba(1.0, 0.25, 0.2, 1.0) });
+            }
+        }
         Mode::Place(d) if !over_hud => {
             let df = fr.d(d);
             let from = selected.first().map_or(ground, |u| u.pos);
@@ -3933,6 +3967,7 @@ pub fn ui_system(mut p: UiParams) -> Result {
         Mode::Ferry if selected.iter().any(|u| ferries(fr.d(u.def))) => tr!("hud_orders.hint_ferry").to_string(),
         Mode::Ferry if selected.iter().any(|u| fr.d(u.def).is_factory()) => tr!("hud_orders.hint_ferry_rally").to_string(),
         Mode::Ferry => tr!("hud_orders.hint_ferry_wait").to_string(),
+        Mode::Place(d) if fr.d(d).convert.is_some() => tr!("hud_orders.hint_convert", unit_name(fr.d(d))),
         Mode::Place(d) if fr.d(d).needs_deposit => tr!("hud_orders.hint_build_deposit", unit_name(fr.d(d))),
         Mode::Place(d) if fr.d(d).is_mine() => tr!("hud_orders.hint_build_mine", unit_name(fr.d(d)), fr.mine_spacing(d, view.mine_gap)),
         Mode::Place(d) if fr.d(d).is_fieldwork() => tr!("hud_orders.hint_build_fieldwork", unit_name(fr.d(d))),

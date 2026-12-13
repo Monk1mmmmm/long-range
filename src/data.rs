@@ -880,6 +880,19 @@ pub struct TransportDef {
     pub vision: Option<f32>,
 }
 
+// **Conversion** (Insurgence, unit JSON `convert: {group}` on a structure): a builder with the def in its build list
+// picks an existing building (a neutral house, an own slum) instead of ground. The building turns into the variant of
+// the group whose `footprint` equals the building's (`Defs::convert_variant`): same place, same cells, its model stays
+// (`sim::Disguise` remembers what it was: size, hit box and looks come from that), then it is "built" like any
+// site. Only the first (smallest) variant of a group is in a builder's list. Needs a garrison (`transport` block)
+// that is neutral or its own, empty of enemies. Details at `sim::convert_ok`.
+/// What a conversion makes of a building.
+#[derive(Deserialize, Clone, Debug)]
+pub struct ConvertDef {
+    /// Variants of one function (workshop, generator...) share a group; the size picks which one.
+    pub group: String,
+}
+
 /// A field work (sandbags, a trench piece): a structure that is cover rather than a target.
 /// Shots fly through it and lose its `cover` share to it, units walk and drive over it, nobody
 /// aims at it unless ordered to, and blasts wear it down like anything else.
@@ -1321,6 +1334,14 @@ pub struct UnitDef {
     /// Radar over the whole map (see `SatelliteDef`).
     #[serde(default)]
     pub satellite: Option<SatelliteDef>,
+    /// Insurgence: this building is not built from the ground but fitted into an existing building
+    /// of the right size (see `ConvertDef`).
+    #[serde(default)]
+    pub convert: Option<ConvertDef>,
+    /// Shown to every other side as the building it was converted from (`sim::Disguise`): never an
+    /// automatic target, like any neutral building (shots at it still land when it is ordered).
+    #[serde(default)]
+    pub covert: bool,
 
     #[serde(skip)]
     pub idx: DefId,
@@ -1505,6 +1526,15 @@ struct FactionFile {
     playable: bool,
     #[serde(default)]
     commander: Option<String>,
+    /// Units that come with the commander at the start (a car beside him).
+    #[serde(default)]
+    start_units: Vec<String>,
+    /// The side is not beaten by losing its commander: it fights on until it has nothing left.
+    #[serde(default)]
+    last_stand: bool,
+    /// Work in progress: the lobby marks it and the AIs do not play it.
+    #[serde(default)]
+    experimental: bool,
     units: Vec<UnitDef>,
 }
 
@@ -1515,6 +1545,12 @@ pub struct Faction {
     pub playable: bool,
     pub commander: Option<DefId>,
     pub units: Vec<DefId>,
+    /// Units that start beside the commander.
+    pub start_units: Vec<DefId>,
+    /// Losing the commander does not end the side (`sim::victory`).
+    pub last_stand: bool,
+    /// The AIs cannot play it.
+    pub experimental: bool,
 }
 
 /// The text of every data file of one data set (the built-in data or a preset). This is what
@@ -1808,6 +1844,13 @@ impl Defs {
     pub fn armor_mult(&self, dtype: usize, armor: usize) -> f32 {
         self.rules.armor_table.get(armor).and_then(|r| r.get(dtype)).copied().unwrap_or(1.0)
     }
+    /// The variant of `d`'s conversion group that fits a building of `footprint` cells a side.
+    pub fn convert_variant(&self, d: DefId, footprint: i32) -> Option<DefId> {
+        let g = &self.get(d).convert.as_ref()?.group;
+        let f = self.get(d).faction;
+        self.units.iter().find(|u| u.faction == f && u.footprint == footprint && u.convert.as_ref().is_some_and(|c| c.group == *g)).map(|u| u.idx)
+    }
+
     pub fn playable_factions(&self) -> Vec<usize> {
         (0..self.factions.len()).filter(|i| self.factions[*i].playable).collect()
     }
@@ -1880,8 +1923,8 @@ impl Defs {
                 ids.push(u.idx);
                 units.push(u);
             }
-            commanders.push(ff.commander);
-            factions.push(Faction { id: ff.id, name: ff.name, playable: ff.playable, commander: None, units: ids });
+            commanders.push((ff.commander, ff.start_units));
+            factions.push(Faction { id: ff.id, name: ff.name, playable: ff.playable, commander: None, units: ids, start_units: vec![], last_stand: ff.last_stand, experimental: ff.experimental });
         }
         let mut by_name = HashMap::new();
         for u in &units {
@@ -1889,9 +1932,12 @@ impl Defs {
                 return Err(format!("duplicate unit id '{}'", u.id));
             }
         }
-        for (fi, c) in commanders.into_iter().enumerate() {
+        for (fi, (c, start)) in commanders.into_iter().enumerate() {
             if let Some(c) = c {
                 factions[fi].commander = Some(*by_name.get(&c).ok_or(format!("unknown commander '{c}'"))?);
+            }
+            for s in start {
+                factions[fi].start_units.push(*by_name.get(&s).ok_or(format!("unknown start unit '{s}'"))?);
             }
         }
         // Resolve references.
@@ -1917,7 +1963,7 @@ impl Defs {
                 .fold(0, |a, (_, b)| a | b);
         }
         let snapshot = units.clone();
-        let mut icons: HashMap<(IconDef, u8), String> = HashMap::new();
+        let mut icons: HashMap<(u8, IconDef, u8), String> = HashMap::new();
         for u in units.iter_mut() {
             u.armor_id = rules.armor_names.iter().position(|a| *a == u.armor).ok_or(format!("{}: unknown armor '{}'", u.id, u.armor))?;
             if let Some(up) = &u.upgrade {
@@ -1934,6 +1980,7 @@ impl Defs {
                     .iter()
                     .filter(|o| o.faction == u.faction && o.buildable && o.tier <= b.tier)
                     .filter(|o| o.built_by.as_ref().map_or(false, |c| b.categories.contains(c)))
+                    .filter(|o| o.convert.as_ref().map_or(true, |c| !snapshot.iter().any(|v| v.faction == o.faction && v.footprint < o.footprint && v.convert.as_ref().is_some_and(|x| x.group == c.group))))
                     .map(|o| o.idx)
                     .collect();
             }
@@ -1978,6 +2025,9 @@ impl Defs {
             if u.drone.as_ref().is_some_and(|dr| snapshot[dr.def as usize].is_structure()) || u.decoys.as_ref().is_some_and(|dc| !snapshot[dc.def as usize].is_decoy()) {
                 return Err(format!("{}: a drone must be a mobile unit, a decoy a mobile unit with \"decoy\": true", u.id));
             }
+            if u.convert.as_ref().is_some_and(|c| c.group.is_empty() || !u.is_structure() || !u.covert) || (u.covert && u.convert.is_none()) {
+                return Err(format!("{}: a conversion is a covert structure with a group", u.id));
+            }
             if u.shore && !u.is_structure() {
                 return Err(format!("{}: only structures are built on a shore", u.id));
             }
@@ -1991,8 +2041,8 @@ impl Defs {
             // an icon by kind (homes, civic buildings, industry).
             let playable_unit = factions.get(u.faction as usize).map_or(true, |f: &Faction| f.playable);
             if playable_unit {
-                if let Some(other) = icons.insert((u.icon.clone(), u.tier), u.id.clone()) {
-                    return Err(format!("units '{}' and '{}' share the same strategic icon; every unit needs a unique one", other, u.id));
+                if let Some(other) = icons.insert((u.faction, u.icon.clone(), u.tier), u.id.clone()) {
+                    return Err(format!("units '{}' and '{}' share the same strategic icon; every unit of a faction needs a unique one", other, u.id));
                 }
             }
         }
