@@ -659,6 +659,12 @@ pub fn seizable(d: &crate::data::UnitDef) -> bool {
     d.is_structure() && !d.is_factory() && !d.is_fieldwork() && (!d.is_garrison() || d.armed()) && has_function(d)
 }
 
+/// Can a unit of type `by` (`None`: infantry acting on their own, without an order) capture building type `t`?
+/// Everything `seizable`, plus factories for units with `seize_factories` (Insurgence infantry), only when ordered.
+pub fn can_seize_def(by: Option<&crate::data::UnitDef>, t: &crate::data::UnitDef) -> bool {
+    seizable(t) || by.is_some_and(|b| b.seize_factories) && t.is_structure() && t.is_factory() && !t.is_fieldwork()
+}
+
 /// A building that does something for its owner (economy, guns, radar, building, sight): pylons,
 /// towers and tanks that only stand there are not worth taking.
 pub fn has_function(d: &crate::data::UnitDef) -> bool {

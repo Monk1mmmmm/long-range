@@ -45,6 +45,9 @@ fn site_decay_secs() -> f32 {
 fn infantry_capture_guard() -> f32 {
     15.0
 }
+fn infantry_factory_secs() -> f32 {
+    60.0
+}
 fn infantry_capture_reach() -> f32 {
     12.0
 }
@@ -494,6 +497,9 @@ pub struct Rules {
     /// capturable building by themselves when one is within this distance, no order needed.
     #[serde(default = "infantry_capture_reach")]
     pub infantry_capture_reach: f32,
+    /// Seconds one man alone needs to take a factory (units with `seize_factories`, ordered only).
+    #[serde(default = "infantry_factory_secs")]
+    pub infantry_factory_secs: f32,
     /// Lobby option "infantry dig in" (`Game.dig_in`): seconds one infantryman takes to dig a
     /// trench piece under himself (n men in the same cell take 1/n of it), free.
     #[serde(default = "dig_in_secs")]
@@ -1360,6 +1366,10 @@ pub struct UnitDef {
     /// automatic target, like any neutral building (shots at it still land when it is ordered).
     #[serde(default)]
     pub covert: bool,
+    /// Infantry that can also capture factories when ordered to (`sim::can_seize_def`; Insurgence). Slower than other
+    /// buildings (`Rules.infantry_factory_secs` per man); the factory comes over empty, with the former owner's list.
+    #[serde(default)]
+    pub seize_factories: bool,
 
     #[serde(skip)]
     pub idx: DefId,

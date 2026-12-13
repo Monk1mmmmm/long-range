@@ -167,6 +167,7 @@
      }
     }
    ],
+   "seize_factories": true,
    "model": {
     "mesh": "models/militia.glb",
     "albedo": "models/militia_albedo.png",
@@ -244,6 +245,7 @@
      }
     }
    ],
+   "seize_factories": true,
    "model": {
     "mesh": "models/gunner.glb",
     "albedo": "models/gunner_albedo.png",
@@ -318,6 +320,7 @@
      }
     }
    ],
+   "seize_factories": true,
    "eco": {
     "store_mass": 10
    },
@@ -408,6 +411,7 @@
      }
     }
    ],
+   "seize_factories": true,
    "eco": {
     "store_mass": 20
    },
@@ -498,6 +502,7 @@
      }
     }
    ],
+   "seize_factories": true,
    "eco": {
     "store_mass": 30
    },
@@ -590,6 +595,7 @@
      }
     }
    ],
+   "seize_factories": true,
    "model": {
     "mesh": "models/rpg.glb",
     "albedo": "models/rpg_albedo.png",
@@ -666,6 +672,7 @@
      }
     }
    ],
+   "seize_factories": true,
    "model": {
     "mesh": "models/marksman.glb",
     "albedo": "models/marksman_albedo.png",
@@ -748,6 +755,7 @@
      ]
     }
    ],
+   "seize_factories": true,
    "model": {
     "mesh": "models/manpads.glb",
     "albedo": "models/manpads_albedo.png",
@@ -826,6 +834,7 @@
      }
     }
    ],
+   "seize_factories": true,
    "model": {
     "mesh": "models/mortar_team.glb",
     "albedo": "models/mortar_team_albedo.png",
@@ -900,6 +909,7 @@
      }
     }
    ],
+   "seize_factories": true,
    "drone": {
     "unit": "quadcopter",
     "cooldown": 20,
@@ -979,6 +989,7 @@
      }
     }
    ],
+   "seize_factories": true,
    "drone": {
     "unit": "fpv_drone",
     "cooldown": 20,

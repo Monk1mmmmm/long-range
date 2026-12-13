@@ -1364,7 +1364,7 @@ fn think(
                     if let Some(w) = w0 {
                         let mut foe = false;
                         census.near(pos, w.range * 0.95, |c| {
-                            let takeable = c.structure && can_seize(&census, &defs, team, c) && !guarded(&census, &defs, c);
+                            let takeable = c.structure && can_seize(&census, &defs, team, c, None) && !guarded(&census, &defs, c);
                             foe |= !takeable && census.valid_target(c, team, w.hits_land, w.hits_air);
                         });
                         engaged = foe;
@@ -1728,7 +1728,7 @@ fn think(
             },
             // Infantry capture (lobby option): walk up to it and take it while nobody guards it.
             Some(Order::Capture(tid)) if !df.is_engineer() => match census.get(tid) {
-                Some(t) if infantry && game.infantry_capture && can_seize(&census, &defs, team, t) => {
+                Some(t) if infantry && game.infantry_capture && can_seize(&census, &defs, team, t, Some(df)) => {
                     if pos.dist(t.pos) > t.radius + df.radius() + 1.5 {
                         goal = Some(t.pos);
                     } else if !guarded(&census, &defs, t) {
@@ -4835,13 +4835,13 @@ fn convert_ok(census: &Census, defs: &Defs, t: &Cen, owner: u8) -> bool {
 /// theirs and `seizable` (never factories or field works; of the garrisons only armed ones, the
 /// map's bunkers, and only once nobody is inside: a held one is stormed). Guarded ones can be walked
 /// up to and waited at, but not taken.
-fn can_seize(census: &Census, defs: &Defs, team: u8, t: &Cen) -> bool {
+fn can_seize(census: &Census, defs: &Defs, team: u8, t: &Cen, by: Option<&crate::data::UnitDef>) -> bool {
     t.hp > 0.0
         && t.done
         && !t.hosted
         && t.team != team
         && t.known_to(team)
-        && seizable(defs.get(t.def))
+        && can_seize_def(by, defs.get(t.def))
         && !(defs.get(t.def).is_garrison() && census.riders(t.id).any(|r| r.hp > 0.0))
 }
 
@@ -4851,7 +4851,7 @@ fn seize_target(census: &Census, defs: &Defs, team: u8, pos: V2) -> Option<Cen> 
     let r = defs.rules.infantry_capture_reach;
     let mut best: Option<(f32, Cen)> = None;
     census.near(pos, r + 8.0, |t| {
-        if !t.structure || !can_seize(census, defs, team, t) || guarded(census, defs, t) {
+        if !t.structure || !can_seize(census, defs, team, t, None) || guarded(census, defs, t) {
             return;
         }
         let d = pos.dist(t.pos);
@@ -4946,7 +4946,8 @@ fn apply_capture(
         } else {
             pl.energy -= energy;
         }
-        step += men * DT / defs.rules.infantry_capture_secs.max(0.1);
+        let secs = if d.is_factory() { defs.rules.infantry_factory_secs } else { defs.rules.infantry_capture_secs };
+        step += men * DT / secs.max(0.1);
         if step <= 0.0 {
             continue;
         }

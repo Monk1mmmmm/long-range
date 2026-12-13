@@ -1642,6 +1642,8 @@
     "eco_capture_energy_tip": "Share of the target's energy cost that capturing it uses up.",
     "eco_infantry_capture_secs": "Infantry capture time",
     "eco_infantry_capture_secs_tip": "With the lobby option \"Infantry capture buildings\": seconds one infantryman takes to take a building over; several share the work. Costs no energy.",
+    "eco_infantry_factory_secs": "Infantry factory capture time",
+    "eco_infantry_factory_secs_tip": "Seconds one man alone needs to take a factory, for infantry that may (Insurgence). Several men add up; a guard of armed units nearby stops it. Used instead of the usual capture time.",
     "eco_infantry_capture_reach": "Infantry capture reach",
     "eco_infantry_capture_reach_tip": "Infantry without a capture order take a capturable building by themselves when it is within this distance (idle, moving or attack-moving).",
     "eco_infantry_capture_guard": "Infantry capture guard radius",

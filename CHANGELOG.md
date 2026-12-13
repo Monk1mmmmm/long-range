@@ -6,6 +6,7 @@ Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 ## v0.21.1
 
 Insurgence
+- Insurgence infantry can capture enemy factories when ordered (right-click or the Capture button): a minute of one man's work, shared by several (`infantry_factory_secs`), stopped by armed defenders nearby like any infantry capture. The factory comes over empty and builds for its new owner. Infantry still never take factories by themselves. New unit flag `seize_factories` for other factions.
 - Insurgence last stand: with 20 or fewer units and buildings left (after having been bigger, or after the leader fell) a two-minute countdown to defeat starts. It shows beside the player in the list and large at the top middle for the player themselves, and stops if they climb back above 20. Once the leader is dead nothing of theirs has stealth or a spotting delay any more.
 - Vehicles, aircraft, boats and the leader get the mod's metallic hull look: brushed steel cut into bevelled panels with seams, rivets and vents, the owner's colour on the panel insides, chipped and rusted through, with rust streaks running from the seams. Tyres have tread and dried mud, glass is dusty and cracked. New portraits.
 - More build power: organizer 8, foreman 15, master builder 24, leader 30 (Coalition: engineers 5 / 10 / 15, commander 10).
