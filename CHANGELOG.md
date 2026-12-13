@@ -3,15 +3,21 @@
 Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 (`scripts/release.sh` / `scripts/release.ps1` pick it up automatically).
 
+## v0.21.1
+
+Insurgence
+- Vehicles, aircraft, boats and the leader get the mod's metallic hull look: brushed steel cut into bevelled panels with seams, rivets and vents, the owner's colour on the panel insides, chipped and rusted through, with rust streaks running from the seams. Tyres have tread and dried mud, glass is dusty and cracked. New portraits.
+- More build power: organizer 8, foreman 15, master builder 24, leader 30 (Coalition: engineers 5 / 10 / 15, commander 10).
+- Fitted-out buildings can no longer be garrisoned, so an engineer's right-click on one means assist. A building must be empty to be fitted out.
+
 ## v0.21.0
 
 New experimental faction: Insurgence (shown only as experimental; AI slots still play Coalition)
 - Human resistance against the machine-reliant Coalition. No base: builders *fit out* existing buildings (neutral or their own) as workshops, hangars, generators, recyclers and aid stations. The fitting's size and tier follow the building's footprint. A fitted building keeps its model and shows to everyone else as an ordinary occupied neutral building, and is never auto-targeted. Building from scratch (slum shells, a hand pump on deposits) is slow and flimsy.
 - Leader is a trooper with a fast sedan beside him at the start. His death does not end the game: the faction loses only when it has nothing left (`last_stand`).
 - Roster: spammable, tougher infantry (militia, gunner, rpg, marksman, manpads, mortar team, drone pilots), improvised vehicles on consumer chassis (sedan, technical, minibus, ATGM jeep, flak and rocket pickups, tractor cannon, rocket truck), deltaplane / ultralight / crop duster / heli, canoe, fishing boat and boat dock, stronger fortifications and IEDs, and stealthy perimeter monitoring stations (a pole with webcams: real vision, small range, long appearance time). Units appear slower than Coalition's.
-- 42 new models and portraits, with English and Ukrainian texts. All vehicles are detailed (the mod's hull look: brushed steel cut into bevelled panels with seams, rivets and vents, the owner's colour on the panel insides, chipped and rusted through; tyre tread, dusty glass; wheel arches, bumpers, mirrors, door seams, roof racks, plates with rivets, spare tyres, antennas, weapon cradles).
+- 42 new models and portraits, with English and Ukrainian texts. All vehicles are detailed (wheel arches, bumpers, mirrors, door seams, roof racks, plates with rivets, spare tyres, antennas, weapon cradles).
 - Every Insurgence engineer (organizer, foreman, master builder, the leader) also revives wrecks (right-click a wreck, or J and drag a circle): three times the work speed on a revival and a 40 % head start, so it is much cheaper and quicker. New `build.revive`, `revive_speed`, `revive_bonus` (also in the preset editor).
-- Insurgence engineers have more build power than Coalition's: organizer 8, foreman 15, master builder 24, leader 30 (Coalition 5 / 10 / 15, commander 10).
 - Bomb truck: a remote-controlled delivery van packed with explosives. Give it an Attack order on a ground target: it races there and blows itself up (1500 damage, radius 6.5), the Insurgence's answer to Coalition's missiles.
 - New data fields: unit `convert`, `covert`; faction `start_units`, `last_stand`, `experimental`. New `LR_TEST=insurgence` combat test and `LR_CYCLES` for rendering models without OpenGL.
 
