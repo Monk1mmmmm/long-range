@@ -29,6 +29,77 @@ _T.update({
     "tarp_orange": tile_plain(rgb(204, 120, 40), 1.2, 0.2, seed=105), "plate": tile_steel(rgb(96, 98, 92), 1.2, (0.7, 0.5), seed=106),
     "plate_rust": tile_dirt(rgb(128, 82, 52), 1.2, seed=107), "earth": tile_dirt(rgb(112, 92, 66), 2.0, seed=108),
 })
+# ---- worn, patched surfaces for the vehicles: sun-faded paint over rust, scratches, dents, panel seams, dust
+from kit import Tile, fbm
+
+
+def tile_worn(col, seed, rust=0.5, size=1.5, panels=(0.75, 0.75), n=512):
+    t = Tile(size, n)
+    t.fill(col)
+    t.grime(0.34, 3, seed)                      # fading and dirt, big patches
+    t.grime(0.22, 14, seed + 1)
+    t.grime(0.16, 64, seed + 2)                 # fine grain
+    dent = fbm(n, 5, seed + 3)
+    t.c *= (0.88 + 0.24 * dent)[..., None]       # dents and waves in the panels
+    # rust: patches that bite in from where the paint has gone, with a darker core and an orange fringe
+    r = fbm(n, 4, seed + 4)
+    edge = np.clip((r - (0.66 - 0.2 * rust)) * 9.0, 0, 1)
+    core = np.clip((r - (0.74 - 0.2 * rust)) * 9.0, 0, 1)
+    fine = fbm(n, 48, seed + 5)
+    rcol = np.array([140, 78, 42]) / 255.0
+    dark = np.array([84, 46, 30]) / 255.0
+    for m, c in ((edge, rcol), (core, dark)):
+        w = (m * (0.55 + 0.45 * fine))[..., None]
+        t.c = t.c * (1 - w) + c * w
+    # bare-metal scratches and chips along thin ridges of noise
+    for k, cells in enumerate((9, 17)):
+        ridge = np.abs(fbm(n, cells, seed + 10 + k, 3) - 0.5)
+        sc = ridge < 0.006
+        t.c[sc] = t.c[sc] * 0.4 + np.array([0.62, 0.62, 0.6]) * 0.6
+    # chips: small bright-edged specks of exposed metal
+    chip = fbm(n, 90, seed + 20, 2) > 0.74
+    t.c[chip] = t.c[chip] * 0.45 + np.array([0.35, 0.34, 0.33]) * 0.55
+    t.lines(panels[0], panels[1], 0.55)           # panel seams
+    t.dots(panels[0] / 5, panels[1], 0.01, 0.62, oy=0.03)
+    # dust: a pale veil on the high-frequency noise
+    dust = fbm(n, 6, seed + 30, 3)
+    t.c = t.c * (1 - 0.22 * dust[..., None]) + np.array([0.55, 0.5, 0.42]) * 0.22 * dust[..., None]
+    t.c = np.clip(t.c, 0, 1)
+    return t
+
+
+def tile_tyre(seed=70, size=0.5, n=256):
+    t = Tile(size, n)
+    t.fill(rgb(34, 34, 35))
+    t.grime(0.3, 5, seed)
+    t.grime(0.2, 40, seed + 1)
+    t.mul(0.55, (t.x % 0.05) < 0.014)             # tread cuts
+    d = fbm(n, 6, seed + 2, 3)
+    t.c = t.c * (1 - 0.35 * d[..., None]) + np.array([0.42, 0.38, 0.33]) * 0.35 * d[..., None]   # dried mud
+    return t
+
+
+def tile_glass_d(seed=72, size=1.0, n=256):
+    t = Tile(size, n)
+    t.fill(rgb(54, 70, 84))
+    g = fbm(n, 3, seed, 3)
+    t.c *= (0.8 + 0.5 * g)[..., None]
+    dust = fbm(n, 24, seed + 1, 3)
+    t.c = t.c * (1 - 0.3 * dust[..., None]) + np.array([0.5, 0.48, 0.44]) * 0.3 * dust[..., None]
+    ridge = np.abs(fbm(n, 7, seed + 2, 3) - 0.5) < 0.004   # hairline cracks
+    t.c[ridge] = t.c[ridge] * 0.5 + 0.45
+    return t
+
+
+for _n, _c, _s, _r in (("paint_blue", rgb(54, 84, 130), 90, 0.45), ("paint_red", rgb(150, 50, 42), 91, 0.5), ("paint_white", rgb(200, 200, 192), 92, 0.6),
+                       ("paint_yellow", rgb(196, 166, 58), 93, 0.4), ("paint_green", rgb(70, 108, 80), 94, 0.5), ("paint_grey", rgb(124, 128, 128), 95, 0.55),
+                       ("paint_orange", rgb(196, 112, 44), 96, 0.5)):
+    _T[_n] = tile_worn(_c, _s, _r)
+_T["plate"] = tile_worn(rgb(98, 100, 94), 106, 0.7, panels=(0.5, 0.5))
+_T["plate_rust"] = tile_worn(rgb(132, 84, 54), 107, 1.0, panels=(0.5, 0.5))
+_T["tyre"] = tile_tyre()
+_T["glass_d"] = tile_glass_d()
+
 _ct = tile_plain(rgb(150, 150, 150), 1.0, 0.14, seed=109)
 _ct.team[:] = 1.0  # painted / dyed in the owner's colour
 _T["cloth_team"] = _ct
@@ -235,7 +306,7 @@ def leader():
 def wheel(k, x, y, r, w=0.2, rim="steel", spare=False):
     """A tyre with a tread ring, a rim with lug nuts and a hub cap; x is the outer face's side."""
     s = 1 if x >= 0 else -1
-    k.cyl(r, w, (x - w / 2, y, r), "rubber", axis="x", seg=16, caps={0: rim, 1: rim})
+    k.cyl(r, w, (x - w / 2, y, r), "tyre", axis="x", seg=16, caps={0: rim, 1: rim})
     k.cyl(r * 1.0, w * 0.22, (x - w / 2 + (w * 0.39) * 0, y, r), "black", axis="x", seg=16, r2=r * 1.0) if False else None
     for i in range(0, 16, 2):  # tread blocks round the tyre
         a = i / 16 * 2 * math.pi
@@ -281,7 +352,7 @@ def jerrycan(k, x, y, z, mat="olive", rot=0):
 
 
 def spare_tyre(k, x, y, z, r=0.3, axis="y"):
-    k.cyl(r, 0.18, (x, y, z), "rubber", axis=axis, seg=14, caps={0: "steel", 1: "steel"})
+    k.cyl(r, 0.18, (x, y, z), "tyre", axis=axis, seg=14, caps={0: "steel", 1: "steel"})
     k.cyl(r * 0.4, 0.2, (x, y, z), "steel_d", axis=axis, seg=8)
 
 
@@ -325,10 +396,10 @@ def car_body(k, L, W, paint, z0=0.35, hood=0.82, roof=1.38, cab0=-0.1, cab1=1.15
         c1 = y0 + L * 0.62
         cab = [(ya, hood), (yb, roof), (c1 - 0.12, roof), (c1, hood)]
         k.prism(cab, "x", -W / 2 + 0.05, W / 2 - 0.05, paint, side_mats=[paint] * 4, bevel=0.02)
-        k.box((W - 0.2, 0.04, roof - hood - 0.2), (0, (ya + yb) / 2 - 0.02, (hood + roof) / 2), "glass", rot=(-24, 0, 0))
-        k.box((W - 0.3, 0.04, 0.3), (0, c1 - 0.04, hood + 0.3), "glass")
+        k.box((W - 0.2, 0.04, roof - hood - 0.2), (0, (ya + yb) / 2 - 0.02, (hood + roof) / 2), "glass_d", rot=(-24, 0, 0))
+        k.box((W - 0.3, 0.04, 0.3), (0, c1 - 0.04, hood + 0.3), "glass_d")
         for s in (-1, 1):
-            k.box((0.03, (c1 - yb) * 0.8, roof - hood - 0.22), (s * (W / 2 - 0.04), (yb + c1) / 2, (hood + roof) / 2 - 0.02), "glass")
+            k.box((0.03, (c1 - yb) * 0.8, roof - hood - 0.22), (s * (W / 2 - 0.04), (yb + c1) / 2, (hood + roof) / 2 - 0.02), "glass_d")
             k.box((0.04, 0.05, roof - hood), (s * (W / 2 - 0.04), (yb + c1) / 2 - 0.02, (hood + roof) / 2), paint)  # B pillar
         door_seams(k, W, yb - 0.1, c1, hood + 0.02, roof - 0.28, n=1)
         # open bed with ribbed floor, wheel humps and a tail gate
@@ -346,10 +417,10 @@ def car_body(k, L, W, paint, z0=0.35, hood=0.82, roof=1.38, cab0=-0.1, cab1=1.15
         c0, c1 = ya, y1 - L * 0.16
         cab = [(c0, hood), (yb, roof), (c1 - 0.45, roof), (c1, hood)]
         k.prism(cab, "x", -W / 2 + 0.06, W / 2 - 0.06, paint, side_mats=[paint] * 4, bevel=0.025)
-        k.box((W - 0.2, 0.04, roof - hood - 0.16), (0, (ya + yb) / 2 - 0.02, (hood + roof) / 2), "glass", rot=(-30, 0, 0))
-        k.box((W - 0.26, 0.04, roof - hood - 0.2), (0, c1 - 0.2, (hood + roof) / 2), "glass", rot=(35, 0, 0))
+        k.box((W - 0.2, 0.04, roof - hood - 0.16), (0, (ya + yb) / 2 - 0.02, (hood + roof) / 2), "glass_d", rot=(-30, 0, 0))
+        k.box((W - 0.26, 0.04, roof - hood - 0.2), (0, c1 - 0.2, (hood + roof) / 2), "glass_d", rot=(35, 0, 0))
         for s in (-1, 1):
-            k.box((0.03, (c1 - yb) * 0.85, roof - hood - 0.2), (s * (W / 2 - 0.06), (yb + c1) / 2 - 0.1, (hood + roof) / 2), "glass")
+            k.box((0.03, (c1 - yb) * 0.85, roof - hood - 0.2), (s * (W / 2 - 0.06), (yb + c1) / 2 - 0.1, (hood + roof) / 2), "glass_d")
             k.box((0.04, 0.06, roof - hood - 0.1), (s * (W / 2 - 0.05), (yb + c1) / 2 - 0.1, (hood + roof) / 2), paint)  # B pillar
         door_seams(k, W, c0 + 0.05, c1 - 0.5, hood + 0.02, roof - 0.28, n=2)
         k.box((W - 0.3, 0.05, 0.06), (0, y1 - 0.05, hood + 0.06), paint, rot=(0, 0, 0))  # boot lid lip
@@ -474,7 +545,7 @@ def minibus():
     k.box((W - 0.2, 0.04, 0.1), (0, 0, H - 0.1), "paint_grey") if False else None
     for s in (-1, 1):
         for i in range(5):
-            k.box((0.03, 0.6, 0.45), (s * (W / 2 + 0.01), -1.5 + i * 0.7, 1.45), "glass")
+            k.box((0.03, 0.6, 0.45), (s * (W / 2 + 0.01), -1.5 + i * 0.7, 1.45), "glass_d")
             k.box((0.04, 0.04, 0.5), (s * (W / 2 + 0.015), -1.85 + i * 0.7, 1.45), "steel_d")  # window pillars
         k.box((0.04, 0.8, 1.0), (s * (W / 2 + 0.03), -1.6, 1.0), "paint_yellow", bevel=0.01)  # door
         k.box((0.04, 0.03, 1.0), (s * (W / 2 + 0.05), -1.2, 1.0), "black")
@@ -483,7 +554,7 @@ def minibus():
             arch(k, s * (W / 2 - 0.1), ay, 0.42, 0.0, depth=0.34)
             wheel(k, s * (W / 2 - 0.1), ay, 0.42, 0.3)
         k.box((0.12, 0.22, 0.24), (s * (W / 2 - 0.15), -L / 2 - 0.02, 0.48), "steel_d")
-    k.box((W - 0.3, 0.05, 0.7), (0, -L / 2 - 0.02, 1.25), "glass", rot=(-8, 0, 0))
+    k.box((W - 0.3, 0.05, 0.7), (0, -L / 2 - 0.02, 1.25), "glass_d", rot=(-8, 0, 0))
     k.box((0.04, 0.05, 0.7), (0, -L / 2 - 0.03, 1.25), "steel_d")  # screen divider
     plates(k, [(0, -L / 2 - 0.05, 1.7, W - 0.2, 0.06, 0.16, 0), (0, -L / 2 - 0.05, 0.85, W - 0.4, 0.08, 0.4, 0, "plate_rust")])
     for s in (-1, 1):
@@ -498,7 +569,7 @@ def minibus():
     lights(k, -L / 2 - 0.02, 0.8, W)
     bumper(k, -L / 2 - 0.08, W, 0.35)
     bumper(k, L / 2 + 0.05, W, 0.35, front=False)
-    k.box((W - 0.2, 0.05, 0.3), (0, L / 2 + 0.01, 1.2), "glass")  # rear window
+    k.box((W - 0.2, 0.05, 0.3), (0, L / 2 + 0.01, 1.2), "glass_d")  # rear window
     antenna(k, 0.85, -1.9, H, 1.2)
     return k
 
@@ -512,7 +583,7 @@ def atgm_jeep():
     k.box((0.5, 0.4, 0.04), (0, -L / 2 + 0.6, 1.11), "steel_d", bevel=0.01)
     for i in range(3):  # grille
         k.box((W - 0.5, 0.02, 0.05), (0, -L / 2 - 0.01, 0.6 + i * 0.12), "steel_d")
-    k.box((W - 0.2, 0.05, 0.6), (0, -0.4, 1.2), "glass", rot=(-20, 0, 0))
+    k.box((W - 0.2, 0.05, 0.6), (0, -0.4, 1.2), "glass_d", rot=(-20, 0, 0))
     k.box((W - 0.1, 0.05, 0.05), (0, -0.52, 1.5), "steel_d", rot=(-20, 0, 0))  # screen frame
     for s in (-1, 1):
         k.box((0.06, 0.9, 0.7), (s * (W / 2 - 0.1), 0.4, 1.0), "paint_green", bevel=0.015)  # seats' sides
@@ -543,7 +614,7 @@ def atgm_jeep():
             k.cyl(0.07, 0.9, (s * 0.14, 0.7, 1.32), "olive", axis="-y", seg=10, caps={1: "steel_d"})
             k.cyl(0.075, 0.08, (s * 0.14, 0.15, 1.32), "steel_d", axis="-y", seg=10)
             k.box((0.05, 0.4, 0.08), (s * 0.14, 0.9, 1.15), "steel_d")  # tube mounts
-        k.box((0.1, 0.1, 0.12), (0, 0.55, 1.5), "glass")
+        k.box((0.1, 0.1, 0.12), (0, 0.55, 1.5), "glass_d")
         k.box((0.18, 0.3, 0.12), (0, 0.75, 1.52), "black", bevel=0.01)  # sight housing
         k.box((0.3, 0.12, 0.2), (0, 1.12, 1.32), "plate", bevel=0.015)  # battery box
     k.part("Turret_Muzzle", (0, -0.2, 1.32), b)
@@ -583,7 +654,7 @@ def flak_pickup():
                 k.cyl(0.03, 0.95, (sx, 1.0, 1.5 + sz), "gun", axis="-y", seg=6)
                 k.cyl(0.045, 0.3, (sx, 0.5, 1.5 + sz), "steel_d", axis="-y", seg=8)
                 k.cyl(0.05, 0.08, (sx, 0.05, 1.5 + sz), "black", axis="-y", seg=8)
-        k.box((0.1, 0.18, 0.1), (0.0, 0.8, 1.72), "glass")
+        k.box((0.1, 0.18, 0.1), (0.0, 0.8, 1.72), "glass_d")
         k.box((0.04, 0.35, 0.04), (0.0, 0.9, 1.68), "steel_d")  # ring sight
     k.part("Turret_Muzzle", (0, 0.05, 1.5), b)
     return k
@@ -636,7 +707,7 @@ def tractor_cannon():
     k.cyl(0.09, 0.04, (0.2, -1.4, 2.0), "steel_d", seg=8)
     cab = [(0.0, 1.0), (0.2, 1.9), (1.45, 1.9), (1.55, 1.0)]
     k.prism(cab, "x", -0.65, 0.65, "plate", side_mats=["plate", "plate_rust", "plate", "plate_rust"], bevel=0.02)
-    k.box((0.9, 0.05, 0.5), (0, -0.0, 1.45), "glass", rot=(-18, 0, 0))
+    k.box((0.9, 0.05, 0.5), (0, -0.0, 1.45), "glass_d", rot=(-18, 0, 0))
     k.box((0.04, 0.05, 0.5), (0, -0.02, 1.45), "steel_d", rot=(-18, 0, 0))
     plates(k, [(s * 0.78, -0.2, 1.1, 0.07, 1.1, 0.7, 0, "plate_rust") for s in (-1, 1)] + [(0, -1.55, 1.0, 0.9, 0.08, 0.7, 0), (s * 0.7, 0.4, 1.9, 0.06, 0.7, 0.4, 0, "plate") ] if False else [(s * 0.78, -0.2, 1.1, 0.07, 1.1, 0.7, 0, "plate_rust") for s in (-1, 1)] + [(0, -1.55, 1.0, 0.9, 0.08, 0.7, 0)])
     k.box((0.7, 0.5, 0.05), (0, -1.0, 1.55), TEAM, bevel=0.01)
@@ -678,11 +749,11 @@ def rocket_truck():
     k.box((W - 0.2, 0.9, 0.5), (0, -L / 2 + 0.3, 0.7), "paint_grey", bevel=0.04)  # bonnet
     for i in range(4):
         k.box((W - 0.8, 0.02, 0.05), (0, -L / 2 - 0.0, 0.6 + i * 0.1), "steel_d")  # grille
-    k.box((W - 0.3, 0.05, 0.6), (0, -L / 2 + 0.05, 1.55), "glass", rot=(-10, 0, 0))
+    k.box((W - 0.3, 0.05, 0.6), (0, -L / 2 + 0.05, 1.55), "glass_d", rot=(-10, 0, 0))
     k.box((0.04, 0.05, 0.6), (0, -L / 2 + 0.04, 1.55), "steel_d", rot=(-10, 0, 0))
     k.box((0.7, 0.5, 0.05), (0, -L / 2 + 1.0, 1.55), TEAM, bevel=0.01)
     for s in (-1, 1):
-        k.box((0.04, 1.2, 0.5), (s * (W / 2 - 0.1), -L / 2 + 1.2, 1.3), "glass")  # cab side windows
+        k.box((0.04, 1.2, 0.5), (s * (W / 2 - 0.1), -L / 2 + 1.2, 1.3), "glass_d")  # cab side windows
         k.box((0.05, 0.05, 0.4), (s * (W / 2 + 0.1), -L / 2 + 0.55, 1.5), "black")  # mirror arms
         k.box((0.05, 0.16, 0.3), (s * (W / 2 + 0.15), -L / 2 + 0.55, 1.65), "black")
         for ay in (-1.6, 0.9, 1.9):
@@ -729,9 +800,9 @@ def bomb_truck():
     # cab
     prof = [(-L / 2, 0.5), (-L / 2 + 0.1, 0.38), (-0.4, 0.38), (-0.4, 1.7), (-L / 2 + 0.95, 1.7), (-L / 2 + 0.2, 1.05), (-L / 2, 0.95)]
     k.prism(prof, "x", -W / 2 + 0.05, W / 2 - 0.05, "paint_white", side_mats=["paint_white"] * 7, bevel=0.025)
-    k.box((W - 0.25, 0.04, 0.5), (0, -L / 2 + 0.62, 1.38), "glass", rot=(-32, 0, 0))
+    k.box((W - 0.25, 0.04, 0.5), (0, -L / 2 + 0.62, 1.38), "glass_d", rot=(-32, 0, 0))
     for s_ in (-1, 1):
-        k.box((0.03, 0.8, 0.45), (s_ * (W / 2 - 0.045), -0.95, 1.38), "glass")
+        k.box((0.03, 0.8, 0.45), (s_ * (W / 2 - 0.045), -0.95, 1.38), "glass_d")
         k.box((0.04, 0.03, 0.9), (s_ * (W / 2 - 0.04), -0.55, 1.05), "black")
         k.box((0.04, 0.03, 0.9), (s_ * (W / 2 - 0.04), -1.45, 1.05), "black")
         k.box((0.03, 0.12, 0.03), (s_ * (W / 2 - 0.03), -0.65, 1.1), "steel_d")
@@ -757,7 +828,7 @@ def bomb_truck():
     # remote control: camera on a stalk and two aerials
     k.cyl(0.03, 0.3, (0, -L / 2 + 1.45, 1.74), "black", seg=6)
     k.box((0.14, 0.14, 0.12), (0, -L / 2 + 1.45, 2.06), "steel_d", bevel=0.015)
-    k.cyl(0.04, 0.05, (0, -L / 2 + 1.37, 2.1), "glass", axis="-y", seg=8)
+    k.cyl(0.04, 0.05, (0, -L / 2 + 1.37, 2.1), "glass_d", axis="-y", seg=8)
     antenna(k, 0.7, -0.6, 1.7, 1.2)
     antenna(k, -0.7, 2.0, 1.55, 1.0)
     bumper(k, -L / 2 - 0.04, W, 0.45)
