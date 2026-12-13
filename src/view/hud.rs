@@ -676,10 +676,11 @@ impl Frame<'_> {
 
     /// Selected infantry that can capture `s` (`Game.infantry_capture`, `sim::seizable`).
     fn seizers(&self, units: &[&Info], s: &Seen) -> Vec<u32> {
-        if !self.game.infantry_capture || s.contact == Contact::Stale || !s.def.is_some_and(|d| seizable(self.d(d))) {
+        let Some(t) = s.def.map(|d| self.d(d)) else { return vec![] };
+        if !self.game.infantry_capture || s.contact == Contact::Stale {
             return vec![];
         }
-        units.iter().filter(|u| self.d(u.def).is_infantry() && !self.d(u.def).is_structure()).map(|u| u.id).collect()
+        units.iter().filter(|u| self.d(u.def).is_infantry() && !self.d(u.def).is_structure() && can_seize_def(Some(self.d(u.def)), t)).map(|u| u.id).collect()
     }
 
     /// The context order of a right-click at `ground` with `hover` under the pointer.

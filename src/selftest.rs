@@ -4140,6 +4140,37 @@ pub(super) fn insurgence_tests(defs: &Defs) {
         assert!(hp1 < hp0 * 0.6 && done.is_some(), "the bomb truck blows up on its target: {case}");
     }
 
+    // 2d. Insurgence infantry take an enemy factory over when ordered (a minute of one man's work, shared by several);
+    // the Coalition's own troopers cannot, and armed defenders next to it stop the capture.
+    for (case, men, guard, by_enemy_trooper) in [("four militia", 4, false, false), ("guarded", 4, true, false), ("coalition trooper", 4, false, true)] {
+        let (mut app, map) = world_with(fi as u8, enemy);
+        let world = app.world_mut();
+        world.resource_mut::<Game>().infantry_capture = true;
+        let (taker, from) = if by_enemy_trooper { ("trooper", 1u8) } else { ("militia", 0u8) };
+        let at = v2(150.0, 129.0);
+        let fac = spawn(world, &map, "land_factory", 1 - from, at);
+        let mut ids = vec![];
+        for k in 0..men {
+            ids.push(spawn(world, &map, taker, from, v2(138.0, 126.0 + 1.5 * k as f32)));
+        }
+        if guard {
+            spawn(world, &map, "crony", 1, v2(152.0, 133.0));
+        }
+        for id in &ids {
+            order(world, from, vec![*id], Order::Capture(fac));
+        }
+        let mut done = None;
+        for t in 0..900u32 {
+            world.run_schedule(SimTick);
+            if info(world, fac).map_or(false, |i| i.1 == from) {
+                done = Some(t);
+                break;
+            }
+        }
+        println!("== Insurgence factory capture ({case}): taken after {done:?} ticks");
+        assert!(done.is_some() == (case == "four militia"), "factory capture: {case}");
+    }
+
     // 3b. Last stand countdown: 20 or fewer units left (once the side was bigger or lost its leader) = two minutes to
     // defeat, cancelled by growing back; without the leader nothing hides any more.
     {
