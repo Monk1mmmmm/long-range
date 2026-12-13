@@ -4,6 +4,7 @@
  "playable": true,
  "experimental": true,
  "last_stand": true,
+ "reclaim_bonus": 0.5,
  "commander": "leader",
  "start_units": [
   "sedan"
@@ -21,7 +22,7 @@
    "stealth": 3,
    "assault": 12,
    "tier": 1,
-   "hp": 900,
+   "hp": 2500,
    "regen": 1.5,
    "armor": "Commander",
    "cost": {
@@ -56,7 +57,7 @@
    "eco": {
     "mass": 1,
     "energy": 15,
-    "store_mass": 500,
+    "store_mass": 650,
     "store_energy": 3000
    },
    "build": {
@@ -69,8 +70,8 @@
     ],
     "tier": 2,
     "revive": true,
-    "revive_speed": 3.0,
-    "revive_bonus": 0.4
+    "revive_speed": 4.0,
+    "revive_bonus": 0.5
    },
    "weapons": [
     {
@@ -168,6 +169,7 @@
     }
    ],
    "seize_factories": true,
+   "wreck": false,
    "model": {
     "mesh": "models/militia.glb",
     "albedo": "models/militia_albedo.png",
@@ -246,6 +248,7 @@
     }
    ],
    "seize_factories": true,
+   "wreck": false,
    "model": {
     "mesh": "models/gunner.glb",
     "albedo": "models/gunner_albedo.png",
@@ -321,6 +324,7 @@
     }
    ],
    "seize_factories": true,
+   "wreck": false,
    "eco": {
     "store_mass": 10
    },
@@ -334,8 +338,8 @@
     ],
     "tier": 1,
     "revive": true,
-    "revive_speed": 3.0,
-    "revive_bonus": 0.4
+    "revive_speed": 4.0,
+    "revive_bonus": 0.5
    },
    "model": {
     "mesh": "models/organizer.glb",
@@ -412,6 +416,7 @@
     }
    ],
    "seize_factories": true,
+   "wreck": false,
    "eco": {
     "store_mass": 20
    },
@@ -425,8 +430,8 @@
     ],
     "tier": 2,
     "revive": true,
-    "revive_speed": 3.0,
-    "revive_bonus": 0.4
+    "revive_speed": 4.0,
+    "revive_bonus": 0.5
    },
    "model": {
     "mesh": "models/organizer.glb",
@@ -503,6 +508,7 @@
     }
    ],
    "seize_factories": true,
+   "wreck": false,
    "eco": {
     "store_mass": 30
    },
@@ -516,8 +522,8 @@
     ],
     "tier": 3,
     "revive": true,
-    "revive_speed": 3.0,
-    "revive_bonus": 0.4
+    "revive_speed": 4.0,
+    "revive_bonus": 0.5
    },
    "model": {
     "mesh": "models/organizer.glb",
@@ -596,6 +602,7 @@
     }
    ],
    "seize_factories": true,
+   "wreck": false,
    "model": {
     "mesh": "models/rpg.glb",
     "albedo": "models/rpg_albedo.png",
@@ -673,6 +680,7 @@
     }
    ],
    "seize_factories": true,
+   "wreck": false,
    "model": {
     "mesh": "models/marksman.glb",
     "albedo": "models/marksman_albedo.png",
@@ -756,6 +764,7 @@
     }
    ],
    "seize_factories": true,
+   "wreck": false,
    "model": {
     "mesh": "models/manpads.glb",
     "albedo": "models/manpads_albedo.png",
@@ -835,6 +844,7 @@
     }
    ],
    "seize_factories": true,
+   "wreck": false,
    "model": {
     "mesh": "models/mortar_team.glb",
     "albedo": "models/mortar_team_albedo.png",
@@ -910,6 +920,7 @@
     }
    ],
    "seize_factories": true,
+   "wreck": false,
    "drone": {
     "unit": "quadcopter",
     "cooldown": 20,
@@ -990,6 +1001,7 @@
     }
    ],
    "seize_factories": true,
+   "wreck": false,
    "drone": {
     "unit": "fpv_drone",
     "cooldown": 20,
@@ -2505,14 +2517,14 @@
   {
    "id": "hand_pump",
    "name": "Hand Pump",
-   "desc": "Squeezes mass out of a deposit with muscle and scrap. Weak, flimsy and slow to put up.",
+   "desc": "Squeezes mass out of a deposit with muscle and scrap. Weak and flimsy, but cheap and quick to put up.",
    "tier": 1,
    "hp": 300,
    "armor": "Structure",
    "cost": {
-    "mass": 55,
-    "energy": 450,
-    "time": 420
+    "mass": 35,
+    "energy": 300,
+    "time": 150
    },
    "size": [
     2.0,
@@ -2535,10 +2547,17 @@
     2.0
    ],
    "eco": {
-    "mass": 1.4,
+    "mass": 1.6,
     "upkeep": 3
    },
    "needs_deposit": true,
+   "upgrade": "motor_pump",
+   "build": {
+    "rate": 8,
+    "range": 0,
+    "categories": [],
+    "tier": 1
+   },
    "model": {
     "mesh": "models/hand_pump.glb",
     "albedo": "models/hand_pump_albedo.png",
@@ -2547,6 +2566,150 @@
     "brightness": 1.0
    },
    "portrait": "icons/units/hand_pump.png"
+  },
+  {
+   "id": "motor_pump",
+   "name": "Motor Pump",
+   "desc": "A hand pump with a moped engine bolted on: more mass from the same deposit. Upgraded from a hand pump in place, or built straight on a deposit.",
+   "tier": 2,
+   "hp": 700,
+   "armor": "Structure",
+   "cost": {
+    "mass": 140,
+    "energy": 1000,
+    "time": 300
+   },
+   "size": [
+    2.0,
+    1.8,
+    2.0
+   ],
+   "footprint": 1,
+   "icon": {
+    "shape": "structure",
+    "glyphs": [
+     "mass",
+     "dot"
+    ]
+   },
+   "built_by": "structure",
+   "vision": 0,
+   "hit_box": [
+    1.7,
+    1.8,
+    1.7
+   ],
+   "eco": {
+    "mass": 2.6,
+    "upkeep": 8
+   },
+   "needs_deposit": true,
+   "upgrade": "diesel_pump",
+   "build": {
+    "rate": 12,
+    "range": 0,
+    "categories": [],
+    "tier": 2
+   },
+   "model": {
+    "mesh": "models/motor_pump.glb",
+    "albedo": "models/motor_pump_albedo.png",
+    "team_mask": "models/motor_pump_team.png",
+    "scale": 1.0,
+    "brightness": 1.0
+   },
+   "portrait": "icons/units/motor_pump.png"
+  },
+  {
+   "id": "diesel_pump",
+   "name": "Diesel Pump",
+   "desc": "A tractor diesel driving a proper well pump, under a tin roof: the most a deposit gives the movement. Upgraded from a motor pump in place, or built straight on a deposit.",
+   "tier": 3,
+   "hp": 1400,
+   "armor": "Structure",
+   "cost": {
+    "mass": 380,
+    "energy": 3200,
+    "time": 600
+   },
+   "size": [
+    2.0,
+    2.2,
+    2.0
+   ],
+   "footprint": 1,
+   "icon": {
+    "shape": "structure",
+    "glyphs": [
+     "mass",
+     "dot"
+    ]
+   },
+   "built_by": "structure",
+   "vision": 0,
+   "hit_box": [
+    1.95,
+    2.2,
+    1.93
+   ],
+   "eco": {
+    "mass": 4.2,
+    "upkeep": 18
+   },
+   "needs_deposit": true,
+   "model": {
+    "mesh": "models/diesel_pump.glb",
+    "albedo": "models/diesel_pump_albedo.png",
+    "team_mask": "models/diesel_pump_team.png",
+    "scale": 1.0,
+    "brightness": 1.0
+   },
+   "portrait": "icons/units/diesel_pump.png"
+  },
+  {
+   "id": "scrap_generator",
+   "name": "Scrap Generator",
+   "desc": "A car engine on blocks burning whatever there is: a little energy anywhere, no building needed. It stands in the open, so the enemy sees it like any building.",
+   "tier": 1,
+   "hp": 250,
+   "armor": "Structure",
+   "cost": {
+    "mass": 30,
+    "energy": 240,
+    "time": 120
+   },
+   "size": [
+    2.0,
+    1.92,
+    2.0
+   ],
+   "footprint": 1,
+   "icon": {
+    "shape": "structure",
+    "glyphs": [
+     "bolt",
+     "dot"
+    ]
+   },
+   "built_by": "structure",
+   "vision": 0,
+   "hit_box": [
+    1.6,
+    1.92,
+    1.8
+   ],
+   "eco": {
+    "energy": 7,
+    "store_energy": 100
+   },
+   "model": {
+    "mesh": "models/scrap_generator.glb",
+    "albedo": "models/scrap_generator_albedo.png",
+    "team_mask": "models/scrap_generator_team.png",
+    "scale": 1.0,
+    "brightness": 1.0
+   },
+   "portrait": "icons/units/scrap_generator.png"
   },
   {
    "id": "boat_dock",
@@ -3282,7 +3445,8 @@
    },
    "wreck": true,
    "eco": {
-    "store_mass": 60
+    "store_mass": 60,
+    "store_energy": 500
    },
    "portrait": "icons/units/workshop.png",
    "model": {
@@ -3337,7 +3501,8 @@
    },
    "wreck": true,
    "eco": {
-    "store_mass": 60
+    "store_mass": 60,
+    "store_energy": 500
    },
    "portrait": "icons/units/workshop.png",
    "model": {
@@ -3392,7 +3557,8 @@
    },
    "wreck": true,
    "eco": {
-    "store_mass": 60
+    "store_mass": 60,
+    "store_energy": 500
    },
    "portrait": "icons/units/workshop.png",
    "model": {
@@ -3611,7 +3777,8 @@
    },
    "wreck": true,
    "eco": {
-    "store_mass": 60
+    "store_mass": 60,
+    "store_energy": 500
    },
    "portrait": "icons/units/workshop.png",
    "model": {
@@ -3667,7 +3834,8 @@
    },
    "wreck": true,
    "eco": {
-    "store_mass": 60
+    "store_mass": 60,
+    "store_energy": 500
    },
    "portrait": "icons/units/workshop.png",
    "model": {
@@ -3684,8 +3852,7 @@
      "land"
     ],
     "tier": 3
-   },
-   "upgrade": "workshop2_t2"
+   }
   },
   {
    "id": "workshop4_t3",
@@ -3723,7 +3890,8 @@
    },
    "wreck": true,
    "eco": {
-    "store_mass": 60
+    "store_mass": 60,
+    "store_energy": 500
    },
    "portrait": "icons/units/workshop.png",
    "model": {
@@ -3851,8 +4019,7 @@
      "air"
     ],
     "tier": 3
-   },
-   "upgrade": "hangar2_t2"
+   }
   },
   {
    "id": "hangar4_t3",
@@ -3945,7 +4112,8 @@
    },
    "wreck": true,
    "eco": {
-    "energy": 6
+    "energy": 8,
+    "store_energy": 200
    },
    "portrait": "icons/units/generator.png",
    "model": {
@@ -3991,7 +4159,8 @@
    },
    "wreck": true,
    "eco": {
-    "energy": 16
+    "energy": 22,
+    "store_energy": 400
    },
    "portrait": "icons/units/generator.png",
    "model": {
@@ -4037,7 +4206,8 @@
    },
    "wreck": true,
    "eco": {
-    "energy": 50
+    "energy": 65,
+    "store_energy": 800
    },
    "portrait": "icons/units/generator.png",
    "model": {
@@ -4083,7 +4253,8 @@
    },
    "wreck": true,
    "eco": {
-    "energy": 110
+    "energy": 140,
+    "store_energy": 1200
    },
    "portrait": "icons/units/generator.png",
    "model": {
@@ -4130,7 +4301,7 @@
    },
    "wreck": true,
    "eco": {
-    "mass": 0.5,
+    "mass": 0.6,
     "upkeep": 2
    },
    "portrait": "icons/units/recycler.png",
@@ -4177,7 +4348,7 @@
    },
    "wreck": true,
    "eco": {
-    "mass": 1.1,
+    "mass": 1.3,
     "upkeep": 4
    },
    "portrait": "icons/units/recycler.png",
@@ -4187,7 +4358,14 @@
     "team_mask": "models/tenement_team.png",
     "scale": 1.0,
     "brightness": 1.0
-   }
+   },
+   "build": {
+    "rate": 10,
+    "range": 0,
+    "categories": [],
+    "tier": 1
+   },
+   "upgrade": "recycler2_t2"
   },
   {
    "id": "recycler4",
@@ -4224,7 +4402,7 @@
    },
    "wreck": true,
    "eco": {
-    "mass": 3.0,
+    "mass": 3.5,
     "upkeep": 10
    },
    "portrait": "icons/units/recycler.png",
@@ -4234,7 +4412,14 @@
     "team_mask": "models/tenement_team.png",
     "scale": 1.0,
     "brightness": 1.0
-   }
+   },
+   "build": {
+    "rate": 10,
+    "range": 0,
+    "categories": [],
+    "tier": 2
+   },
+   "upgrade": "recycler4_t3"
   },
   {
    "id": "recycler6",
@@ -4271,8 +4456,159 @@
    },
    "wreck": true,
    "eco": {
-    "mass": 5.5,
+    "mass": 6.5,
     "upkeep": 18
+   },
+   "portrait": "icons/units/recycler.png",
+   "model": {
+    "mesh": "models/tenement.glb",
+    "albedo": "models/tenement_albedo.png",
+    "team_mask": "models/tenement_team.png",
+    "scale": 1.0,
+    "brightness": 1.0
+   }
+  },
+  {
+   "id": "recycler2_t2",
+   "name": "Scrap Recycler 2",
+   "desc": "Melts scrap and sorts the leftovers of the old world: produces mass out of nothing but a little energy. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist.",
+   "tier": 2,
+   "hp": 900,
+   "armor": "Structure",
+   "cost": {
+    "mass": 80,
+    "energy": 600,
+    "time": 250
+   },
+   "size": [
+    4.0,
+    3.0,
+    4.0
+   ],
+   "footprint": 2,
+   "convert": {
+    "group": "recycler"
+   },
+   "covert": true,
+   "transport": {
+    "capacity": 3
+   },
+   "built_by": "convert",
+   "vision": 18,
+   "icon": {
+    "shape": "structure",
+    "glyphs": [
+     "mass",
+     "ring"
+    ]
+   },
+   "wreck": true,
+   "eco": {
+    "mass": 3.0,
+    "upkeep": 9
+   },
+   "portrait": "icons/units/recycler.png",
+   "model": {
+    "mesh": "models/tenement.glb",
+    "albedo": "models/tenement_albedo.png",
+    "team_mask": "models/tenement_team.png",
+    "scale": 1.0,
+    "brightness": 1.0
+   },
+   "build": {
+    "rate": 10,
+    "range": 0,
+    "categories": [],
+    "tier": 2
+   },
+   "upgrade": "recycler2_t3"
+  },
+  {
+   "id": "recycler2_t3",
+   "name": "Scrap Recycler 3",
+   "desc": "Melts scrap and sorts the leftovers of the old world: produces mass out of nothing but a little energy. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist.",
+   "tier": 3,
+   "hp": 1300,
+   "armor": "Structure",
+   "cost": {
+    "mass": 180,
+    "energy": 1400,
+    "time": 500
+   },
+   "size": [
+    4.0,
+    3.0,
+    4.0
+   ],
+   "footprint": 2,
+   "convert": {
+    "group": "recycler"
+   },
+   "covert": true,
+   "transport": {
+    "capacity": 3
+   },
+   "built_by": "convert",
+   "vision": 18,
+   "icon": {
+    "shape": "structure",
+    "glyphs": [
+     "mass",
+     "ring"
+    ]
+   },
+   "wreck": true,
+   "eco": {
+    "mass": 6.0,
+    "upkeep": 18
+   },
+   "portrait": "icons/units/recycler.png",
+   "model": {
+    "mesh": "models/tenement.glb",
+    "albedo": "models/tenement_albedo.png",
+    "team_mask": "models/tenement_team.png",
+    "scale": 1.0,
+    "brightness": 1.0
+   }
+  },
+  {
+   "id": "recycler4_t3",
+   "name": "Scrap Recycler 3",
+   "desc": "Melts scrap and sorts the leftovers of the old world: produces mass out of nothing but a little energy. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist.",
+   "tier": 3,
+   "hp": 2200,
+   "armor": "Structure",
+   "cost": {
+    "mass": 140,
+    "energy": 1100,
+    "time": 400
+   },
+   "size": [
+    8.0,
+    3.0,
+    8.0
+   ],
+   "footprint": 4,
+   "convert": {
+    "group": "recycler"
+   },
+   "covert": true,
+   "transport": {
+    "capacity": 6
+   },
+   "built_by": "convert",
+   "vision": 18,
+   "icon": {
+    "shape": "structure",
+    "glyphs": [
+     "mass",
+     "frame"
+    ]
+   },
+   "wreck": true,
+   "eco": {
+    "mass": 7.5,
+    "upkeep": 20
    },
    "portrait": "icons/units/recycler.png",
    "model": {

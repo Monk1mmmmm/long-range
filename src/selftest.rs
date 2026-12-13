@@ -44,7 +44,9 @@ pub(super) fn selftest() {
     let kind = |i: usize| kinds[i % kinds.len()];
     // LR_TEAMS=2 puts the players into that many teams (player i in team i % n).
     let teams = std::env::var("LR_TEAMS").ok().and_then(|s| s.parse::<usize>().ok()).unwrap_or(n).clamp(2, n);
-    let setup: Vec<PlayerSetup> = (0..n).map(|i| PlayerSetup { name: format!("AI {i} {}", kind(i).name()), team: (i % teams) as u8, is_ai: true, slot: i, color: i as u8, faction }).collect();
+    // The Insurgence AIs play the Insurgence, everyone else the first playable faction.
+    let insurgence = defs.factions.iter().position(|f| f.id == "insurgence").map(|f| f as u8);
+    let setup: Vec<PlayerSetup> = (0..n).map(|i| PlayerSetup { name: format!("AI {i} {}", kind(i).name()), team: (i % teams) as u8, is_ai: true, slot: i, color: i as u8, faction: if kind(i).insurgent() { insurgence.unwrap_or(faction) } else { faction } }).collect();
     let world = app.world_mut();
     setup_game(world, map, &setup);
     for i in 0..n {
@@ -144,15 +146,19 @@ pub(super) fn selftest() {
                 println!("   {} alive={} mass {:.0}/{:.0} +{:.1} -{:.1}  energy {:.0}/{:.0} +{:.0} -{:.0}  units={} army={:.0} top tier={}{}{}", p.name, p.alive, p.mass, p.max_mass, p.income_m, p.spend_m, p.energy, p.max_energy, p.income_e, p.spend_e, mine.len(), army, top, com, strategy);
             }
         }
-        if game.winner.is_some() {
+        if game.winner.is_some() || t == 35999 {
             println!("winner: team {:?} after {}s", game.winner, t / 10);
             // Post-game statistics (`Game.stats`), what the stats window shows.
             for (k, p) in game.players.iter().enumerate() {
                 let tl = game.stats.total.get(k).copied().unwrap_or_default();
                 let (mut b, mut kl, mut l) = (0, 0, 0);
-                for (_, c) in game.stats.units.range((k as u8, 0)..=(k as u8, longrange::data::DefId::MAX)) {
+                let (mut km, mut lm) = (0.0f32, 0.0f32);
+                for ((_, def), c) in game.stats.units.range((k as u8, 0)..=(k as u8, longrange::data::DefId::MAX)) {
                     (b, kl, l) = (b + c.built, kl + c.killed, l + c.lost);
+                    km += c.killed as f32 * defs.get(*def).cost.mass;
+                    lm += c.lost as f32 * defs.get(*def).cost.mass;
                 }
+                println!("   exchange {}: killed {km:.0} mass, lost {lm:.0} mass", p.name);
                 println!("   stats {}: mass in {:.0} reclaimed {:.0} spent {:.0} wasted {:.0} | energy in {:.0} reclaimed {:.0} spent {:.0} wasted {:.0} | built {b} killed {kl} lost {l} | {} graph points", p.name, tl.mass_in, tl.mass_reclaimed, tl.mass_spent, tl.mass_wasted, tl.energy_in, tl.energy_reclaimed, tl.energy_spent, tl.energy_wasted, game.stats.series.get(k).map_or(0, |s| s.len()));
             }
             break;

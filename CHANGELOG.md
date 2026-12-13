@@ -3,6 +3,24 @@
 Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 (`scripts/release.sh` / `scripts/release.ps1` pick it up automatically).
 
+## v0.21.2
+
+Insurgence AI
+- Three new AI types for the Insurgence, in the lobby's AI list: **Cells** (a net of small squads across the town), **Partisans** (far-off slum hideouts, fewer and stronger squads, revives more) and **Saboteurs** (fast vehicles and bomb trucks after the enemy's tech). They always play the Insurgence.
+- They fit out the town's buildings spread apart, keep squads hidden inside, stage raids out of sight and strike with several squads at once, call a raid off when it goes badly, and defend a hideout under attack or leave it. Engineers revive wrecks behind the squads (enemy machines first), scouting cars find targets, bomb trucks go for costly buildings and crowds.
+- At the start the leader drives the starting car to the nearest town on its side and makes it home.
+- Against the Coalition's Zones AI on town maps they trade about even; against Simple about twice what they lose. Maps without towns are hard for the Insurgence by design.
+
+Insurgence balance
+- Hand pump: 35 mass (was 55), 1.6 mass/s (was 1.4), build time 150 (was 420). It upgrades in place to a **Motor Pump** (2.6 mass/s) and then a **Diesel Pump** (4.2 mass/s), both new models.
+- Recyclers upgrade in place: small 1.3 -> 3.0 -> 6.0 mass/s, mid-size 3.5 -> 7.5. Base output up (0.6 / 1.3 / 3.5 / 6.5).
+- Generators give more (8 / 22 / 65 / 140 energy) and store energy (200 / 400 / 800 / 1200). Workshops store 500 energy and 60 mass, so losing the leader no longer empties the energy store.
+- New **Scrap Generator**: a car engine on blocks, buildable anywhere for 30 mass, 7 energy/s. It stands in the open.
+- Leader 2500 hp (was 900); starting mass store 650 (was 500).
+- The Insurgence gets 50 % more mass from reclaim (new faction field `reclaim_bonus`). From wrecks and buildings it is capped so a wreck never gives more than its unit cost.
+- Revival is faster and cheaper: 4x work speed (was 3x) and a 50 % head start (was 40 %), so a whole wreck comes back almost free.
+- Fix: a tier-3 workshop or hangar upgraded back to tier 2, so a fitted-out factory could sit upgrading forever.
+
 ## v0.21.1
 
 Insurgence

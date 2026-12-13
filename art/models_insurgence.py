@@ -1191,6 +1191,72 @@ def hand_pump():
 
 
 @model
+def motor_pump():
+    """The hand pump with a moped engine driving it by a belt: crank lever gone, a fuel can beside."""
+    k = Kit("motor_pump")
+    k.box((1.7, 1.7, 0.1), (0, 0, 0.05), "plank_d")
+    k.cyl(0.45, 0.9, (0, 0.25, 0.1), "sheet_rust", seg=10)
+    k.cyl(0.07, 0.8, (0, 0.25, 1.0), "gun", seg=6)  # pump rod housing
+    k.box((0.5, 0.35, 0.1), (0, 0.25, 1.05), "steel_d")
+    for s in (-1, 1):
+        k.box((0.12, 0.12, 0.7), (s * 0.35, -0.45, 0.45), "plank_d")
+    k.box((0.9, 0.5, 0.08), (0, -0.45, 0.82), "plank")
+    k.box((0.45, 0.35, 0.35), (0, -0.45, 1.04), "steel_d")  # moped engine
+    k.cyl(0.12, 0.3, (0.18, -0.45, 1.25), "rust", seg=8)  # cylinder
+    with k.at((-0.28, -0.45, 1.04), rot=(0, 90, 0)):
+        k.cyl(0.16, 0.05, (0, 0, 0), "rubber", seg=10)  # pulley
+    k.box((0.04, 0.7, 0.04), (-0.3, -0.1, 1.05), "rubber")  # belt
+    k.cyl(0.03, 0.5, (0.3, -0.6, 1.3), "black", seg=6)  # exhaust
+    k.box((0.3, 0.2, 0.06), (0, -0.66, 1.05), TEAM)
+    k.box((0.2, 0.3, 0.4), (0.6, 0.6, 0.3), "tarp_orange")  # jerrycan
+    k.cyl(0.04, 0.6, (-0.55, 0.55, 0.2), "gun", seg=6)  # outlet pipe
+    return k
+
+
+@model
+def diesel_pump():
+    """A tractor diesel and a proper well pump under a lean-to of corrugated sheet, a fuel drum beside."""
+    k = Kit("diesel_pump")
+    k.box((1.9, 1.9, 0.12), (0, 0, 0.06), "plate")
+    k.cyl(0.4, 1.1, (0.35, 0.35, 0.12), "steel_d", seg=12)  # well pump body
+    k.cyl(0.12, 0.5, (0.35, 0.35, 1.22), "gun", seg=8)
+    k.box((0.9, 0.55, 0.55), (-0.3, -0.35, 0.4), "rust")  # diesel block
+    k.box((0.7, 0.45, 0.15), (-0.3, -0.35, 0.75), "steel_d")
+    k.cyl(0.05, 1.3, (-0.6, -0.5, 0.8), "black", seg=6)  # exhaust stack
+    k.cyl(0.08, 0.1, (-0.6, -0.5, 2.1), "rust", seg=6)
+    k.box((0.04, 0.55, 0.3), (0.12, 0.0, 0.55), "rubber")  # drive belt
+    k.box((0.5, 0.04, 0.2), (-0.3, -0.64, 0.5), TEAM)
+    for x, y in ((-0.85, -0.85), (0.85, -0.85), (-0.85, 0.85), (0.85, 0.85)):
+        k.box((0.1, 0.1, 2.0 if y < 0 else 1.7), (x, y, 1.0 if y < 0 else 0.85), "plank_d")
+    with k.at((0, 0, 1.95), rot=(-9, 0, 0)):
+        k.box((1.95, 1.95, 0.04), (0, 0, 0), "sheet_rust")  # lean-to roof
+    k.cyl(0.28, 0.85, (0.55, -0.55, 0.12), "sheet_blue", seg=12)  # fuel drum
+    k.cyl(0.06, 0.9, (0.35, 0.85, 0.6), "gun", seg=6)  # outlet
+    return k
+
+
+@model
+def scrap_generator():
+    """A car engine on cinder blocks driving an old alternator, exhaust pipe up, battery and jerrycan beside."""
+    k = Kit("scrap_generator")
+    k.box((1.6, 1.8, 0.08), (0, 0, 0.04), "plank_d")
+    for s in (-1, 1):
+        k.box((0.5, 0.35, 0.3), (s * 0.35, -0.2, 0.23), "plate")
+    k.box((0.9, 0.7, 0.55), (0, -0.2, 0.66), "steel_d")  # engine block
+    k.box((0.8, 0.5, 0.12), (0, -0.2, 1.0), "rust")  # valve cover
+    k.cyl(0.2, 0.35, (0, 0.38, 0.62), "gun", seg=10)  # alternator
+    with k.at((0, 0.2, 0.62), rot=(90, 0, 0)):
+        k.cyl(0.24, 0.06, (0, 0, 0), "rubber", seg=12)  # belt wheel
+    k.cyl(0.06, 1.1, (0.38, -0.55, 0.7), "rust", seg=6)  # exhaust
+    k.cyl(0.09, 0.12, (0.38, -0.55, 1.8), "black", seg=6)
+    k.box((0.35, 0.25, 0.25), (-0.5, 0.55, 0.2), "black")  # car battery
+    k.box((0.36, 0.05, 0.06), (-0.5, 0.55, 0.34), TEAM)
+    k.box((0.22, 0.35, 0.45), (0.55, 0.6, 0.3), "tarp_orange")  # jerrycan
+    k.cyl(0.015, 0.6, (-0.3, 0.45, 0.35), "black", seg=4)
+    return k
+
+
+@model
 def boat_dock():
     k = Kit("boat_dock")
     k.box((3.6, 3.6, 0.12), (0, 0.0, 0.3), "plank")

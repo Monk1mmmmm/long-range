@@ -473,7 +473,7 @@ mod tests {
         for (id, name) in crate::view::models::THEMES {
             data(format!("terrain.theme_{id}"), name);
         }
-        for k in crate::ai::AI_KINDS {
+        for k in crate::ai::AI_KINDS.iter().chain(crate::ai::INSURGENT_KINDS.iter()).copied() {
             data(format!("ai.{}", slug(k.name())), k.name());
             data(format!("ai.{}_desc", slug(k.name())), k.desc());
         }

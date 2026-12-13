@@ -1579,6 +1579,9 @@ struct FactionFile {
     /// Work in progress: the lobby marks it and the AIs do not play it.
     #[serde(default)]
     experimental: bool,
+    /// Extra share of mass its builders get out of what they reclaim (0.5 = half as much again); see `Faction::reclaim_mult`.
+    #[serde(default)]
+    reclaim_bonus: f32,
     units: Vec<UnitDef>,
 }
 
@@ -1597,6 +1600,22 @@ pub struct Faction {
     pub last_stand_secs: f32,
     /// The AIs cannot play it.
     pub experimental: bool,
+    /// Extra share of reclaimed mass (faction JSON `reclaim_bonus`).
+    pub reclaim_bonus: f32,
+}
+
+impl Faction {
+    /// What reclaimed mass is multiplied by. For a wreck or a standing building (`wreck` true) never so much that it
+    /// gives back more than the thing cost: it holds `wreck_mass_fraction` of the cost, so building, destroying and
+    /// reclaiming it can never make mass. Trees and rocks do not come back, so they get the whole bonus.
+    pub fn reclaim_mult(&self, rules: &Rules, wreck: bool) -> f32 {
+        let m = 1.0 + self.reclaim_bonus.max(0.0);
+        if wreck && rules.wreck_mass_fraction > 0.0 {
+            m.min(1.0 / rules.wreck_mass_fraction).max(1.0)
+        } else {
+            m
+        }
+    }
 }
 
 /// The text of every data file of one data set (the built-in data or a preset). This is what
@@ -1971,7 +1990,7 @@ impl Defs {
                 units.push(u);
             }
             commanders.push((ff.commander, ff.start_units));
-            factions.push(Faction { id: ff.id, name: ff.name, playable: ff.playable, commander: None, units: ids, start_units: vec![], last_stand: ff.last_stand, last_stand_units: ff.last_stand_units, last_stand_secs: ff.last_stand_secs, experimental: ff.experimental });
+            factions.push(Faction { id: ff.id, name: ff.name, playable: ff.playable, commander: None, units: ids, start_units: vec![], last_stand: ff.last_stand, last_stand_units: ff.last_stand_units, last_stand_secs: ff.last_stand_secs, experimental: ff.experimental, reclaim_bonus: ff.reclaim_bonus });
         }
         let mut by_name = HashMap::new();
         for u in &units {

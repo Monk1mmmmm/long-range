@@ -518,7 +518,10 @@ pub(crate) fn start_game(world: &mut World, mut l: HostLobby) -> Result<Session,
         // The AIs cannot play an experimental faction (Insurgence): they take the first other one.
         let faction = {
             let defs = world.resource::<Defs>();
-            if s.kind == 3 && defs.factions.get(s.faction as usize).is_some_and(|f| f.experimental) {
+            if s.kind == 3 && s.ai.insurgent() {
+                // The Insurgence AIs play only that faction.
+                defs.factions.iter().position(|f| f.id == "insurgence").unwrap_or(s.faction as usize) as u8
+            } else if s.kind == 3 && defs.factions.get(s.faction as usize).is_some_and(|f| f.experimental) {
                 defs.playable_factions().into_iter().find(|f| !defs.factions[*f].experimental).unwrap_or(s.faction as usize) as u8
             } else {
                 s.faction

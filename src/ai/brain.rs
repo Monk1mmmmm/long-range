@@ -81,7 +81,7 @@ pub struct Info {
     pub dtypes: [f32; 8],
 }
 
-fn info(defs: &Defs, d: &UnitDef, commander: bool) -> Info {
+pub(super) fn info(defs: &Defs, d: &UnitDef, commander: bool) -> Info {
     let dps = |land: bool| -> f32 { d.weapons.iter().filter(|w| if land { w.hits_land } else { w.hits_air }).map(|w| w.damage * w.salvo.max(1) as f32 / w.reload.max(0.1)).sum() };
     let reach = |land: bool| -> f32 { d.weapons.iter().filter(|w| if land { w.hits_land } else { w.hits_air }).map(|w| w.range).fold(0.0, f32::max) };
     let (land, air) = (dps(true), dps(false));
@@ -274,7 +274,7 @@ const TURTLE: Profile = Profile { expand: 0.45, tech: 0.65, scouts: 1, defense: 
 
 pub fn profile(kind: AiKind, s: Strategy) -> Profile {
     match kind {
-        AiKind::Simple => BASE,
+        AiKind::Simple | AiKind::Cells | AiKind::Partisans | AiKind::Saboteurs => BASE,
         AiKind::Zones => Profile { garrison: 6, infantry: 0.16, works: 8, scouts: 3, raiders: 2, radar_forward: true, attack: 1.4, retreat: 0.8, harass: 0.6, landing: 0.6, team: true, ..BASE },
         AiKind::Adaptive => Profile { scav: 3, expand: 0.72, eng: 3.0, eng_max: 12.0, raiders: 4, air: 0.3, attack: 0.95, min_force: 320.0, muster: 0.32, harass: 0.8, landing: 0.7, tasks: 3, adapt: true, ..BASE },
         AiKind::Rusher => RUSH,

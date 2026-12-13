@@ -55,6 +55,7 @@ def infantry(id, texts, tier, hp, cost, speed, weapons=(), icon=("bot", []), siz
         stealth=3, assault=extra.pop("assault", 6), categories=["infantry"] + extra.pop("cats", []), tier=tier, hp=hp, regen=extra.pop("regen", 0.8), armor="Light",
         cost={"mass": cost[0], "energy": cost[1], "time": cost[2]}, size=list(size), hit_box=[0.5, 0.95, 0.45], icon={"shape": icon[0], "glyphs": icon[1]},
         built_by="land", move=dict(WALK, speed=speed), vision=40, spot_time=9, spot_time_moving=1.5, weapons=list(weapons), seize_factories=True,
+        wreck=False,
     )
     f.update(extra)
     return add(id, texts, **f)
@@ -68,11 +69,11 @@ def rifle_turret():
 add("leader", ("Resistance Leader", "Лідер опору",
                "Leads the uprising on foot, with a rifle and a car waiting beside. Fits out buildings, builds slums and barricades. Losing the leader does not end the fight: the Insurgence goes on until it has nothing left.",
                "Веде повстання пішки, з гвинтівкою й машиною поруч. Облаштовує будівлі, зводить халупи й барикади. Втрата лідера не кінець бою: Спротив воює, доки в нього щось лишається."),
-    cargo=1, categories=["infantry"], stealth=3, assault=12, tier=1, hp=900, regen=1.5, armor="Commander", cost={"mass": 400, "energy": 4000, "time": 1500},
+    cargo=1, categories=["infantry"], stealth=3, assault=12, tier=1, hp=2500, regen=1.5, armor="Commander", cost={"mass": 400, "energy": 4000, "time": 1500},
     size=[0.8, 1.05, 0.8], hit_box=[0.55, 1.0, 0.5], icon={"shape": "commander", "glyphs": []},
     move=dict(WALK, speed=4.6), vision=45, spot_time=8, spot_time_moving=1.5,
-    eco={"mass": 1, "energy": 15, "store_mass": 500, "store_energy": 3000},
-    build={"rate": 30, "range": 7, "categories": ["structure", "convert", "fortification"], "tier": 2, "revive": True, "revive_speed": 3.0, "revive_bonus": 0.4},
+    eco={"mass": 1, "energy": 15, "store_mass": 650, "store_energy": 3000},
+    build={"rate": 30, "range": 7, "categories": ["structure", "convert", "fortification"], "tier": 2, "revive": True, "revive_speed": 4.0, "revive_bonus": 0.5},
     weapons=[weapon("Leader's Carbine", "Карабін лідера", prefer="infantry", damage=4, range=20, reload=0.3, speed=45, kind="direct", damage_type="SmallArms", spread=0.4, turret=rifle_turret())],
     wreck=False)
 
@@ -87,17 +88,17 @@ infantry("gunner", ("Machine Gunner", "Кулеметник", "Infantry with a l
 infantry("organizer", ("Organizer", "Організатор", "Local organizer: fits out neutral and own buildings for the cause (workshops, generators, hangars), builds slums, barricades and nests. Slow, but a house converted costs a fraction of a house built. Like every engineer of the movement, brings wrecks back to life fast and cheap (right-click a wreck, or J and drag a circle).",
                        "Місцевий організатор: облаштовує нейтральні й свої будівлі під потреби руху (майстерні, генератори, ангари), зводить халупи, барикади й гнізда. Повільний, але переобладнати будинок набагато дешевше, ніж звести новий. Як і кожен інженер руху, швидко й дешево оживляє уламки (ПКМ по уламку або J і коло)."),
          1, 90, (50, 250, 240), 4.2, icon=("bot", ["eng"]), regen=0.6, assault=3,
-         eco={"store_mass": 10}, build={"rate": 8, "range": 5, "categories": ["structure", "convert", "fortification"], "tier": 1, "revive": True, "revive_speed": 3.0, "revive_bonus": 0.4}, cats=[],
+         eco={"store_mass": 10}, build={"rate": 8, "range": 5, "categories": ["structure", "convert", "fortification"], "tier": 1, "revive": True, "revive_speed": 4.0, "revive_bonus": 0.5}, cats=[],
          weapons=[weapon("Pistol", "Пістолет", prefer="infantry", damage=2, range=10, reload=0.5, speed=30, kind="direct", damage_type="SmallArms", spread=0.8, turret=rifle_turret())])
 infantry("foreman", ("Foreman", "Бригадир", "Experienced builder: faster, and able to fit out the bigger buildings (tier 2 conversions).",
                      "Досвідчений будівельник: швидший, і може облаштовувати більші будівлі (переобладнання 2 рівня)."),
          2, 110, (110, 700, 450), 4.2, icon=("bot", ["eng"]), regen=0.6, assault=3, model=mdl("organizer", 1.0, "organizer"),
-         eco={"store_mass": 20}, build={"rate": 15, "range": 6, "categories": ["structure", "convert", "fortification"], "tier": 2, "revive": True, "revive_speed": 3.0, "revive_bonus": 0.4},
+         eco={"store_mass": 20}, build={"rate": 15, "range": 6, "categories": ["structure", "convert", "fortification"], "tier": 2, "revive": True, "revive_speed": 4.0, "revive_bonus": 0.5},
          weapons=[weapon("Pistol", "Пістолет", prefer="infantry", damage=2, range=10, reload=0.5, speed=30, kind="direct", damage_type="SmallArms", spread=0.8, turret=rifle_turret())])
 infantry("master_builder", ("Master Builder", "Майстер-будівельник", "The best organizer the movement has: the fastest builder, and the only one who can fit out the biggest buildings (tier 3 conversions).",
                             "Найкращий організатор руху: найшвидший будівельник, єдиний, хто може облаштовувати найбільші будівлі (переобладнання 3 рівня)."),
          3, 130, (220, 1500, 800), 4.2, icon=("bot", ["eng"]), regen=0.6, assault=3, model=mdl("organizer", 1.0, "organizer"),
-         eco={"store_mass": 30}, build={"rate": 24, "range": 7, "categories": ["structure", "convert", "fortification"], "tier": 3, "revive": True, "revive_speed": 3.0, "revive_bonus": 0.4},
+         eco={"store_mass": 30}, build={"rate": 24, "range": 7, "categories": ["structure", "convert", "fortification"], "tier": 3, "revive": True, "revive_speed": 4.0, "revive_bonus": 0.5},
          weapons=[weapon("Pistol", "Пістолет", prefer="infantry", damage=2, range=10, reload=0.5, speed=30, kind="direct", damage_type="SmallArms", spread=0.8, turret=rifle_turret())])
 infantry("rpg", ("RPG Fighter", "Гранатометник", "Infantry with a rocket-propelled grenade. One strong shot at armour, then a long reload; best from a window.",
                  "Піхотинець із реактивним гранатометом. Один сильний постріл по броні, потім довга перезарядка; найкраще з вікна."),
@@ -246,8 +247,17 @@ structure("shack", ("Shack", "Халупа", "One-room shack of boards and sheet
 structure("tenement", ("Tenement", "Барак", "Crooked two-storey shanty of salvaged panels. " + SHELL, "Кривий двоповерховий барак із підібраних панелей. " + SHELL_UK), 1, 700, (200, 1500, 900), 2, ("structure", ["cargo", "frame"]), transport={"capacity": 3}, height=3.2)
 structure("slum_block", ("Slum Block", "Нетрі", "Block of stacked shacks. Garrisons six, and can be fitted out as a tier 2 factory. " + SHELL, "Квартал нагромаджених халуп. Вміщує шестеро, можна облаштувати під фабрику 2 рівня. " + SHELL_UK), 2, 1400, (520, 3600, 1800), 4, ("structure", ["cargo"]), transport={"capacity": 6}, height=5.0)
 structure("shanty_hall", ("Shanty Hall", "Велика халупа", "A huge hall of corrugated sheets and scaffold. Garrisons eight, and can be fitted out as a tier 3 factory. " + SHELL, "Величезна зала з гофролиста й риштувань. Вміщує вісьмох, можна облаштувати під фабрику 3 рівня. " + SHELL_UK), 3, 2200, (1000, 7000, 3200), 6, ("structure", ["cargo"]), transport={"capacity": 8}, height=6.0)
-structure("hand_pump", ("Hand Pump", "Ручна помпа", "Squeezes mass out of a deposit with muscle and scrap. Weak, flimsy and slow to put up.", "Видобуває масу з родовища за допомогою м'язів і брухту. Слабка, тендітна й довго зводиться."),
-          1, 300, (55, 450, 420), 1, ("structure", ["mass", "dot"]), eco={"mass": 1.4, "upkeep": 3}, needs_deposit=True, height=1.6)
+structure("hand_pump", ("Hand Pump", "Ручна помпа", "Squeezes mass out of a deposit with muscle and scrap. Weak and flimsy, but cheap and quick to put up.", "Видобуває масу з родовища за допомогою м'язів і брухту. Слабка й тендітна, зате дешева й швидко зводиться."),
+          1, 300, (35, 300, 150), 1, ("structure", ["mass", "dot"]), eco={"mass": 1.6, "upkeep": 3}, needs_deposit=True, height=1.6,
+          upgrade="motor_pump", build={"rate": 8, "range": 0, "categories": [], "tier": 1})
+structure("motor_pump", ("Motor Pump", "Моторна помпа", "A hand pump with a moped engine bolted on: more mass from the same deposit. Upgraded from a hand pump in place, or built straight on a deposit.", "Ручна помпа з прикрученим двигуном від мопеда: більше маси з того самого родовища. Поліпшується з ручної помпи на місці або будується просто на родовищі."),
+          2, 700, (140, 1000, 300), 1, ("structure", ["mass", "dot"]), eco={"mass": 2.6, "upkeep": 8}, needs_deposit=True, height=1.8,
+          upgrade="diesel_pump", build={"rate": 12, "range": 0, "categories": [], "tier": 2})
+structure("diesel_pump", ("Diesel Pump", "Дизельна помпа", "A tractor diesel driving a proper well pump, under a tin roof: the most a deposit gives the movement. Upgraded from a motor pump in place, or built straight on a deposit.", "Тракторний дизель, що крутить справжній свердловинний насос під бляшаним дахом: найбільше, що родовище дає руху. Поліпшується з моторної помпи на місці або будується просто на родовищі."),
+          3, 1400, (380, 3200, 600), 1, ("structure", ["mass", "dot"]), eco={"mass": 4.2, "upkeep": 18}, needs_deposit=True, height=2.4)
+structure("scrap_generator", ("Scrap Generator", "Генератор з брухту", "A car engine on blocks burning whatever there is: a little energy anywhere, no building needed. It stands in the open, so the enemy sees it like any building.",
+                              "Автомобільний двигун на цеглинах, що спалює все підряд: трохи енергії будь-де, будівля не потрібна. Стоїть просто неба, тож ворог бачить його як будь-яку споруду."),
+          1, 250, (30, 240, 120), 1, ("structure", ["bolt", "dot"]), eco={"energy": 7, "store_energy": 100}, height=1.9)
 structure("boat_dock", ("Boat Dock", "Причал", "A few planks and tyres on the shore. Builds canoes and fishing boats; goes on a shoreline.", "Кілька дощок і шин на березі. Будує каное й рибальські човни; ставиться на березі."),
           2, 700, (160, 1100, 700), 2, ("factory", ["ship"]), shore=True, vision=20, build={"rate": 8, "range": 0, "categories": ["naval"], "tier": 2}, eco={"store_mass": 40}, height=2.0)
 MON = "Cheap and quiet: it has to be seen for a long time before the enemy notices it. Gives real sight, not radar, over a smaller circle than a radar; sight is blocked by trees and buildings like any other. Needs a little energy."
@@ -320,14 +330,14 @@ def conv(group, id_base, texts, variants, icon, **common):
 FIT = " Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist."
 FIT_UK = " Облаштовується в нейтральній чи власній будівлі: зовні лишається тією самою будівлею (для всіх інших це звичайна зайнята нейтральна будівля), сама по собі не обстрілюється. Розмір будівлі визначає версію. Піхота може займати її як будь-яку будівлю, але інженери ніколи не заходять самі по собі: правий клік по ній означає допомогу."
 conv("workshop", "workshop", ("Workshop", "Майстерня", "Builds land units: militia, cars, and with a bigger building (tier 2, 3) heavier things." + FIT, "Будує наземні одиниці: ополченців, машини, а у більшій будівлі (2, 3 рівень) - важчі." + FIT_UK),
-     {2: (1, 600, (25, 200, 150), {}), 4: (2, 1500, (70, 600, 300), {}), 6: (3, 2600, (140, 1200, 500), {})}, ("factory", ["land"]), eco={"store_mass": 60}, **{})
+     {2: (1, 600, (25, 200, 150), {}), 4: (2, 1500, (70, 600, 300), {}), 6: (3, 2600, (140, 1200, 500), {})}, ("factory", ["land"]), eco={"store_mass": 60, "store_energy": 500}, **{})
 for u in UNITS[-3:]:
     u["build"] = {"rate": {2: 10, 4: 20, 6: 30}[u["footprint"]], "range": 0, "categories": ["land"], "tier": u["tier"]}
 conv("hangar", "hangar", ("Hangar", "Ангар", "Builds aircraft: hang gliders, ultralights, crop dusters and with a big building helicopters." + FIT, "Будує літальні апарати: дельтаплани, мотодельтаплани, кукурузники, а у великій будівлі - гелікоптери." + FIT_UK),
      {2: (1, 600, (35, 300, 200), {}), 4: (2, 1500, (90, 800, 380), {}), 6: (3, 2600, (180, 1500, 600), {})}, ("factory", ["tri"]), eco={"store_mass": 60})
 for u in UNITS[-3:]:
     u["build"] = {"rate": {2: 8, 4: 16, 6: 24}[u["footprint"]], "range": 0, "categories": ["air"], "tier": u["tier"]}
-def factory_ups(id_base, ups):
+def factory_ups(id_base, ups, mark4="dot"):
     """In-place upgrades of a fitted-out factory (like Coalition's): the same building and footprint, a higher tier
     with a bigger build list and faster work. ups: {footprint: [(tier, hp, (mass, energy, time), build rate), ...]}."""
     for fp, steps in ups.items():
@@ -335,11 +345,17 @@ def factory_ups(id_base, ups):
         prev = base
         for tier, hp, cost, rate in steps:
             u = json.loads(json.dumps(base))
+            u.pop("upgrade", None)  # the base already points at its first step: the last step upgrades to nothing
             u["id"] = f"{id_base}{fp}_t{tier}"
             u["tier"], u["hp"] = tier, hp
             u["cost"] = {"mass": cost[0], "energy": cost[1], "time": cost[2]}
-            u["build"]["tier"], u["build"]["rate"] = tier, rate
-            u["icon"]["glyphs"] = u["icon"]["glyphs"] + ["ring" if fp == 2 else "dot"]  # told apart from the bigger building of the same tier
+            if isinstance(rate, dict):  # not a factory: its eco changes (recyclers)
+                u["eco"] = rate
+                u["build"] = {"rate": 10, "range": 0, "categories": [], "tier": tier}
+                prev.setdefault("build", {"rate": 10, "range": 0, "categories": [], "tier": prev["tier"]})
+            else:
+                u["build"]["tier"], u["build"]["rate"] = tier, rate
+            u["icon"]["glyphs"] = u["icon"]["glyphs"] + ["ring" if fp == 2 else mark4]  # told apart from the bigger building of the same tier
             u["name"] = f'{base["name"]} {tier}'
             TEXT[u["id"]] = (f'{TEXT[base["id"]][0]} {tier}', f'{TEXT[base["id"]][1]} {tier}', TEXT[base["id"]][2], TEXT[base["id"]][3])
             prev["upgrade"] = u["id"]
@@ -351,11 +367,15 @@ factory_ups("workshop", {2: [(2, 900, (90, 700, 300), 20), (3, 1300, (200, 1600,
 factory_ups("hangar", {2: [(2, 900, (100, 900, 320), 16), (3, 1300, (220, 1800, 600), 24)], 4: [(3, 2200, (120, 1000, 380), 24)]})
 
 conv("generator", "generator", ("Generator", "Генератор", "Salvaged engines and car batteries: produces energy." + FIT, "Підібрані двигуни й автомобільні акумулятори: виробляє енергію." + FIT_UK),
-     {1: (1, 300, (8, 60, 50), {"eco": {"energy": 6}, "glyphs": ["bar"]}), 2: (1, 600, (20, 160, 100), {"eco": {"energy": 16}}), 4: (2, 1500, (60, 500, 220), {"eco": {"energy": 50}}), 6: (3, 2600, (120, 1000, 380), {"eco": {"energy": 110}})},
+     {1: (1, 300, (8, 60, 50), {"eco": {"energy": 8, "store_energy": 200}, "glyphs": ["bar"]}), 2: (1, 600, (20, 160, 100), {"eco": {"energy": 22, "store_energy": 400}}), 4: (2, 1500, (60, 500, 220), {"eco": {"energy": 65, "store_energy": 800}}), 6: (3, 2600, (120, 1000, 380), {"eco": {"energy": 140, "store_energy": 1200}})},
      ("structure", ["bolt"]))
 conv("recycler", "recycler", ("Scrap Recycler", "Переробка брухту", "Melts scrap and sorts the leftovers of the old world: produces mass out of nothing but a little energy." + FIT, "Переплавляє брухт і сортує залишки старого світу: виробляє масу з майже нічого, потребує трохи енергії." + FIT_UK),
-     {1: (1, 300, (10, 80, 60), {"eco": {"mass": 0.5, "upkeep": 2}, "glyphs": ["bar"]}), 2: (1, 600, (25, 200, 120), {"eco": {"mass": 1.1, "upkeep": 4}}), 4: (2, 1500, (70, 600, 250), {"eco": {"mass": 3.0, "upkeep": 10}}), 6: (3, 2600, (140, 1100, 420), {"eco": {"mass": 5.5, "upkeep": 18}})},
+     {1: (1, 300, (10, 80, 60), {"eco": {"mass": 0.6, "upkeep": 2}, "glyphs": ["bar"]}), 2: (1, 600, (25, 200, 120), {"eco": {"mass": 1.3, "upkeep": 4}}), 4: (2, 1500, (70, 600, 250), {"eco": {"mass": 3.5, "upkeep": 10}}), 6: (3, 2600, (140, 1100, 420), {"eco": {"mass": 6.5, "upkeep": 18}})},
      ("structure", ["mass"]))
+factory_ups("recycler", {2: [(2, 900, (80, 600, 250), {"mass": 3.0, "upkeep": 9}), (3, 1300, (180, 1400, 500), {"mass": 6.0, "upkeep": 18})], 4: [(3, 2200, (140, 1100, 400), {"mass": 7.5, "upkeep": 20})]}, mark4="frame")
+for u in UNITS:
+    if u["id"] in ("recycler2_t3", "recycler4_t3"):
+        u.pop("build", None)  # last step: nothing more to upgrade to
 conv("aid_station", "aid_station", ("Aid Station", "Пункт допомоги", "Volunteers who help with everything: automatically assists every construction, upgrade and repair within its radius." + FIT, "Волонтери, що допомагають в усьому: автоматично допомагають кожному будівництву, апгрейду й ремонту в радіусі." + FIT_UK),
      {2: (2, 900, (60, 400, 200), {"build": {"rate": 8, "range": 14, "categories": [], "tier": 2, "station": True}}), 4: (3, 1800, (150, 1000, 400), {"build": {"rate": 14, "range": 18, "categories": [], "tier": 3, "station": True}})},
      ("structure", ["eng"]))
@@ -366,13 +386,13 @@ HB = {
     "sedan": (1.86, 1.36, 3.65), "technical": (1.96, 1.65, 3.73), "minibus": (2.12, 2.25, 4.9), "atgm_jeep": (1.88, 1.49, 3.3), "flak_pickup": (1.96, 1.69, 3.73),
     "rocket_pickup": (1.96, 1.5, 3.73), "tractor_cannon": (2.32, 2.58, 3.3), "rocket_truck": (2.36, 1.85, 5.29), "deltaplane": (2.62, 0.81, 1.82), "ultralight": (2.2, 0.99, 2.0),
     "crop_duster": (2.7, 1.15, 2.8), "heli": (1.9, 2.2, 7.8), "quadcopter": (0.9, 0.36, 0.9), "fpv_drone": (0.82, 0.44, 0.82), "canoe": (1.98, 0.57, 3.0), "fishing_boat": (1.9, 2.4, 5.0),
-    "shack": (2.0, 2.2, 2.0), "tenement": (3.67, 4.5, 4.0), "slum_block": (7.9, 4.9, 7.7), "shanty_hall": (12.0, 5.6, 12.0), "hand_pump": (1.6, 1.77, 2.0), "boat_dock": (3.76, 2.2, 3.8),
+    "shack": (2.0, 2.2, 2.0), "tenement": (3.67, 4.5, 4.0), "slum_block": (7.9, 4.9, 7.7), "shanty_hall": (12.0, 5.6, 12.0), "hand_pump": (1.6, 1.77, 2.0), "motor_pump": (1.7, 1.8, 1.7), "diesel_pump": (1.95, 2.2, 1.93), "scrap_generator": (1.6, 1.92, 1.8), "boat_dock": (3.76, 2.2, 3.8),
     "monitor_pole": (0.74, 5.15, 0.7), "monitor_mast": (1.25, 6.14, 1.1), "monitor_array": (1.66, 7.59, 1.66), "mg_nest": (1.99, 0.9, 1.99), "aa_nest": (1.99, 0.6, 1.99),
     "rpg_nest": (2.0, 1.0, 2.0), "mortar_pit": (3.7, 0.7, 3.8), "sniper_roost": (2.0, 5.33, 2.0), "barricade": (1.96, 1.1, 1.2),
 }
 
 # ----------------------------------------------------------------------------------------------------- output
-FACTION = {"id": "insurgence", "name": "Insurgence", "playable": True, "experimental": True, "last_stand": True, "commander": "leader", "start_units": ["sedan"],
+FACTION = {"id": "insurgence", "name": "Insurgence", "playable": True, "experimental": True, "last_stand": True, "reclaim_bonus": 0.5, "commander": "leader", "start_units": ["sedan"],
            "_comment": "Experimental faction: a human resistance fighting the machine-reliant Coalition. Instead of a base it fits out buildings of the map (convert: workshops, generators, hangars...) that stay looking like neutral buildings; slums it builds itself are expensive. Losing the leader does not end the side. Generated by tools/gen_insurgence.py.",
            "units": UNITS}
 
