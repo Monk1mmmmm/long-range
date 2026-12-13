@@ -506,27 +506,18 @@ pub(crate) fn start_game(world: &mut World, mut l: HostLobby) -> Result<Session,
         let idx = setup.len() as u8;
         // LR_WATCH=1 lets an AI play the local slot too (spectating / testing).
         // So does the benchmark (`--bench`).
+        // An AI slot plays its faction with an AI type that faction has (the Insurgence has its own).
+        let s_ai = if s.kind == 3 { longrange::ai::kind_for(&defs, s.faction, s.ai) } else { s.ai };
         if s.kind == 3 || (s.conn == 0 && (std::env::var("LR_WATCH").is_ok() || world.contains_resource::<Bench>())) {
-            let mut ai = Ai::with_kind(idx, seed, s.ai);
+            let mut ai = Ai::with_kind(idx, seed, s_ai);
             ai.reclaim = ai_reclaim;
             ais.push(ai);
         } else if s.conn != 0 {
             remote.push((s.conn, idx));
             hashes.push((s.conn, s.hash));
         }
-        let name = if s.kind == 3 { format!("AI {} ({})", k + 1, s.ai.name()) } else { s.name.clone() };
-        // The AIs cannot play an experimental faction (Insurgence): they take the first other one.
-        let faction = {
-            let defs = world.resource::<Defs>();
-            if s.kind == 3 && s.ai.insurgent() {
-                // The Insurgence AIs play only that faction.
-                defs.factions.iter().position(|f| f.id == "insurgence").unwrap_or(s.faction as usize) as u8
-            } else if s.kind == 3 && defs.factions.get(s.faction as usize).is_some_and(|f| f.experimental) {
-                defs.playable_factions().into_iter().find(|f| !defs.factions[*f].experimental).unwrap_or(s.faction as usize) as u8
-            } else {
-                s.faction
-            }
-        };
+        let name = if s.kind == 3 { format!("AI {} ({})", k + 1, s_ai.name()) } else { s.name.clone() };
+        let faction = s.faction;
         setup.push(PlayerSetup { name, team: s.team, is_ai: s.kind == 3, slot: k, color: s.color, faction });
     }
     // The host's own player, or `OBSERVER` when the host only watches.

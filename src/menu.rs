@@ -317,7 +317,7 @@ pub(crate) fn slot_rows(ui: &mut egui::Ui, defs: &Defs, slots: &[SlotInfo], you:
             if host && !mine {
                 entries.push((tr!("lobby.open").to_string(), SlotChoice::Open, s.kind == 0));
                 entries.push((tr!("lobby.closed").to_string(), SlotChoice::Closed, s.kind == 1));
-                for a in AI_KINDS.iter().chain(longrange::ai::INSURGENT_KINDS.iter()) {
+                for a in longrange::ai::kinds_for(defs, s.faction).iter() {
                     entries.push((tr!("lobby.slot_ai", longrange::i18n::ai_name(*a)), SlotChoice::Ai(a.id()), s.kind == 3 && s.ai == a.id()));
                 }
             }
@@ -373,8 +373,7 @@ pub(crate) fn slot_rows(ui: &mut egui::Ui, defs: &Defs, slots: &[SlotInfo], you:
                     .response
                     .on_hover_text(tr!("lobby.color_tip"));
             });
-            let shown = if s.kind == 3 && AiKind::from_id(s.ai).insurgent() { defs.factions.iter().position(|f| f.id == "insurgence").unwrap_or(s.faction as usize) } else { s.faction as usize };
-            let fname = defs.factions.get(shown).map_or("?", |f| f.name.as_str());
+            let fname = defs.factions.get(s.faction as usize).map_or("?", |f| f.name.as_str());
             if ui.add_sized([faction_w, 30.0], egui::Button::new(fname)).clicked() && can_edit {
                 clicked = Some((k, SlotEdit::Faction));
             }
@@ -942,7 +941,12 @@ pub(crate) fn menu_ui(world: &mut World) {
                                 match edit {
                                     SlotEdit::Team(t) => l.slots[k].team = t,
                                     SlotEdit::Color(c) => l.set_color(k, c),
-                                    SlotEdit::Faction => l.slots[k].faction = next_faction(l.slots[k].faction),
+                                    SlotEdit::Faction => {
+                                        let f = next_faction(l.slots[k].faction);
+                                        l.slots[k].faction = f;
+                                        // An AI slot keeps an AI type its faction has.
+                                        l.slots[k].ai = longrange::ai::kind_for(&defs, f, l.slots[k].ai);
+                                    }
                                     SlotEdit::Choice(SlotChoice::Move(j)) => l.slots.swap(k, j),
                                     SlotEdit::Choice(SlotChoice::Take) => {
                                         l.take_slot(0, k);

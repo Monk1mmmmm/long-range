@@ -35,6 +35,21 @@ pub enum AiKind {
 /// The AI types of the Insurgence (their own lobby entries; they play only that faction).
 pub const INSURGENT_KINDS: [AiKind; 3] = [AiKind::Cells, AiKind::Partisans, AiKind::Saboteurs];
 
+/// The AI types a faction's slot offers: the Insurgence has its own (`insurgent.rs`), everyone else the zone AIs.
+pub fn kinds_for(defs: &Defs, faction: u8) -> &'static [AiKind] {
+    if defs.factions.get(faction as usize).is_some_and(|f| f.id == "insurgence") {
+        &INSURGENT_KINDS
+    } else {
+        &AI_KINDS
+    }
+}
+
+/// `kind` if the faction offers it, else the faction's first AI type.
+pub fn kind_for(defs: &Defs, faction: u8, kind: AiKind) -> AiKind {
+    let ks = kinds_for(defs, faction);
+    if ks.contains(&kind) { kind } else { ks[0] }
+}
+
 /// In the order the lobby cycles through them.
 pub const AI_KINDS: [AiKind; 6] = [AiKind::Zones, AiKind::Overseer, AiKind::Adaptive, AiKind::Rusher, AiKind::Turtle, AiKind::Simple];
 
