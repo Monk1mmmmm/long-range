@@ -2447,7 +2447,8 @@ pub(super) fn mine_tests(defs: &Defs) {
     println!("== Mines: AT laid by {:?}, AP by {:?}", layers(at), layers(ap));
     assert!(layers(at).contains(&"engineer2") && !layers(at).contains(&"engineer") && layers(ap).contains(&"engineer"), "who lays mines");
 
-    // 2. Spacing: nothing is built next to a mine; the next mine fits two cells on; units cross the cells.
+    // 2. Spacing: nothing else is built next to a mine, but another mine may lie in its ring (scattered fields, chain
+    // explosions, `can_place`); units cross the cells.
     {
         let (mut app, map) = new_world();
         let world = app.world_mut();
@@ -2459,7 +2460,7 @@ pub(super) fn mine_tests(defs: &Defs) {
         let bags = can_place(defs, &map, &occ, id_of("sandbags"), v2(121.0, 103.0));
         let open = [v2(121.0, 101.0), v2(123.0, 103.0)].iter().all(|p| passable(world.resource::<Nav>().at(&map, *p)));
         println!("== Mine spacing: next cell {next}, two cells on {two}, sandbags beside it {bags}, cells passable {open}");
-        assert!(!next && two && !bags && open && alive(world, m), "mine spacing");
+        assert!(next && two && !bags && open && alive(world, m), "mine spacing");
     }
 
     // 3. Damage: an AT mine takes about half a Crony and most of an Overtaker; infantry walk over it.
