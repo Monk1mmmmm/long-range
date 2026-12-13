@@ -54,10 +54,18 @@ class Data:
         self.rules = load_json(ASSETS / "data/rules.json")
         self.lang = {l: load_json(ASSETS / f"lang/{l}.json") for l in LANGS}
         self.strings = load_json(SITE / "content/strings.json")
-        self.units, self.civilian = [], []
+        self.units, self.civilian, self.factions = [], [], []
         for f in sorted((ASSETS / "data/factions").glob("*.json")):
             fac = load_json(f)
-            (self.units if fac.get("playable") else self.civilian).extend(fac["units"])
+            for u in fac["units"]:
+                u["_fac"] = fac["id"]
+            if fac.get("playable"):
+                self.units.extend(fac["units"])
+                self.factions.append(fac)
+            else:
+                self.civilian.extend(fac["units"])
+        # Coalition (the mod's roster) first, the others in file order
+        self.factions.sort(key=lambda f: f["id"] != "coalition")
         self.by_id = {u["id"]: u for u in self.units + self.civilian}
         self.upgraded_from = {}
         for u in self.units:
@@ -513,7 +521,8 @@ class Site:
         self.write("index.html", self.root_index())
         for lang in LANGS:
             self.home(lang)
-            self.unit_index(lang)
+            for fac in self.d.factions:
+                self.unit_index(lang, fac)
             for u in self.d.units:
                 self.unit_page(lang, u)
             self.civilian_page(lang)
@@ -636,23 +645,35 @@ location.replace('{base}'+l+'/'{'' if not not_found else ''});}})();
                 f'<td data-v="{speed}">{fmt(float(speed)) if speed else "–"}</td>'
                 f'<td data-v="{u.get("vision", 0)}">{fmt(u.get("vision", 0)) or "–"}</td></tr>')
 
-    def unit_index(self, lang):
-        p = Page(self, lang, f"{lang}/units/index.html")
+    def faction_page(self, fac):
+        return "units/" if fac["id"] == self.d.factions[0]["id"] else f"units/faction-{fac['id']}.html"
+
+    def faction_nav(self, p, current):
+        """Sub-navigation of the unit pages: one tab per playable faction, then the map buildings."""
+        tabs = [(self.faction_page(f), p.s("faction_" + f["id"]), f["id"] == current) for f in self.d.factions]
+        tabs.append(("units/civilian.html", p.s("map_buildings"), current == "civilian"))
+        return '<div class="subnav">' + "".join(
+            f'<a{" class=on" if on else ""} href="{p.L(href)}">{esc(label)}</a>' for href, label, on in tabs) + "</div>"
+
+    def unit_index(self, lang, fac):
+        path = "units/index.html" if fac is self.d.factions[0] else f"units/faction-{fac['id']}.html"
+        p = Page(self, lang, f"{lang}/{path}")
         d = self.d
+        units = [u for u in d.units if u["_fac"] == fac["id"]]
         heads = [("", ""), ("col_name", "s"), ("col_tier", "n"), ("col_class", "n"), ("col_hp", "n"), ("col_mass", "n"),
                  ("col_energy", "n"), ("col_dps", "n"), ("col_range", "n"), ("col_speed", "n"), ("col_vision", "n")]
         th = "".join(f'<th{" data-sort=" + chr(34) + k + chr(34) if k else ""}>{p.s(h) if h else ""}</th>' for h, k in heads)
-        order = sorted(d.units, key=list_order)
+        order = sorted(units, key=list_order)
         rows = "".join(self.unit_row(p, u) for u in order)
         dom_btns = f'<button class="on" data-domain="all">{p.s("all")}</button>' + "".join(
-            f'<button data-domain="{x}">{p.s("domain_" + x)}</button>' for x in DOMAINS)
-        tiers = sorted({u.get("tier", 0) for u in d.units})
+            f'<button data-domain="{x}">{p.s("domain_" + x)}</button>' for x in DOMAINS if any(domain(u) == x for u in units))
+        tiers = sorted({u.get("tier", 0) for u in units})
         tier_btns = f'<button class="on" data-tier="all">{p.s("all")}</button>' + "".join(
             f'<button data-tier="{t}">T{t}</button>' for t in tiers)
         body = f"""
 <div class="wrap">
-  <div class="pagehead"><h1>{p.s('nav_units')}</h1><p class="lead">{p.s('units_lead', len(d.units))}</p></div>
-  <div class="subnav"><a class="on" href="{p.L('units/')}">{p.s('faction_units')}</a><a href="{p.L('units/civilian.html')}">{p.s('map_buildings')}</a></div>
+  <div class="pagehead"><h1>{p.s('nav_units')}</h1><p class="lead">{p.s('units_lead_' + fac['id'], len(units))}</p></div>
+  {self.faction_nav(p, fac['id'])}
   <div class="filters">
     <div class="fgroup">{dom_btns}</div>
     <div class="fgroup">{tier_btns}</div>
@@ -669,6 +690,8 @@ location.replace('{base}'+l+'/'{'' if not not_found else ''});}})();
             return []
         out = []
         for b in self.d.units:
+            if b["_fac"] != u["_fac"]:
+                continue
             bd = b.get("build")
             if bd and cat in bd.get("categories", []) and u.get("tier", 0) <= bd.get("tier", 0):
                 out.append(b)
@@ -678,7 +701,7 @@ location.replace('{base}'+l+'/'{'' if not not_found else ''});}})();
         bd = u.get("build")
         if not bd or not bd.get("categories"):
             return []
-        return [o for o in self.d.units if o.get("built_by") in bd["categories"] and o.get("tier", 0) <= bd.get("tier", 0)]
+        return [o for o in self.d.units if o["_fac"] == u["_fac"] and o.get("built_by") in bd["categories"] and o.get("tier", 0) <= bd.get("tier", 0)]
 
     def unit_page(self, lang, u):
         p = Page(self, lang, f"{lang}/units/{u['id']}.html")
@@ -875,14 +898,14 @@ location.replace('{base}'+l+'/'{'' if not not_found else ''});}})();
             rel.append(f'<div class="rel wide"><h3>{s("builds")}</h3><div class="ulist">{"".join(p.unit_link(x["id"]) for x in sorted(bl_units, key=lambda x: (x.get("tier", 0), DOMAINS.index(domain(x)))))}</div></div>')
 
         # Prev / next in list order
-        order = sorted(d.units, key=list_order)
+        order = sorted((x for x in d.units if x["_fac"] == u["_fac"]), key=list_order)
         i = order.index(u)
         prev_u, next_u = order[i - 1], order[(i + 1) % len(order)]
         portrait = self.copy_media(u["portrait"]) if u.get("portrait") else None
         role = " · ".join(p.s("role_" + x) for x in roles(u))
         body = f"""
 <div class="wrap unitpage">
-  <div class="crumbs"><a href="{p.L('units/')}">{s('nav_units')}</a> / <span>{s('domain_' + domain(u))}</span></div>
+  <div class="crumbs"><a href="{p.L(self.faction_page(next(f for f in d.factions if f['id'] == u['_fac'])))}">{s('nav_units')} · {s('faction_' + u['_fac'])}</a> / <span>{s('domain_' + domain(u))}</span></div>
   <div class="unithead">
     {f'<img class="portrait" src="{p.root}{portrait}" alt="" width="64" height="64">' if portrait else ''}
     <div>
@@ -930,7 +953,7 @@ location.replace('{base}'+l+'/'{'' if not not_found else ''});}})();
         body = f"""
 <div class="wrap">
   <div class="pagehead"><h1>{s('map_buildings')}</h1><p class="lead">{s('civ_lead', len(d.civilian))}</p></div>
-  <div class="subnav"><a href="{p.L('units/')}">{s('faction_units')}</a><a class="on" href="{p.L('units/civilian.html')}">{s('map_buildings')}</a></div>
+  {self.faction_nav(p, 'civilian')}
   <div class="cols2">{''.join(f"<p>{inline(x, p)}</p>" for x in d.strings[lang]['civ_text'])}</div>
   <p class="note">{s('civ_armor')} {' · '.join(f"{esc(k)} {fmt(v * 100)}%" for k, v in armor.items())}</p>
   <div class="tbl"><table class="sortable civ"><thead><tr>{th}</tr></thead><tbody>{''.join(rows)}</tbody></table></div>
