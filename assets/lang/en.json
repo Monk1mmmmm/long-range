@@ -1299,7 +1299,7 @@
     },
     "hand_pump": {
       "name": "Hand Pump",
-      "desc": "Squeezes mass out of a deposit with muscle and scrap. Weak, flimsy and slow to put up."
+      "desc": "Squeezes mass out of a deposit with muscle and scrap. Weak and flimsy, but cheap and quick to put up."
     },
     "boat_dock": {
       "name": "Boat Dock",
@@ -1444,6 +1444,10 @@
     "hangar4_t3": {
       "name": "Hangar 3",
       "desc": "Builds aircraft: hang gliders, ultralights, crop dusters and with a big building helicopters. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist."
+    },
+    "scrap_generator": {
+      "name": "Scrap Generator",
+      "desc": "A car engine on blocks burning whatever there is: a little energy anywhere, no building needed. It stands in the open, so the enemy sees it like any building."
     }
   },
   "weapons": {

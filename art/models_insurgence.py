@@ -1191,6 +1191,27 @@ def hand_pump():
 
 
 @model
+def scrap_generator():
+    """A car engine on cinder blocks driving an old alternator, exhaust pipe up, battery and jerrycan beside."""
+    k = Kit("scrap_generator")
+    k.box((1.6, 1.8, 0.08), (0, 0, 0.04), "plank_d")
+    for s in (-1, 1):
+        k.box((0.5, 0.35, 0.3), (s * 0.35, -0.2, 0.23), "plate")
+    k.box((0.9, 0.7, 0.55), (0, -0.2, 0.66), "steel_d")  # engine block
+    k.box((0.8, 0.5, 0.12), (0, -0.2, 1.0), "rust")  # valve cover
+    k.cyl(0.2, 0.35, (0, 0.38, 0.62), "gun", seg=10)  # alternator
+    with k.at((0, 0.2, 0.62), rot=(90, 0, 0)):
+        k.cyl(0.24, 0.06, (0, 0, 0), "rubber", seg=12)  # belt wheel
+    k.cyl(0.06, 1.1, (0.38, -0.55, 0.7), "rust", seg=6)  # exhaust
+    k.cyl(0.09, 0.12, (0.38, -0.55, 1.8), "black", seg=6)
+    k.box((0.35, 0.25, 0.25), (-0.5, 0.55, 0.2), "black")  # car battery
+    k.box((0.36, 0.05, 0.06), (-0.5, 0.55, 0.34), TEAM)
+    k.box((0.22, 0.35, 0.45), (0.55, 0.6, 0.3), "tarp_orange")  # jerrycan
+    k.cyl(0.015, 0.6, (-0.3, 0.45, 0.35), "black", seg=4)
+    return k
+
+
+@model
 def boat_dock():
     k = Kit("boat_dock")
     k.box((3.6, 3.6, 0.12), (0, 0.0, 0.3), "plank")

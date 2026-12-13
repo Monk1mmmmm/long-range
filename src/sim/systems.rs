@@ -4769,13 +4769,17 @@ fn apply_reclaim(
     mut features: ResMut<Features>,
     mut commands: Commands,
 ) {
+    // A faction's reclaim bonus (`Faction::reclaim_mult`), for wrecks and buildings or for trees and rocks.
+    let mults: Vec<(f32, f32)> = game.players.iter().map(|pl| defs.factions.get(pl.faction as usize).map_or((1.0, 1.0), |f| (f.reclaim_mult(&defs.rules, false), f.reclaim_mult(&defs.rules, true)))).collect();
+    let mult = |p: u8, wreck: bool| mults.get(p as usize).map_or(1.0, |m| if wreck { m.1 } else { m.0 });
     // Trees and rocks: the work done takes its share of both their mass and their energy.
     let feature_jobs: Vec<(u32, f32, u8)> = effects.reclaim_feature.drain(..).collect();
     for (fid, amount, player) in feature_jobs {
         let Some(f) = features.get(fid).copied() else { continue };
         let Some(fd) = defs.rules.features.get(f.def as usize) else { continue };
         let take = (amount / fd.work(&defs.rules).max(1e-3)).min(f.left);
-        game.reclaim_gain(player, fd.mass * take, fd.energy * take);
+        let k = mult(player, false);
+        game.reclaim_gain(player, fd.mass * take * k, fd.energy * take);
         features.set_left((fid - FEATURE_ID0) as usize, f.left - take);
     }
     // Standing buildings: every hit point taken is worth its share of the wreck value.
@@ -4791,7 +4795,8 @@ fn apply_reclaim(
         let per_hp = (worth / d.hp.max(1.0)).max(1e-4);
         let hp = (amount / per_hp).min(h.0);
         h.0 -= hp;
-        game.reclaim_gain(player, hp * per_hp, 0.0);
+        let k = mult(player, true);
+        game.reclaim_gain(player, hp * per_hp * k, 0.0);
         if h.0 <= 0.001 {
             h.0 = 0.0;
             effects.reclaimed.push(id);
@@ -4806,7 +4811,8 @@ fn apply_reclaim(
             if *id == w.id && w.mass > 0.0 {
                 let take = amount.min(w.mass);
                 w.mass -= take;
-                game.reclaim_gain(*player, take, 0.0);
+                let k = mult(*player, true);
+                game.reclaim_gain(*player, take * k, 0.0);
             }
         }
         if w.mass <= 0.01 {

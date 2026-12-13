@@ -4,6 +4,7 @@
  "playable": true,
  "experimental": true,
  "last_stand": true,
+ "reclaim_bonus": 0.5,
  "commander": "leader",
  "start_units": [
   "sedan"
@@ -21,7 +22,7 @@
    "stealth": 3,
    "assault": 12,
    "tier": 1,
-   "hp": 900,
+   "hp": 2500,
    "regen": 1.5,
    "armor": "Commander",
    "cost": {
@@ -56,7 +57,7 @@
    "eco": {
     "mass": 1,
     "energy": 15,
-    "store_mass": 500,
+    "store_mass": 650,
     "store_energy": 3000
    },
    "build": {
@@ -2516,14 +2517,14 @@
   {
    "id": "hand_pump",
    "name": "Hand Pump",
-   "desc": "Squeezes mass out of a deposit with muscle and scrap. Weak, flimsy and slow to put up.",
+   "desc": "Squeezes mass out of a deposit with muscle and scrap. Weak and flimsy, but cheap and quick to put up.",
    "tier": 1,
    "hp": 300,
    "armor": "Structure",
    "cost": {
-    "mass": 55,
-    "energy": 450,
-    "time": 420
+    "mass": 35,
+    "energy": 300,
+    "time": 150
    },
    "size": [
     2.0,
@@ -2546,7 +2547,7 @@
     2.0
    ],
    "eco": {
-    "mass": 1.4,
+    "mass": 1.6,
     "upkeep": 3
    },
    "needs_deposit": true,
@@ -2558,6 +2559,51 @@
     "brightness": 1.0
    },
    "portrait": "icons/units/hand_pump.png"
+  },
+  {
+   "id": "scrap_generator",
+   "name": "Scrap Generator",
+   "desc": "A car engine on blocks burning whatever there is: a little energy anywhere, no building needed. It stands in the open, so the enemy sees it like any building.",
+   "tier": 1,
+   "hp": 250,
+   "armor": "Structure",
+   "cost": {
+    "mass": 30,
+    "energy": 240,
+    "time": 120
+   },
+   "size": [
+    2.0,
+    1.92,
+    2.0
+   ],
+   "footprint": 1,
+   "icon": {
+    "shape": "structure",
+    "glyphs": [
+     "bolt",
+     "dot"
+    ]
+   },
+   "built_by": "structure",
+   "vision": 0,
+   "hit_box": [
+    1.6,
+    1.92,
+    1.8
+   ],
+   "eco": {
+    "energy": 7,
+    "store_energy": 100
+   },
+   "model": {
+    "mesh": "models/scrap_generator.glb",
+    "albedo": "models/scrap_generator_albedo.png",
+    "team_mask": "models/scrap_generator_team.png",
+    "scale": 1.0,
+    "brightness": 1.0
+   },
+   "portrait": "icons/units/scrap_generator.png"
   },
   {
    "id": "boat_dock",
@@ -3293,7 +3339,8 @@
    },
    "wreck": true,
    "eco": {
-    "store_mass": 60
+    "store_mass": 60,
+    "store_energy": 500
    },
    "portrait": "icons/units/workshop.png",
    "model": {
@@ -3348,7 +3395,8 @@
    },
    "wreck": true,
    "eco": {
-    "store_mass": 60
+    "store_mass": 60,
+    "store_energy": 500
    },
    "portrait": "icons/units/workshop.png",
    "model": {
@@ -3403,7 +3451,8 @@
    },
    "wreck": true,
    "eco": {
-    "store_mass": 60
+    "store_mass": 60,
+    "store_energy": 500
    },
    "portrait": "icons/units/workshop.png",
    "model": {
@@ -3622,7 +3671,8 @@
    },
    "wreck": true,
    "eco": {
-    "store_mass": 60
+    "store_mass": 60,
+    "store_energy": 500
    },
    "portrait": "icons/units/workshop.png",
    "model": {
@@ -3678,7 +3728,8 @@
    },
    "wreck": true,
    "eco": {
-    "store_mass": 60
+    "store_mass": 60,
+    "store_energy": 500
    },
    "portrait": "icons/units/workshop.png",
    "model": {
@@ -3734,7 +3785,8 @@
    },
    "wreck": true,
    "eco": {
-    "store_mass": 60
+    "store_mass": 60,
+    "store_energy": 500
    },
    "portrait": "icons/units/workshop.png",
    "model": {
@@ -3956,7 +4008,8 @@
    },
    "wreck": true,
    "eco": {
-    "energy": 6
+    "energy": 8,
+    "store_energy": 200
    },
    "portrait": "icons/units/generator.png",
    "model": {
@@ -4002,7 +4055,8 @@
    },
    "wreck": true,
    "eco": {
-    "energy": 16
+    "energy": 22,
+    "store_energy": 400
    },
    "portrait": "icons/units/generator.png",
    "model": {
@@ -4048,7 +4102,8 @@
    },
    "wreck": true,
    "eco": {
-    "energy": 50
+    "energy": 65,
+    "store_energy": 800
    },
    "portrait": "icons/units/generator.png",
    "model": {
@@ -4094,7 +4149,8 @@
    },
    "wreck": true,
    "eco": {
-    "energy": 110
+    "energy": 140,
+    "store_energy": 1200
    },
    "portrait": "icons/units/generator.png",
    "model": {
@@ -4141,7 +4197,7 @@
    },
    "wreck": true,
    "eco": {
-    "mass": 0.5,
+    "mass": 0.6,
     "upkeep": 2
    },
    "portrait": "icons/units/recycler.png",
@@ -4188,7 +4244,7 @@
    },
    "wreck": true,
    "eco": {
-    "mass": 1.1,
+    "mass": 1.3,
     "upkeep": 4
    },
    "portrait": "icons/units/recycler.png",
@@ -4235,7 +4291,7 @@
    },
    "wreck": true,
    "eco": {
-    "mass": 3.0,
+    "mass": 3.5,
     "upkeep": 10
    },
    "portrait": "icons/units/recycler.png",
@@ -4282,7 +4338,7 @@
    },
    "wreck": true,
    "eco": {
-    "mass": 5.5,
+    "mass": 6.5,
     "upkeep": 18
    },
    "portrait": "icons/units/recycler.png",
