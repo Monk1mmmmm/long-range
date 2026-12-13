@@ -3885,7 +3885,7 @@ dependencies = [
 
 [[package]]
 name = "longrange"
-version = "0.20.4"
+version = "0.21.0"
 dependencies = [
  "bevy",
  "bevy_egui",
