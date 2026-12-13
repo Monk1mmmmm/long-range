@@ -750,12 +750,14 @@ impl Frame<'_> {
         // come back, they reclaim too).
         let builders: Vec<u32> = units.iter().filter(|u| self.d(u.def).can_assist()).map(|u| u.id).collect();
         let scavs: Vec<u32> = units.iter().filter(|u| self.d(u.def).is_scavenger()).map(|u| u.id).collect();
+        // Builders that revive too (`build.revive`) right-click a whole wreck to revive it (R still reclaims).
+        let revivers: Vec<u32> = units.iter().filter(|u| self.d(u.def).can_revive() && !self.d(u.def).is_scavenger()).map(|u| u.id).collect();
         if !(builders.is_empty() && scavs.is_empty()) {
             if let Some(w) = wrecks.iter().filter(|w| w.1.dist(ground) < pick(w, 1.5)).min_by(|a, b| a.1.dist(ground).partial_cmp(&b.1.dist(ground)).unwrap()) {
                 return if w.3 > 0.0 {
                     Context::Wreck { reclaim: builders.into_iter().chain(scavs).collect(), revive: vec![], id: w.0 }
                 } else {
-                    Context::Wreck { reclaim: builders, revive: scavs, id: w.0 }
+                    Context::Wreck { reclaim: builders.into_iter().filter(|b| !revivers.contains(b)).collect(), revive: scavs.into_iter().chain(revivers).collect(), id: w.0 }
                 };
             }
         }
@@ -961,7 +963,7 @@ fn can_do(d: &UnitDef, o: &Order) -> bool {
     match o {
         Order::Build { def, .. } => d.is_engineer() && d.builds.contains(def),
         Order::Capture(_) | Order::Terraform { .. } => d.is_engineer(),
-        Order::Revive(_) | Order::ReviveArea { .. } => d.is_scavenger(),
+        Order::Revive(_) | Order::ReviveArea { .. } => d.can_revive(),
         Order::Reclaim(_) | Order::ReclaimArea { .. } => d.is_engineer() || d.is_scavenger(),
         Order::Attack(_) | Order::AttackGround { .. } => d.armed() && !d.is_scavenger(),
         Order::Load(_) | Order::LoadArea { .. } | Order::Unload { .. } => d.transport.is_some() && !d.is_garrison(),

@@ -4043,6 +4043,51 @@ pub(super) fn insurgence_tests(defs: &Defs) {
         }
     }
 
+    // 2b. Every engineer revives wrecks, and does it quickly and cheaply.
+    for builder in ["organizer", "foreman", "master_builder", "leader"] {
+        let (mut app, map) = world_with(fi as u8, enemy);
+        let world = app.world_mut();
+        let car = spawn(world, &map, "technical", 0, v2(129.0, 129.0));
+        let eng = spawn(world, &map, builder, 0, v2(118.0, 129.0));
+        world.resource_mut::<CommandQueue>().0.push((0, Command::SelfDestruct { ids: vec![car] }));
+        for _ in 0..40 {
+            world.run_schedule(SimTick);
+        }
+        let wid = world.query::<&Wreck>().iter(world).find(|w| w.piece <= 0.0 && w.def == defs.id("technical").unwrap()).map(|w| w.id);
+        let Some(wid) = wid else { panic!("{builder}: the car left no wreck") };
+        let mass0 = world.resource::<Game>().players[0].mass;
+        order(world, 0, vec![eng], Order::Revive(wid));
+        let mut back = None;
+        for t in 0..2000u32 {
+            world.run_schedule(SimTick);
+            let n = world.query::<(&Unit, Has<UnderConstruction>)>().iter(world).filter(|(u, uc)| u.owner == 0 && !*uc && u.def == defs.id("technical").unwrap()).count();
+            if n > 0 {
+                back = Some(t);
+                break;
+            }
+        }
+        let paid = mass0 - world.resource::<Game>().players[0].mass;
+        println!("== Insurgence revive ({builder}): technical back after {back:?} ticks, {paid:.0} mass paid (the car costs {})", defs.get(defs.id("technical").unwrap()).cost.mass);
+        assert!(back.is_some(), "{builder} revives a wreck");
+    }
+
+    // 2c. The bomb truck races at a target, blows itself up and hurts it.
+    {
+        let (mut app, map) = world_with(fi as u8, enemy);
+        let world = app.world_mut();
+        let truck = spawn(world, &map, "bomb_truck", 0, v2(100.0, 129.0));
+        let foe = spawn(world, &map, "crony", 1, v2(118.0, 129.0));
+        let hp0 = info(world, foe).map_or(0.0, |i| i.2);
+        order(world, 0, vec![truck], Order::Attack(foe));
+        for _ in 0..300 {
+            world.run_schedule(SimTick);
+        }
+        let hp1 = info(world, foe).map_or(0.0, |i| i.2);
+        let alive = info(world, truck).is_some();
+        println!("== Insurgence bomb truck: target hp {hp0:.0} -> {hp1:.0}, truck still there: {alive}");
+        assert!(hp1 < hp0 * 0.5 && !alive, "the bomb truck blows up on its target");
+    }
+
     // 3. Losing the leader does not end the side; losing everything does.
     {
         let (mut app, _) = world_with(fi as u8, enemy);

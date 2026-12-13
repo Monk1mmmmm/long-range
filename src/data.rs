@@ -57,6 +57,9 @@ fn one() -> f32 {
 fn albedo_brightness() -> f32 {
     2.1
 }
+fn one_f32() -> f32 {
+    1.0
+}
 fn one_u8() -> u8 {
     1
 }
@@ -850,6 +853,15 @@ pub struct BuildCap {
     /// Scavenger: cannot build or assist; reclaims wrecks and revives them for its owner.
     #[serde(default)]
     pub scavenger: bool,
+    /// Also revives wrecks as working units (a builder that does not give up building): `revive_speed`
+    /// multiplies its work on a revival site, `revive_bonus` is the share of the unit counted as built
+    /// before any work, on top of what the wreck holds (so the rest costs less).
+    #[serde(default)]
+    pub revive: bool,
+    #[serde(default = "one_f32")]
+    pub revive_speed: f32,
+    #[serde(default)]
+    pub revive_bonus: f32,
 }
 
 /// Binoculars: a narrow view cone that reaches much further than the unit's vision. It scans
@@ -1416,6 +1428,16 @@ impl UnitDef {
     }
     pub fn is_scavenger(&self) -> bool {
         self.build.as_ref().map_or(false, |b| b.scavenger)
+    }
+    /// Scavenger, or a builder with `build.revive`: may revive wrecks.
+    pub fn can_revive(&self) -> bool {
+        self.build.as_ref().map_or(false, |b| b.scavenger || b.revive)
+    }
+    pub fn revive_speed(&self) -> f32 {
+        self.build.as_ref().map_or(1.0, |b| if b.revive { b.revive_speed } else { 1.0 })
+    }
+    pub fn revive_bonus(&self) -> f32 {
+        self.build.as_ref().map_or(0.0, |b| if b.revive { b.revive_bonus } else { 0.0 })
     }
     pub fn can_assist(&self) -> bool {
         self.is_engineer() || self.is_station()

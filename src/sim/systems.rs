@@ -348,7 +348,7 @@ fn apply_commands(
                         Order::Move(p) | Order::AttackMove(p) | Order::Patrol(p) => *p = map.clamp(*p),
                         Order::AttackGround { pos, .. } | Order::ReclaimArea { pos, .. } => *pos = map.clamp(*pos),
                         Order::ReviveArea { pos, radius } => {
-                            if !df.is_scavenger() || !radius.is_finite() {
+                            if !df.can_revive() || !radius.is_finite() {
                                 continue;
                             }
                             *pos = map.clamp(*pos);
@@ -386,10 +386,10 @@ fn apply_commands(
                         }
                         Order::Capture(_) if !df.is_engineer() && !(game.infantry_capture && df.is_infantry()) => continue,
                         Order::DigIn if !(game.dig_in && df.is_infantry() && !df.is_structure()) => continue,
-                        Order::Revive(_) if !df.is_scavenger() => continue,
+                        Order::Revive(_) if !df.can_revive() => continue,
                         Order::Attack(_) if df.is_scavenger() => continue,
                         // Only scavengers build what is being revived.
-                        Order::Assist(t) if !df.is_scavenger() && census.get(*t).map_or(false, |t| t.reviving()) => continue,
+                        Order::Assist(t) if !df.can_revive() && census.get(*t).map_or(false, |t| t.reviving()) => continue,
                         _ => {}
                     }
                     // A factory's rally orders: what its finished units leave with (Shift queues more).
@@ -1619,7 +1619,7 @@ fn think(
                         // Scavengers only build what is being revived, everybody else anything but that.
                         let job = match (reclaim, census.get(job)) {
                             (Some(_), _) => job,
-                            (None, Some(j)) if if j.reviving() { df.is_scavenger() } else { df.can_assist() } => job,
+                            (None, Some(j)) if if j.reviving() { df.can_revive() } else { df.can_assist() } => job,
                             _ => 0,
                         };
                         if let Some((at, jr)) = reclaim.filter(|_| job != 0) {
@@ -1748,7 +1748,7 @@ fn think(
                 _ => pop = true,
             },
             Some(Order::Revive(wid)) => match wrecks.get(wid).filter(|w| revivable(w, game.tick)).copied() {
-                Some(w) if df.is_scavenger() => {
+                Some(w) if df.can_revive() => {
                     let wd = defs.get(w.3);
                     if let Some(done) = effects.revived.iter().find(|r| r.0 == wid) {
                         // Another scavenger started it this very tick: help with it.
@@ -1758,13 +1758,13 @@ fn think(
                     } else if wd.is_structure() && !can_place(&defs, &map, &nav.occ, w.3, w.1) {
                         pop = true;
                     } else {
-                        let sid = revive(&mut commands, &defs, &mut game, &map, &mut nav, &mut effects, w, owner);
+                        let sid = revive(&mut commands, &defs, &mut game, &map, &mut nav, &mut effects, w, owner, df.revive_bonus());
                         orders.0[0] = Order::Assist(sid);
                         work = sid;
                     }
                 }
                 // Somebody of the side revived it already: help build it.
-                None if df.is_scavenger() => match census.list.iter().find(|c| c.revival == wid && c.reviving() && c.owner == owner && c.hp > 0.0) {
+                None if df.can_revive() => match census.list.iter().find(|c| c.revival == wid && c.reviving() && c.owner == owner && c.hp > 0.0) {
                     Some(c) => orders.0[0] = Order::Assist(c.id),
                     None => pop = true,
                 },
@@ -1791,7 +1791,7 @@ fn think(
                 });
                 let site = site.filter(|s| best.map_or(true, |w| s.0 < w.1.dist(pos))).and_then(|s| census.get(s.1));
                 match (site, best) {
-                    (Some(t), _) if df.is_scavenger() => {
+                    (Some(t), _) if df.can_revive() => {
                         if pos.dist(t.pos) > reach(t.radius) {
                             goal = Some(t.pos);
                         } else {
@@ -1799,12 +1799,12 @@ fn think(
                             work = t.id;
                         }
                     }
-                    (None, Some(w)) if df.is_scavenger() => {
+                    (None, Some(w)) if df.can_revive() => {
                         if pos.dist(w.1) > reach(defs.get(w.3).radius()) {
                             goal = Some(w.1);
                         } else {
                             // Finish this one, then come back to the area order for the next.
-                            let sid = revive(&mut commands, &defs, &mut game, &map, &mut nav, &mut effects, w, owner);
+                            let sid = revive(&mut commands, &defs, &mut game, &map, &mut nav, &mut effects, w, owner, df.revive_bonus());
                             orders.0.insert(0, Order::Assist(sid));
                             work = sid;
                         }
@@ -2635,9 +2635,9 @@ fn garrisons(census: Res<Census>, effects: Res<Effects>, defs: Res<Defs>, game: 
 /// Turns a wreck into a construction site of `owner` that already holds the wreck's mass;
 /// finishing it costs the rest, like any building work. Returns the new unit's id.
 #[allow(clippy::too_many_arguments)]
-fn revive(commands: &mut Commands, defs: &Defs, game: &mut Game, map: &MapData, nav: &mut Nav, effects: &mut Effects, w: (u32, V2, f32, DefId, f32, u32, bool), owner: u8) -> u32 {
+fn revive(commands: &mut Commands, defs: &Defs, game: &mut Game, map: &MapData, nav: &mut Nav, effects: &mut Effects, w: (u32, V2, f32, DefId, f32, u32, bool), owner: u8, bonus: f32) -> u32 {
     let wd = defs.get(w.3);
-    let built = (w.2 / wd.cost.mass.max(1.0)).clamp(0.05, 0.95);
+    let built = (w.2 / wd.cost.mass.max(1.0) + bonus).clamp(0.05, 0.95);
     let sid = spawn_site(commands, defs, game, map, w.3, owner, w.1, PI * 0.5, Some(built), 0, w.0);
     if wd.is_structure() {
         nav.stamp(map, w.1, wd.footprint, 2);
@@ -2832,8 +2832,8 @@ fn build_progress(
             if let Some(t) = census.get(b.work) {
                 // Only scavengers build what is being revived. `work` is also the unit being
                 // captured: nobody builds, upgrades or repairs for another team.
-                if t.e != e && t.team == game.team_of(u.owner) && (!t.reviving() || d.is_scavenger()) {
-                    jobs.push((u.owner, t.e, d.build_rate()));
+                if t.e != e && t.team == game.team_of(u.owner) && (!t.reviving() || d.can_revive()) {
+                    jobs.push((u.owner, t.e, d.build_rate() * if t.reviving() { d.revive_speed() } else { 1.0 }));
                 }
             }
         }
