@@ -68,6 +68,73 @@ def tile_worn(col, seed, rust=0.5, size=1.5, panels=(0.75, 0.75), n=512):
     return t
 
 
+def tile_hull(base, seed, team=False, rust=0.0, size=2.4, panels=(1.2, 0.8), n=512):
+    """The metallic look of the mod's hulls (Crony, Overtaker, Commander): brushed grey steel cut into inset panels with
+    bevelled bright rims, dark seams, rivets, edge chips and vents. With `team` the panel insides carry the owner's colour."""
+    t = Tile(size, n)
+    t.fill(base)
+    rng = np.random.default_rng(seed)
+    rows = rng.random(n)
+    rows = np.convolve(np.r_[rows, rows[:8]], np.ones(5) / 5, "same")[:n]
+    t.c *= (0.93 + 0.14 * rows)[:, None, None]            # brushed grain
+    t.grime(0.22, 4, seed)
+    t.grime(0.12, 30, seed + 1)
+    px, py = panels
+    fx, fy = (t.x % px), (t.y % py)
+    m = 0.06                                               # width of the bevel
+    gap = 0.008
+    dl, dr = fx, px - fx
+    db, dt = fy, py - fy
+    d = np.minimum(np.minimum(dl, dr), np.minimum(db, dt))
+    seam = d < gap
+    rim = (d >= gap) & (d < m)
+    inner = d >= m
+    t.c[inner] *= 1.04
+    # bevel: light on the upper and left rims, dark on the lower and right ones
+    lit = rim & ((dt < dl) | (dl < db)) & ((dt <= dr) | (dl <= dr)) & ((dt < db) | (dl < dr))
+    lit = rim & (np.minimum(dt, dl) < np.minimum(db, dr))
+    t.c[lit] *= 1.32
+    t.c[rim & ~lit] *= 0.62
+    t.c[seam] *= 0.28
+    # panel plates: every other panel is a slightly different tone
+    pid = (np.floor(t.x / px) + 3 * np.floor(t.y / py)).astype(int)
+    tone = (np.random.default_rng(seed + 7).random(64)[pid % 64] - 0.5) * 0.16
+    t.c *= (1 + tone)[..., None]
+    # rivets along the inside of each panel
+    t.dots(px / 4, py, 0.011, 0.55, ox=0.0, oy=m * 0.55)
+    t.dots(px / 4, py, 0.011, 0.55, ox=0.0, oy=py - m * 0.55)
+    # edge chips and scuffs on the rims
+    chip = fbm(n, 70, seed + 3, 2)
+    wear = rim & (chip > 0.64)
+    t.c[wear] = t.c[wear] * 0.5 + 0.5 * 0.82
+    scratch = np.abs(fbm(n, 12, seed + 4, 3) - 0.5) < 0.005
+    t.c[scratch & inner] *= 1.3
+    # a vent grille on one panel in eight
+    vent = (pid % 8 == 5) & (d > m * 1.6) & (dl > 0.12) & (dr > 0.12) & (db > 0.12) & (dt > 0.12)
+    t.c[vent & ((fy % 0.03) < 0.014)] *= 0.35
+    w = np.zeros((n, n))
+    if rust:
+        # rust: blotches eating in from the seams and rims, a darker core, streaks running down from them
+        r = fbm(n, 6, seed + 5) + 0.12 * np.clip(1 - d / 0.1, 0, 1)
+        w = np.clip((r - (0.78 - 0.22 * rust)) * 6, 0, 1) * (0.55 + 0.45 * fbm(n, 44, seed + 6))
+        streak = np.clip((fbm(n, 3, seed + 9, 2) - 0.5) * 3, 0, 1) * np.clip(np.sin(t.x * 90 + 3 * fbm(n, 8, seed + 10, 2)) * 0.5 + 0.5, 0, 1) ** 6
+        w = np.clip(w + streak * 0.3 * rust, 0, 1)
+        core = np.clip(w - 0.6, 0, 1) * 2.5
+        t.c = t.c * (1 - w[..., None]) + np.array([0.52, 0.3, 0.17]) * w[..., None]
+        t.c = t.c * (1 - 0.5 * core[..., None]) + np.array([0.28, 0.15, 0.09]) * 0.5 * core[..., None]
+    if team:
+        # the owner's paint on the panel insides, framed by bare steel, chipped and rusted through
+        tm = inner & (d > 0.11)
+        t.team[tm] = 1.0
+        t.team[rim] = 0.0
+        t.team[chip > 0.6] = 0.0
+        t.team *= np.clip(1 - w * 1.6, 0, 1)
+    dust = fbm(n, 6, seed + 8, 3)
+    t.c = t.c * (1 - 0.14 * dust[..., None]) + np.array([0.5, 0.47, 0.42]) * 0.14 * dust[..., None]
+    t.c = np.clip(t.c, 0, 1)
+    return t
+
+
 def tile_tyre(seed=70, size=0.5, n=256):
     t = Tile(size, n)
     t.fill(rgb(34, 34, 35))
@@ -91,12 +158,13 @@ def tile_glass_d(seed=72, size=1.0, n=256):
     return t
 
 
-for _n, _c, _s, _r in (("paint_blue", rgb(54, 84, 130), 90, 0.45), ("paint_red", rgb(150, 50, 42), 91, 0.5), ("paint_white", rgb(200, 200, 192), 92, 0.6),
-                       ("paint_yellow", rgb(196, 166, 58), 93, 0.4), ("paint_green", rgb(70, 108, 80), 94, 0.5), ("paint_grey", rgb(124, 128, 128), 95, 0.55),
-                       ("paint_orange", rgb(196, 112, 44), 96, 0.5)):
-    _T[_n] = tile_worn(_c, _s, _r)
-_T["plate"] = tile_worn(rgb(98, 100, 94), 106, 0.7, panels=(0.5, 0.5))
-_T["plate_rust"] = tile_worn(rgb(132, 84, 54), 107, 1.0, panels=(0.5, 0.5))
+_STEEL = rgb(158, 162, 166)
+for _n, _tint, _s, _team in (("paint_blue", (0.96, 1.0, 1.06), 90, True), ("paint_red", (1.04, 1.0, 0.98), 91, True), ("paint_white", (1.06, 1.06, 1.04), 92, False),
+                             ("paint_yellow", (1.04, 1.02, 0.96), 93, True), ("paint_green", (0.97, 1.02, 0.98), 94, True), ("paint_grey", (0.9, 0.92, 0.94), 95, False),
+                             ("paint_orange", (1.04, 1.0, 0.95), 96, True)):
+    _T[_n] = tile_hull(_STEEL * np.array(_tint), _s, team=_team, rust=0.5)
+_T["plate"] = tile_hull(rgb(112, 116, 118), 106, rust=0.55, panels=(0.7, 0.5))
+_T["plate_rust"] = tile_hull(rgb(128, 98, 78), 107, rust=0.9, panels=(0.7, 0.5))
 _T["tyre"] = tile_tyre()
 _T["glass_d"] = tile_glass_d()
 
