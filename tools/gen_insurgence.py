@@ -72,7 +72,7 @@ add("leader", ("Resistance Leader", "Лідер опору",
     size=[0.8, 1.05, 0.8], hit_box=[0.55, 1.0, 0.5], icon={"shape": "commander", "glyphs": []},
     move=dict(WALK, speed=4.6), vision=45, spot_time=8, spot_time_moving=1.5,
     eco={"mass": 1, "energy": 15, "store_mass": 500, "store_energy": 3000},
-    build={"rate": 14, "range": 6, "categories": ["structure", "convert", "fortification"], "tier": 2, "revive": True, "revive_speed": 3.0, "revive_bonus": 0.4},
+    build={"rate": 30, "range": 7, "categories": ["structure", "convert", "fortification"], "tier": 2, "revive": True, "revive_speed": 3.0, "revive_bonus": 0.4},
     weapons=[weapon("Leader's Carbine", "Карабін лідера", prefer="infantry", damage=4, range=20, reload=0.3, speed=45, kind="direct", damage_type="SmallArms", spread=0.4, turret=rifle_turret())],
     wreck=False)
 
@@ -303,7 +303,7 @@ def conv(group, id_base, texts, variants, icon, **common):
     """variants: {footprint: (tier, hp, (mass, energy, time), extra)}; the first one is what a builder's menu lists."""
     for fp, (tier, hp, cost, extra) in variants.items():
         f = dict(tier=tier, hp=hp, armor="Structure", cost={"mass": cost[0], "energy": cost[1], "time": cost[2]}, size=[fp * 2.0, 3.0, fp * 2.0], footprint=fp, convert={"group": group}, covert=True,
-                 transport={"capacity": CAP[fp]}, built_by="convert", vision=extra.pop("vision", 18), icon={"shape": icon[0], "glyphs": icon[1] + extra.pop("glyphs", [])}, wreck=True)
+                 built_by="convert", vision=extra.pop("vision", 18), icon={"shape": icon[0], "glyphs": icon[1] + extra.pop("glyphs", [])}, wreck=True)
         f.update(common)
         f.update(extra)
         if "portrait" not in f:
@@ -317,8 +317,8 @@ def conv(group, id_base, texts, variants, icon, **common):
         UNITS.append(u)
 
 
-FIT = " Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version."
-FIT_UK = " Облаштовується в нейтральній чи власній будівлі: зовні лишається тією самою будівлею (для всіх інших це звичайна зайнята нейтральна будівля), сама по собі не обстрілюється. Розмір будівлі визначає версію."
+FIT = " Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. The building must be empty, and nobody can garrison it once fitted out; engineers assist it with a right-click."
+FIT_UK = " Облаштовується в нейтральній чи власній будівлі: зовні лишається тією самою будівлею (для всіх інших це звичайна зайнята нейтральна будівля), сама по собі не обстрілюється. Розмір будівлі визначає версію. Будівля має бути порожньою, а після облаштування в ній не можна розміщувати війська; інженери допомагають їй правим клацанням."
 conv("workshop", "workshop", ("Workshop", "Майстерня", "Builds land units: militia, cars, and with a bigger building (tier 2, 3) heavier things." + FIT, "Будує наземні одиниці: ополченців, машини, а у більшій будівлі (2, 3 рівень) - важчі." + FIT_UK),
      {2: (1, 600, (25, 200, 150), {}), 4: (2, 1500, (70, 600, 300), {}), 6: (3, 2600, (140, 1200, 500), {})}, ("factory", ["land"]), eco={"store_mass": 60}, **{})
 for u in UNITS[-3:]:
