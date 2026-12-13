@@ -3852,8 +3852,7 @@
      "land"
     ],
     "tier": 3
-   },
-   "upgrade": "workshop2_t2"
+   }
   },
   {
    "id": "workshop4_t3",
@@ -4020,8 +4019,7 @@
      "air"
     ],
     "tier": 3
-   },
-   "upgrade": "hangar2_t2"
+   }
   },
   {
    "id": "hangar4_t3",
@@ -4571,8 +4569,7 @@
     "team_mask": "models/tenement_team.png",
     "scale": 1.0,
     "brightness": 1.0
-   },
-   "upgrade": "recycler2_t2"
+   }
   },
   {
    "id": "recycler4_t3",

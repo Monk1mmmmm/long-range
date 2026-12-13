@@ -345,6 +345,7 @@ def factory_ups(id_base, ups, mark4="dot"):
         prev = base
         for tier, hp, cost, rate in steps:
             u = json.loads(json.dumps(base))
+            u.pop("upgrade", None)  # the base already points at its first step: the last step upgrades to nothing
             u["id"] = f"{id_base}{fp}_t{tier}"
             u["tier"], u["hp"] = tier, hp
             u["cost"] = {"mass": cost[0], "energy": cost[1], "time": cost[2]}
