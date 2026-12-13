@@ -72,7 +72,7 @@ add("leader", ("Resistance Leader", "Лідер опору",
     size=[0.8, 1.05, 0.8], hit_box=[0.55, 1.0, 0.5], icon={"shape": "commander", "glyphs": []},
     move=dict(WALK, speed=4.6), vision=45, spot_time=8, spot_time_moving=1.5,
     eco={"mass": 1, "energy": 15, "store_mass": 500, "store_energy": 3000},
-    build={"rate": 6, "range": 6, "categories": ["structure", "convert", "fortification"], "tier": 2, "revive": True, "revive_speed": 3.0, "revive_bonus": 0.4},
+    build={"rate": 14, "range": 6, "categories": ["structure", "convert", "fortification"], "tier": 2, "revive": True, "revive_speed": 3.0, "revive_bonus": 0.4},
     weapons=[weapon("Leader's Carbine", "Карабін лідера", prefer="infantry", damage=4, range=20, reload=0.3, speed=45, kind="direct", damage_type="SmallArms", spread=0.4, turret=rifle_turret())],
     wreck=False)
 
@@ -87,17 +87,17 @@ infantry("gunner", ("Machine Gunner", "Кулеметник", "Infantry with a l
 infantry("organizer", ("Organizer", "Організатор", "Local organizer: fits out neutral and own buildings for the cause (workshops, generators, hangars), builds slums, barricades and nests. Slow, but a house converted costs a fraction of a house built. Like every engineer of the movement, brings wrecks back to life fast and cheap (right-click a wreck, or J and drag a circle).",
                        "Місцевий організатор: облаштовує нейтральні й свої будівлі під потреби руху (майстерні, генератори, ангари), зводить халупи, барикади й гнізда. Повільний, але переобладнати будинок набагато дешевше, ніж звести новий. Як і кожен інженер руху, швидко й дешево оживляє уламки (ПКМ по уламку або J і коло)."),
          1, 90, (50, 250, 240), 4.2, icon=("bot", ["eng"]), regen=0.6, assault=3,
-         eco={"store_mass": 10}, build={"rate": 4, "range": 5, "categories": ["structure", "convert", "fortification"], "tier": 1, "revive": True, "revive_speed": 3.0, "revive_bonus": 0.4}, cats=[],
+         eco={"store_mass": 10}, build={"rate": 8, "range": 5, "categories": ["structure", "convert", "fortification"], "tier": 1, "revive": True, "revive_speed": 3.0, "revive_bonus": 0.4}, cats=[],
          weapons=[weapon("Pistol", "Пістолет", prefer="infantry", damage=2, range=10, reload=0.5, speed=30, kind="direct", damage_type="SmallArms", spread=0.8, turret=rifle_turret())])
 infantry("foreman", ("Foreman", "Бригадир", "Experienced builder: faster, and able to fit out the bigger buildings (tier 2 conversions).",
                      "Досвідчений будівельник: швидший, і може облаштовувати більші будівлі (переобладнання 2 рівня)."),
          2, 110, (110, 700, 450), 4.2, icon=("bot", ["eng"]), regen=0.6, assault=3, model=mdl("organizer", 1.0, "organizer"),
-         eco={"store_mass": 20}, build={"rate": 7, "range": 6, "categories": ["structure", "convert", "fortification"], "tier": 2, "revive": True, "revive_speed": 3.0, "revive_bonus": 0.4},
+         eco={"store_mass": 20}, build={"rate": 15, "range": 6, "categories": ["structure", "convert", "fortification"], "tier": 2, "revive": True, "revive_speed": 3.0, "revive_bonus": 0.4},
          weapons=[weapon("Pistol", "Пістолет", prefer="infantry", damage=2, range=10, reload=0.5, speed=30, kind="direct", damage_type="SmallArms", spread=0.8, turret=rifle_turret())])
 infantry("master_builder", ("Master Builder", "Майстер-будівельник", "The best organizer the movement has: the fastest builder, and the only one who can fit out the biggest buildings (tier 3 conversions).",
                             "Найкращий організатор руху: найшвидший будівельник, єдиний, хто може облаштовувати найбільші будівлі (переобладнання 3 рівня)."),
          3, 130, (220, 1500, 800), 4.2, icon=("bot", ["eng"]), regen=0.6, assault=3, model=mdl("organizer", 1.0, "organizer"),
-         eco={"store_mass": 30}, build={"rate": 12, "range": 7, "categories": ["structure", "convert", "fortification"], "tier": 3, "revive": True, "revive_speed": 3.0, "revive_bonus": 0.4},
+         eco={"store_mass": 30}, build={"rate": 24, "range": 7, "categories": ["structure", "convert", "fortification"], "tier": 3, "revive": True, "revive_speed": 3.0, "revive_bonus": 0.4},
          weapons=[weapon("Pistol", "Пістолет", prefer="infantry", damage=2, range=10, reload=0.5, speed=30, kind="direct", damage_type="SmallArms", spread=0.8, turret=rifle_turret())])
 infantry("rpg", ("RPG Fighter", "Гранатометник", "Infantry with a rocket-propelled grenade. One strong shot at armour, then a long reload; best from a window.",
                  "Піхотинець із реактивним гранатометом. Один сильний постріл по броні, потім довга перезарядка; найкраще з вікна."),

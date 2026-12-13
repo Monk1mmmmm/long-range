@@ -60,7 +60,7 @@
     "store_energy": 3000
    },
    "build": {
-    "rate": 6,
+    "rate": 14,
     "range": 6,
     "categories": [
      "structure",
@@ -322,7 +322,7 @@
     "store_mass": 10
    },
    "build": {
-    "rate": 4,
+    "rate": 8,
     "range": 5,
     "categories": [
      "structure",
@@ -412,7 +412,7 @@
     "store_mass": 20
    },
    "build": {
-    "rate": 7,
+    "rate": 15,
     "range": 6,
     "categories": [
      "structure",
@@ -502,7 +502,7 @@
     "store_mass": 30
    },
    "build": {
-    "rate": 12,
+    "rate": 24,
     "range": 7,
     "categories": [
      "structure",
