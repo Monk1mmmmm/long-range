@@ -221,12 +221,14 @@ fn census_build(
     mut wrecks: ResMut<WreckList>,
     game: Res<Game>,
     defs: Res<Defs>,
-    q: Query<(Entity, &Unit, &Body, &Health, &Intel, Has<UnderConstruction>, Option<&Hosted>, Option<&Builder>, Option<&Factory>, Has<Upgrading>, Has<Paused>, Option<&Revival>, Option<&Weapons>, &Orders, (Option<&Mover>, Option<&Hurt>, Option<&Known>))>,
+    q: Query<(Entity, &Unit, &Body, &Health, &Intel, Has<UnderConstruction>, Option<&Hosted>, Option<&Builder>, Option<&Factory>, Has<Upgrading>, Has<Paused>, Option<&Revival>, Option<&Weapons>, &Orders, (Option<&Mover>, Option<&Hurt>, Option<&Known>, Option<&Disguise>))>,
     wq: Query<&Wreck>,
 ) {
     census.clear();
-    for (e, u, b, h, i, uc, host, builder, factory, upgrading, paused, rev, weapons, orders, (mover, hurt, known)) in q.iter().sort_by_key::<&Unit, _>(|u| u.id) {
+    for (e, u, b, h, i, uc, host, builder, factory, upgrading, paused, rev, weapons, orders, (mover, hurt, known, disguise)) in q.iter().sort_by_key::<&Unit, _>(|u| u.id) {
         let d = defs.get(u.def);
+        // A converted building keeps the size of what it was.
+        let g = disguise.map_or(d, |x| defs.get(x.0));
         let (ferry_wait, beacon) = ferry_state(d, &orders.0);
         census.push(Cen {
             e,
@@ -245,12 +247,12 @@ fn census_build(
             host: host.map_or(0, |h| h.0),
             air: d.is_air(),
             structure: d.is_structure(),
-            radius: d.radius(),
-            height: d.height(),
-            hit_w: d.hit_box()[0] * 0.5,
-            hit_h: d.hit_box()[1],
-            hit_l: d.hit_box()[2] * 0.5,
-            hit_r: d.hit_box()[0].max(d.hit_box()[2]) * 0.5,
+            radius: g.radius(),
+            height: g.height(),
+            hit_w: g.hit_box()[0] * 0.5,
+            hit_h: g.hit_box()[1],
+            hit_l: g.hit_box()[2] * 0.5,
+            hit_r: g.hit_box()[0].max(g.hit_box()[2]) * 0.5,
             face: V2::from_angle(b.yaw),
             seen: i.seen,
             radar: i.radar,
@@ -270,6 +272,8 @@ fn census_build(
             known: known.map_or(0, |k| k.0),
             spin: mover.map_or(0.0, |m| m.spin),
             hurt: hurt.map_or(false, |h| h.0 > 0.0),
+            covert: d.covert,
+            disguise: disguise.map(|x| x.0),
         });
     }
     census.finish();
@@ -344,7 +348,7 @@ fn apply_commands(
                         Order::Move(p) | Order::AttackMove(p) | Order::Patrol(p) => *p = map.clamp(*p),
                         Order::AttackGround { pos, .. } | Order::ReclaimArea { pos, .. } => *pos = map.clamp(*pos),
                         Order::ReviveArea { pos, radius } => {
-                            if !df.is_scavenger() || !radius.is_finite() {
+                            if !df.can_revive() || !radius.is_finite() {
                                 continue;
                             }
                             *pos = map.clamp(*pos);
@@ -375,14 +379,17 @@ fn apply_commands(
                             if !df.builds.contains(bd) || !df.is_engineer() {
                                 continue;
                             }
-                            *pos = snap(&defs, &map, *bd, *pos);
+                            // A conversion goes at the building it is for, where it stands.
+                            if defs.get(*bd).convert.is_none() {
+                                *pos = snap(&defs, &map, *bd, *pos);
+                            }
                         }
                         Order::Capture(_) if !df.is_engineer() && !(game.infantry_capture && df.is_infantry()) => continue,
                         Order::DigIn if !(game.dig_in && df.is_infantry() && !df.is_structure()) => continue,
-                        Order::Revive(_) if !df.is_scavenger() => continue,
+                        Order::Revive(_) if !df.can_revive() => continue,
                         Order::Attack(_) if df.is_scavenger() => continue,
                         // Only scavengers build what is being revived.
-                        Order::Assist(t) if !df.is_scavenger() && census.get(*t).map_or(false, |t| t.reviving()) => continue,
+                        Order::Assist(t) if !df.can_revive() && census.get(*t).map_or(false, |t| t.reviving()) => continue,
                         _ => {}
                     }
                     // A factory's rally orders: what its finished units leave with (Shift queues more).
@@ -609,8 +616,10 @@ fn apply_commands(
             }
             Command::Resign => {
                 let com = defs.factions[game.players[pl as usize].faction as usize].commander;
+                // A side that fights on without its commander gives up everything it has.
+                let all = defs.factions[game.players[pl as usize].faction as usize].last_stand;
                 for c in &census.list {
-                    if c.owner == pl && Some(c.def) == com {
+                    if c.owner == pl && (all || Some(c.def) == com) {
                         effects.damage.push((c.id, 1.0e9, 0, NOBODY));
                     }
                 }
@@ -862,9 +871,11 @@ fn visibility(mut census: ResMut<Census>, game: Res<Game>, defs: Res<Defs>, map:
         // Stealth level 3 never shows on radar.
         let d = defs.get(c.def);
         let inside = occupied.get(&c.id);
-        let stealth = if inside.is_some() { 3 } else { d.stealth.min(3) as usize };
+        // A last stand side without its commander hides nothing (`Player::exposed`).
+        let ex = game.players.get(c.owner as usize).map_or(false, |p| p.exposed);
+        let stealth = if ex { 0 } else if inside.is_some() { 3 } else { d.stealth.min(3) as usize };
         // Units that take time to spot: `seen` is "in view" here, `near` those that see it at once.
-        let slow = d.spot_time > 0.0 || d.spot_time_moving > 0.0 || inside.is_some_and(|o| o.0 > 0.0 || o.1 > 0.0);
+        let slow = !ex && (d.spot_time > 0.0 || d.spot_time_moving > 0.0 || inside.is_some_and(|o| o.0 > 0.0 || o.1 > 0.0));
         // A mine is made out only from close by (sappers twice as far), never at a glance (`MineDef::sight`).
         let mine2 = d.mine.as_ref().filter(|_| d.is_structure()).map(|m| m.sight * m.sight);
         let (cx, cy) = cell(c.pos);
@@ -940,7 +951,7 @@ fn visibility(mut census: ResMut<Census>, game: Res<Game>, defs: Res<Defs>, map:
         let Ok(mut i) = q.get_mut(c.e) else { continue };
         radar |= traced.get(&c.id).copied().unwrap_or(0);
         if any_sat && c.team != TEAM_NEUTRAL {
-            let stealth = defs.get(c.def).stealth;
+            let stealth = if game.players.get(c.owner as usize).map_or(false, |p| p.exposed) { 0 } else { defs.get(c.def).stealth };
             for (t, v) in sat.iter().enumerate().filter(|(_, v)| **v > 0.0) {
                 let (t, bit) = (t as u8, 1u16 << t);
                 if !hostile(t, c.team) {
@@ -959,7 +970,7 @@ fn visibility(mut census: ResMut<Census>, game: Res<Game>, defs: Res<Defs>, map:
         // while it moves or fires, slowly while it keeps still; out of view the progress drains.
         let d = defs.get(c.def);
         let inside = occupied.get(&c.id).copied().filter(|o| o.0 > 0.0 || o.1 > 0.0);
-        if d.spot_time > 0.0 || d.spot_time_moving > 0.0 || inside.is_some() {
+        if !game.players.get(c.owner as usize).map_or(false, |p| p.exposed) && (d.spot_time > 0.0 || d.spot_time_moving > 0.0 || inside.is_some()) {
             let (st, stm, rider_fire) = inside.unwrap_or((d.spot_time, d.spot_time_moving, false));
             let exposed = c.firing || rider_fire || c.vel.len2() > 0.04;
             let gain = step(if exposed { stm } else { st } * wx.spotting);
@@ -1426,6 +1437,44 @@ fn think(
             Some(Order::Build { def: bd, pos: bp }) => {
                 if !df.is_engineer() || !df.builds.contains(&bd) {
                     pop = true;
+                } else if let Some(cv) = defs.get(bd).convert.as_ref() {
+                    // Fitting a building out (`UnitDef::convert`): walk up to it, have it turned into the variant
+                    // of the function that fits its size (`apply_capture`), then it is a site like any other.
+                    let mut tgt: Option<Cen> = None;
+                    census.near(bp, 1.0, |c| {
+                        if c.structure && c.pos == bp && c.hp > 0.0 {
+                            tgt = Some(*c);
+                        }
+                    });
+                    match tgt {
+                        None => pop = true,
+                        Some(t) => {
+                            let td = defs.get(t.def);
+                            let same = td.convert.as_ref().is_some_and(|c| c.group == cv.group) && t.team == team;
+                            let to = defs.convert_variant(bd, defs.get(t.disguise.unwrap_or(t.def)).footprint);
+                            if same {
+                                if t.done {
+                                    pop = true;
+                                } else {
+                                    new_site = Some(bp);
+                                    if pos.dist(bp) > reach(t.radius) {
+                                        goal = Some(bp);
+                                    } else {
+                                        work = t.id;
+                                    }
+                                }
+                            } else if let (true, Some(to)) = (convert_ok(&census, &defs, &t, owner) && to.is_some_and(|v| df.build.as_ref().map_or(0, |b| b.tier) >= defs.get(v).tier), to) {
+                                new_site = Some(bp);
+                                if pos.dist(bp) > reach(t.radius) {
+                                    goal = Some(bp);
+                                } else if !effects.convert.iter().any(|c| c.0 == t.id) {
+                                    effects.convert.push((t.id, to, owner));
+                                }
+                            } else {
+                                pop = true;
+                            }
+                        }
+                    }
                 } else {
                     let r = reach(defs.get(bd).radius());
                     let mut site: Option<Cen> = None;
@@ -1572,7 +1621,7 @@ fn think(
                         // Scavengers only build what is being revived, everybody else anything but that.
                         let job = match (reclaim, census.get(job)) {
                             (Some(_), _) => job,
-                            (None, Some(j)) if if j.reviving() { df.is_scavenger() } else { df.can_assist() } => job,
+                            (None, Some(j)) if if j.reviving() { df.can_revive() } else { df.can_assist() } => job,
                             _ => 0,
                         };
                         if let Some((at, jr)) = reclaim.filter(|_| job != 0) {
@@ -1701,7 +1750,7 @@ fn think(
                 _ => pop = true,
             },
             Some(Order::Revive(wid)) => match wrecks.get(wid).filter(|w| revivable(w, game.tick)).copied() {
-                Some(w) if df.is_scavenger() => {
+                Some(w) if df.can_revive() => {
                     let wd = defs.get(w.3);
                     if let Some(done) = effects.revived.iter().find(|r| r.0 == wid) {
                         // Another scavenger started it this very tick: help with it.
@@ -1711,13 +1760,13 @@ fn think(
                     } else if wd.is_structure() && !can_place(&defs, &map, &nav.occ, w.3, w.1) {
                         pop = true;
                     } else {
-                        let sid = revive(&mut commands, &defs, &mut game, &map, &mut nav, &mut effects, w, owner);
+                        let sid = revive(&mut commands, &defs, &mut game, &map, &mut nav, &mut effects, w, owner, df.revive_bonus());
                         orders.0[0] = Order::Assist(sid);
                         work = sid;
                     }
                 }
                 // Somebody of the side revived it already: help build it.
-                None if df.is_scavenger() => match census.list.iter().find(|c| c.revival == wid && c.reviving() && c.owner == owner && c.hp > 0.0) {
+                None if df.can_revive() => match census.list.iter().find(|c| c.revival == wid && c.reviving() && c.owner == owner && c.hp > 0.0) {
                     Some(c) => orders.0[0] = Order::Assist(c.id),
                     None => pop = true,
                 },
@@ -1744,7 +1793,7 @@ fn think(
                 });
                 let site = site.filter(|s| best.map_or(true, |w| s.0 < w.1.dist(pos))).and_then(|s| census.get(s.1));
                 match (site, best) {
-                    (Some(t), _) if df.is_scavenger() => {
+                    (Some(t), _) if df.can_revive() => {
                         if pos.dist(t.pos) > reach(t.radius) {
                             goal = Some(t.pos);
                         } else {
@@ -1752,12 +1801,12 @@ fn think(
                             work = t.id;
                         }
                     }
-                    (None, Some(w)) if df.is_scavenger() => {
+                    (None, Some(w)) if df.can_revive() => {
                         if pos.dist(w.1) > reach(defs.get(w.3).radius()) {
                             goal = Some(w.1);
                         } else {
                             // Finish this one, then come back to the area order for the next.
-                            let sid = revive(&mut commands, &defs, &mut game, &map, &mut nav, &mut effects, w, owner);
+                            let sid = revive(&mut commands, &defs, &mut game, &map, &mut nav, &mut effects, w, owner, df.revive_bonus());
                             orders.0.insert(0, Order::Assist(sid));
                             work = sid;
                         }
@@ -2569,7 +2618,8 @@ fn garrisons(census: Res<Census>, effects: Res<Effects>, defs: Res<Defs>, game: 
         let d = defs.get(c.def);
         // A site still being built has no riders yet: it stays its builder's, or the builders
         // (who only work on their own team's sites) would be shut out of it and it would hang.
-        if !d.is_garrison() || !c.done || c.hp <= 0.0 || c.owner == HOSTILE {
+        // A fitted-out building (`UnitDef::covert`) keeps its side whether or not anyone is inside.
+        if !d.is_garrison() || d.covert || !c.done || c.hp <= 0.0 || c.owner == HOSTILE {
             continue;
         }
         let want = inside.get(&c.id).copied().unwrap_or(NEUTRAL);
@@ -2587,9 +2637,9 @@ fn garrisons(census: Res<Census>, effects: Res<Effects>, defs: Res<Defs>, game: 
 /// Turns a wreck into a construction site of `owner` that already holds the wreck's mass;
 /// finishing it costs the rest, like any building work. Returns the new unit's id.
 #[allow(clippy::too_many_arguments)]
-fn revive(commands: &mut Commands, defs: &Defs, game: &mut Game, map: &MapData, nav: &mut Nav, effects: &mut Effects, w: (u32, V2, f32, DefId, f32, u32, bool), owner: u8) -> u32 {
+fn revive(commands: &mut Commands, defs: &Defs, game: &mut Game, map: &MapData, nav: &mut Nav, effects: &mut Effects, w: (u32, V2, f32, DefId, f32, u32, bool), owner: u8, bonus: f32) -> u32 {
     let wd = defs.get(w.3);
-    let built = (w.2 / wd.cost.mass.max(1.0)).clamp(0.05, 0.95);
+    let built = (w.2 / wd.cost.mass.max(1.0) + bonus).clamp(0.05, 0.95);
     let sid = spawn_site(commands, defs, game, map, w.3, owner, w.1, PI * 0.5, Some(built), 0, w.0);
     if wd.is_structure() {
         nav.stamp(map, w.1, wd.footprint, 2);
@@ -2784,8 +2834,8 @@ fn build_progress(
             if let Some(t) = census.get(b.work) {
                 // Only scavengers build what is being revived. `work` is also the unit being
                 // captured: nobody builds, upgrades or repairs for another team.
-                if t.e != e && t.team == game.team_of(u.owner) && (!t.reviving() || d.is_scavenger()) {
-                    jobs.push((u.owner, t.e, d.build_rate()));
+                if t.e != e && t.team == game.team_of(u.owner) && (!t.reviving() || d.can_revive()) {
+                    jobs.push((u.owner, t.e, d.build_rate() * if t.reviving() { d.revive_speed() } else { 1.0 }));
                 }
             }
         }
@@ -4765,6 +4815,22 @@ fn apply_reclaim(
     }
 }
 
+/// `t` may be fitted out by a builder of player `owner` (`UnitDef::convert`): a finished, empty-of-enemies
+/// garrison building (a house, a slum) that is neutral or the builder's own, or any other neutral building
+/// (a warehouse, a pylon), and no conversion yet.
+fn convert_ok(census: &Census, defs: &Defs, t: &Cen, owner: u8) -> bool {
+    let d = defs.get(t.def);
+    t.structure
+        && t.done
+        && t.hp > 0.0
+        && !t.hosted
+        && (d.is_garrison() || t.owner == NEUTRAL)
+        && !d.covert
+        && !d.is_fieldwork()
+        && (t.owner == owner || t.owner == NEUTRAL)
+        && census.riders(t.id).all(|r| r.owner == owner)
+}
+
 /// `t` is a building infantry of `team` may take over right now: finished, standing, known, not
 /// theirs and `seizable` (never factories or field works; of the garrisons only armed ones, the
 /// map's bunkers, and only once nobody is inside: a held one is stormed). Guarded ones can be walked
@@ -4828,7 +4894,7 @@ fn guarded(census: &Census, defs: &Defs, t: &Cen) -> bool {
 /// works on slowly shakes it off.
 #[allow(clippy::type_complexity)]
 fn apply_capture(
-    mut q: Query<(Entity, &mut Unit, &mut Orders, Option<&mut Capture>, Option<&mut Factory>, Option<&mut Weapons>, Option<&mut Mover>)>,
+    mut q: Query<(Entity, &mut Unit, &mut Orders, Option<&mut Capture>, Option<&mut Factory>, Option<&mut Weapons>, Option<&mut Mover>, &mut Health)>,
     mut effects: ResMut<Effects>,
     census: Res<Census>,
     defs: Res<Defs>,
@@ -4837,7 +4903,26 @@ fn apply_capture(
 ) {
     let jobs: Vec<(u32, f32, u8)> = effects.capture.drain(..).collect();
     let seize: Vec<(u32, u8)> = effects.seize.drain(..).collect();
-    for (e, mut u, mut orders, cap, factory, weapons, mover) in q.iter_mut().sort_by_key::<&Unit, _>(|u| u.id) {
+    let conv: Vec<(u32, DefId, u8)> = effects.convert.drain(..).collect();
+    for (e, mut u, mut orders, cap, factory, weapons, mover, mut hp) in q.iter_mut().sort_by_key::<&Unit, _>(|u| u.id) {
+        // A building fitted out (`convert_ok`): it becomes the new function's site, in the builder's hands, still looking
+        // like what it was.
+        if let Some(&(_, to, by)) = conv.iter().find(|c| c.0 == u.id) {
+            let old = u.def;
+            u.def = to;
+            u.owner = by;
+            orders.0.clear();
+            hp.0 = hp.0.min(defs.get(to).hp * 0.05);
+            commands.entity(e).insert((UnderConstruction(0.0), Disguise(old))).remove::<Capture>();
+            // What the new function needs to work: a builder's and a factory's state (`spawn_full` gives them by def).
+            if defs.get(to).build.is_some() {
+                commands.entity(e).insert(Builder::default());
+            }
+            if defs.get(to).is_factory() {
+                commands.entity(e).insert(Factory::default());
+            }
+            continue;
+        }
         let Some(by) = jobs.iter().find(|j| j.0 == u.id).map(|j| j.2).or_else(|| seize.iter().find(|j| j.0 == u.id).map(|j| j.1)) else {
             if let Some(mut c) = cap {
                 c.progress -= DT * 0.1;
@@ -4997,7 +5082,7 @@ fn deaths(
                     game.count_death(u.owner, u.def, killers.get(&u.id).copied().unwrap_or(NOBODY));
                 }
                 commands.entity(e).despawn();
-                if game.players.get(u.owner as usize).map_or(false, |p| defs.factions[p.faction as usize].commander == Some(u.def)) {
+                if game.players.get(u.owner as usize).map_or(false, |p| defs.factions[p.faction as usize].commander == Some(u.def) && !defs.factions[p.faction as usize].last_stand) {
                     game.players[u.owner as usize].alive = false;
                 }
             }
@@ -5050,8 +5135,10 @@ fn deaths(
             fx.push(b.pos.at(b.y + 1.0), FX_BLAST, blast.radius);
         }
         let is_commander = game.players.get(u.owner as usize).map_or(false, |p| defs.factions[p.faction as usize].commander == Some(u.def));
-        if is_commander {
+        if is_commander && !defs.factions[game.players[u.owner as usize].faction as usize].last_stand {
             game.players[u.owner as usize].alive = false;
+        } else if is_commander {
+            // A side that fights on without its leader (`Faction::last_stand`): nothing special leaves behind.
         } else if d.wreck && defs.rules.wrecks && !d.is_air() {
             // What its debris already took is not in the wreck; a destroyed building spills more around it.
             let shed = shed.map_or(0.0, |s| s.0) + shed_now.iter().filter(|s| s.0 == u.id).map(|s| s.2).sum::<f32>();
@@ -5444,9 +5531,58 @@ fn control_points(mut game: ResMut<Game>, census: Res<Census>, defs: Res<Defs>) 
     }
 }
 
-fn victory(mut game: ResMut<Game>) {
+fn victory(mut game: ResMut<Game>, defs: Res<Defs>, units: Query<&Unit>, mut effects: ResMut<Effects>) {
     if game.winner.is_some() || game.players.len() < 2 {
         return;
+    }
+    // A side that does not fall with its commander (`Faction::last_stand`) is beaten when nothing of it is left, or
+    // when it has had few units and buildings left (`last_stand_units`; once it has been bigger than that or lost its
+    // commander: `Player::armed`) for `last_stand_secs`: the countdown
+    // (`Player::doom`) starts when it gets that low and stops if it climbs back above. Without its commander
+    // (`Faction::commander`) it is also exposed: no stealth and no spotting delay (`Player::exposed`).
+    if game.tick > 5 && game.players.iter().any(|p| p.alive && defs.factions[p.faction as usize].last_stand) {
+        let mut left = vec![0u32; game.players.len()];
+        let mut chief = vec![false; game.players.len()];
+        for u in &units {
+            if let Some(l) = left.get_mut(u.owner as usize) {
+                *l += 1;
+                chief[u.owner as usize] |= defs.factions[game.players[u.owner as usize].faction as usize].commander == Some(u.def);
+            }
+        }
+        let mut gone: Vec<u8> = vec![];
+        for (i, p) in game.players.iter_mut().enumerate() {
+            let f = &defs.factions[p.faction as usize];
+            if !(p.alive && f.last_stand) {
+                continue;
+            }
+            p.exposed = f.commander.is_some() && !chief[i];
+            p.armed |= p.exposed || left[i] > f.last_stand_units;
+            if left[i] == 0 {
+                p.alive = false;
+                p.doom = 0;
+            } else if left[i] <= f.last_stand_units && p.armed {
+                let full = (f.last_stand_secs / DT).round() as u32;
+                if p.doom == 0 {
+                    p.doom = full.max(1);
+                } else {
+                    p.doom -= 1;
+                    if p.doom == 0 {
+                        p.alive = false;
+                        gone.push(i as u8);
+                    }
+                }
+            } else {
+                p.doom = 0;
+            }
+        }
+        // Beaten by the countdown: whatever it still had goes with it.
+        if !gone.is_empty() {
+            for u in &units {
+                if gone.contains(&u.owner) {
+                    effects.damage.push((u.id, 1.0e9, 0, NOBODY));
+                }
+            }
+        }
     }
     let mut teams: Vec<u8> = game.players.iter().filter(|p| p.alive).map(|p| p.team).collect();
     teams.sort();

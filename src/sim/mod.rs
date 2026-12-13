@@ -264,6 +264,11 @@ pub fn order_point(o: &Order) -> Option<V2> {
     }
 }
 
+/// A converted building (`UnitDef::convert`): the def it was before. Its size, hit box, model and
+/// strategic icon (to every side but its own) stay those of that building.
+#[derive(Component, Clone, Copy, Serialize, Deserialize, Debug)]
+pub struct Disguise(pub DefId);
+
 /// The unit is inside the factory (while being built) or the transport with this id.
 #[derive(Component, Clone, Copy, Serialize, Deserialize, Debug)]
 pub struct Hosted(pub u32);
@@ -512,6 +517,16 @@ pub struct Player {
     #[serde(default)]
     pub power: f32,
     pub start: V2,
+    /// A last stand side (`Faction::last_stand`) with few units left: ticks until it is beaten (0 = no countdown).
+    #[serde(default)]
+    pub doom: u32,
+    /// A last stand side that has lost its commander: nothing of it hides any more (no stealth, no spotting delay).
+    #[serde(default)]
+    pub exposed: bool,
+    /// The countdown can start: the side has had more units and buildings than the last stand limit, or has lost its commander
+    /// (a side that has only just started is not on the brink).
+    #[serde(default)]
+    pub armed: bool,
 }
 
 #[derive(Resource, Clone, Serialize, Deserialize, Default)]
@@ -1046,6 +1061,10 @@ pub struct Cen {
     pub spin: f32,
     /// Took damage recently: nobody repairs it (`Hurt`).
     pub hurt: bool,
+    /// A converted building passing for a neutral one (`UnitDef::covert`): never picked as a target.
+    pub covert: bool,
+    /// A converted building: what it was (its size and looks).
+    pub disguise: Option<DefId>,
 }
 impl Cen {
     /// An unfinished revival site: scavengers build it, engineers do not.
@@ -1176,7 +1195,7 @@ impl Census {
         }
     }
     pub fn valid_target(&self, c: &Cen, team: u8, land: bool, air: bool) -> bool {
-        c.hp > 0.0 && !c.hosted && !c.fieldwork && !c.mine && hostile(team, c.team) && c.known_to(team) && if c.air { air && !c.drone } else { land }
+        c.hp > 0.0 && !c.hosted && !c.fieldwork && !c.mine && !c.covert && hostile(team, c.team) && c.known_to(team) && if c.air { air && !c.drone } else { land }
     }
     // **Engineers before buildings**: while enemy engineer (any mobile builder: engineers, commander, scavengers;
     // `Cen::engineer`) is in weapon's reach, enemy buildings rank below every other enemy (`Census::pick_enemy`,
@@ -1316,6 +1335,8 @@ pub struct Effects {
     pub stormed: Vec<u32>,
     /// Reclaim work on trees and rocks this tick: (feature id, mass-equivalent amount, player).
     pub reclaim_feature: Vec<(u32, f32, u8)>,
+    /// Buildings to convert this tick: (building id, def to turn it into, player).
+    pub convert: Vec<(u32, DefId, u8)>,
 }
 
 // ---------------------------------------------------------------------------- trees and rocks
@@ -2016,6 +2037,7 @@ fn spawn_full(commands: &mut Commands, defs: &Defs, game: &mut Game, map: &MapDa
         jam: d.is_drone().then_some(Jam(0.0)),
         hurt: None,
         known: d.is_mine().then_some(Known(1 << team)),
+        disguise: None,
     };
     commands.queue(move |world: &mut World| {
         let e = claim(world, KIND_UNIT, id);
@@ -2052,7 +2074,13 @@ pub fn setup_game(world: &mut World, mut map: MapData, setup: &[PlayerSetup]) {
             ..default()
         });
         if let Some(c) = defs.factions[p.faction as usize].commander {
-            spawns.push((c, i as u8, start, (center - start).angle()));
+            let yaw = (center - start).angle();
+            spawns.push((c, i as u8, start, yaw));
+            // Units that start beside the commander (Insurgence's car), side by side.
+            for (k, s) in defs.factions[p.faction as usize].start_units.iter().enumerate() {
+                let side = V2::from_angle(yaw + std::f32::consts::FRAC_PI_2) * (3.0 + 3.0 * k as f32);
+                spawns.push((*s, i as u8, map.clamp(start + side), yaw));
+            }
         }
     }
     let mut features = Features::new(&map, &defs);
@@ -2185,6 +2213,8 @@ unit_state! {
         hurt: Hurt,
         /// A mine's spotters.
         known: Known,
+        /// What a converted building was.
+        disguise: Disguise,
     }
 }
 
@@ -2491,6 +2521,7 @@ mod tests {
             jam: Some(Jam(0.5)),
             hurt: Some(Hurt(12.0)),
             known: Some(Known(5)),
+            disguise: Some(Disguise(2)),
         }
     }
 

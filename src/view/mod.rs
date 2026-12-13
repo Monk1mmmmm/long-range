@@ -392,12 +392,21 @@ fn foundation_fit(
     }
 }
 
+/// The def a unit's model is drawn from, the owner whose colour it wears and whether it shows as being built: a
+/// converted building (`Disguise`) is its old self, of nobody's colour, and never shows scaffolding.
+fn shown_as(u: &Unit, dis: Option<&Disguise>, uc: bool) -> (DefId, u8, bool) {
+    match dis {
+        Some(d) => (d.0, NEUTRAL, false),
+        None => (u.def, u.owner, uc),
+    }
+}
+
 /// Gives new units a model, and re-skins units whose type or build state changed.
 #[allow(clippy::type_complexity, clippy::too_many_arguments)]
 fn unit_visuals(
     mut commands: Commands,
-    fresh: Query<(Entity, &Unit, &Body, Has<UnderConstruction>), Without<Interp>>,
-    existing: Query<(Entity, &Unit, Has<UnderConstruction>, &Children), With<Interp>>,
+    fresh: Query<(Entity, &Unit, &Body, Has<UnderConstruction>, Option<&Disguise>), Without<Interp>>,
+    existing: Query<(Entity, &Unit, Has<UnderConstruction>, &Children, Option<&Disguise>), With<Interp>>,
     roots: Query<&ModelRoot>,
     defs: Res<Defs>,
     game: Res<Game>,
@@ -408,41 +417,44 @@ fn unit_visuals(
     mut umats: ResMut<Assets<models::UnitMaterial>>,
 ) {
     let mut budget = 12;
-    for (e, u, b, uc) in &fresh {
+    for (e, u, b, uc, dis) in &fresh {
         if budget == 0 {
             break;
         }
         budget -= 1;
-        let (ci, rgb) = owner_color(&defs, &game, u.owner);
+        // A converted building looks like what it was, of nobody's colour (`sim::Disguise`).
+        let (shown, owner, uc) = shown_as(u, dis, uc);
+        let (ci, rgb) = owner_color(&defs, &game, owner);
         cache.variant = u.id;
-        let root = spawn_model(&mut commands, &mut cache, &defs, u.def, ci, rgb, uc, None, &mut meshes, &mut images, &mut materials, &mut umats);
+        let root = spawn_model(&mut commands, &mut cache, &defs, shown, ci, rgb, uc, None, &mut meshes, &mut images, &mut materials, &mut umats);
         let s = (b.pos, b.y, b.yaw);
         commands
             .entity(e)
             .insert((Interp { prev: s, cur: s, pos: b.pos, y: b.y, yaw: b.yaw }, Transform::from_translation(b.p3()).with_rotation(yaw_quat(b.yaw)), Visibility::Hidden))
             .add_child(root);
-        if let Some(a) = Animator::new(cache.model(&defs, u.def, &mut meshes)) {
+        if let Some(a) = Animator::new(cache.model(&defs, shown, &mut meshes)) {
             commands.entity(e).insert(a);
         }
     }
     // Buildings made under other detail settings are rebuilt a few at a time: their mesh would not fit the
     // textures `wear_sync` bakes under the current ones.
     let mut rebuild = 24;
-    for (e, u, uc, children) in &existing {
+    for (e, u, uc, children, dis) in &existing {
+        let (shown, owner, uc) = shown_as(u, dis, uc);
         for c in children.iter() {
             if let Ok(r) = roots.get(c) {
-                let stale = (r.detail != cache.detail || r.low_poly != cache.low_poly) && defs.get(u.def).is_structure();
+                let stale = (r.detail != cache.detail || r.low_poly != cache.low_poly) && defs.get(shown).is_structure();
                 if stale && rebuild == 0 {
                     continue;
                 }
-                if r.def != u.def || r.building != uc || stale {
+                if r.def != shown || r.building != uc || stale {
                     rebuild -= stale as u32;
                     commands.entity(c).despawn();
-                    let (ci, rgb) = owner_color(&defs, &game, u.owner);
+                    let (ci, rgb) = owner_color(&defs, &game, owner);
                     cache.variant = u.id;
-                    let root = spawn_model(&mut commands, &mut cache, &defs, u.def, ci, rgb, uc, None, &mut meshes, &mut images, &mut materials, &mut umats);
+                    let root = spawn_model(&mut commands, &mut cache, &defs, shown, ci, rgb, uc, None, &mut meshes, &mut images, &mut materials, &mut umats);
                     commands.entity(e).add_child(root);
-                    match Animator::new(cache.model(&defs, u.def, &mut meshes)) {
+                    match Animator::new(cache.model(&defs, shown, &mut meshes)) {
                         Some(a) => commands.entity(e).insert(a),
                         None => commands.entity(e).remove::<Animator>(),
                     };
@@ -466,7 +478,7 @@ struct Worn {
 #[allow(clippy::type_complexity, clippy::too_many_arguments)]
 fn wear_sync(
     mut commands: Commands,
-    units: Query<(Entity, &Unit, &Health, Has<UnderConstruction>, Option<&Worn>, &Children), With<Interp>>,
+    units: Query<(Entity, &Unit, &Health, Has<UnderConstruction>, Option<&Worn>, &Children, Option<&Disguise>), With<Interp>>,
     roots: Query<(), With<ModelRoot>>,
     kids: Query<&Children>,
     mut parts: Query<(&mut MeshMaterial3d<StandardMaterial>, Option<&models::FlatSkin>)>,
@@ -480,8 +492,9 @@ fn wear_sync(
     mut umats: ResMut<Assets<models::UnitMaterial>>,
 ) {
     let mut budget = 6;
-    for (e, u, hp, uc, worn, children) in &units {
+    for (e, u, hp, uc, worn, children, dis) in &units {
         let Some(root) = children.iter().find(|c| roots.contains(*c)) else { continue };
+        let (shown, owner, uc) = shown_as(u, dis, uc);
         let d = defs.get(u.def);
         let (cur, fresh) = match worn {
             Some(w) if w.root == root => (w.stage, false),
@@ -509,9 +522,9 @@ fn wear_sync(
             continue;
         }
         budget -= 1;
-        let (ci, rgb) = owner_color(&defs, &game, u.owner);
+        let (ci, rgb) = owner_color(&defs, &game, owner);
         cache.variant = u.id;
-        let look = cache.look(&defs, u.def);
+        let look = cache.look(&defs, shown);
         let model = cache.model(&defs, look, &mut meshes).clone();
         let mats = cache.unit_mats(&defs, look, ci, rgb, stage, &model.parts, &meshes, &mut images, &mut umats);
         for part in kids.iter_descendants(root) {

@@ -3,6 +3,31 @@
 Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 (`scripts/release.sh` / `scripts/release.ps1` pick it up automatically).
 
+## v0.21.1
+
+Insurgence
+- Insurgence last stand: with 20 or fewer units and buildings left (after having been bigger, or after the leader fell) a two-minute countdown to defeat starts. It shows beside the player in the list and large at the top middle for the player themselves, and stops if they climb back above 20. Once the leader is dead nothing of theirs has stealth or a spotting delay any more.
+- Vehicles, aircraft, boats and the leader get the mod's metallic hull look: brushed steel cut into bevelled panels with seams, rivets and vents, the owner's colour on the panel insides, chipped and rusted through, with rust streaks running from the seams. Tyres have tread and dried mud, glass is dusty and cracked. New portraits.
+- More build power: organizer 8, foreman 15, master builder 24, leader 30 (Coalition: engineers 5 / 10 / 15, commander 10).
+- Neutral buildings nobody can occupy (pylons, refineries, water towers, container yards...) can be fitted out too; a size that has no exact fitting gets the biggest one that fits.
+- Fitted-out factories (workshops, hangars) upgrade in place like Coalition's: a small one goes to tier 2 and 3, a mid-size one to tier 3, with faster work and a bigger build list. They stay disguised.
+- Fitting out takes circle orders: drag a circle in fit-out mode and every building in it that can be fitted out (visible, neutral or yours, size and builder tier allowing) is queued nearest first; the circle lights them up while dragging. A click still fits out one building.
+- Fix: engineers that can revive (all Insurgence builders) get the Revive button (J) in the command panel, and the revive circle now actually orders them; before, J did nothing for them.
+- Fix: the bomb truck did not blow up when it reached its target sideways (it has a fixed weapon and stopped without facing it, so it sat next to buildings and anything it approached at an angle). It now aims all round, and detonates on tanks, buildings, targets on hills and ground-attack spots (new combat test cases).
+- Insurgence mines (anti-personnel and anti-vehicle IEDs) are much harder to spot: an enemy that comes within range takes 15 s to make one out instead of 1 s (Coalition's mines are unchanged).
+- Fitted-out buildings stay garrisonable like any building, but an engineer's right-click on one is Assist and never walks them in by accident; garrisoning engineers takes an explicit Load order. (An own garrison with only our own units inside can be fitted out; they stay inside.)
+
+## v0.21.0
+
+New experimental faction: Insurgence (shown only as experimental; AI slots still play Coalition)
+- Human resistance against the machine-reliant Coalition. No base: builders *fit out* existing buildings (neutral or their own) as workshops, hangars, generators, recyclers and aid stations. The fitting's size and tier follow the building's footprint. A fitted building keeps its model and shows to everyone else as an ordinary occupied neutral building, and is never auto-targeted. Building from scratch (slum shells, a hand pump on deposits) is slow and flimsy.
+- Leader is a trooper with a fast sedan beside him at the start. His death does not end the game: the faction loses only when it has nothing left (`last_stand`).
+- Roster: spammable, tougher infantry (militia, gunner, rpg, marksman, manpads, mortar team, drone pilots), improvised vehicles on consumer chassis (sedan, technical, minibus, ATGM jeep, flak and rocket pickups, tractor cannon, rocket truck), deltaplane / ultralight / crop duster / heli, canoe, fishing boat and boat dock, stronger fortifications and IEDs, and stealthy perimeter monitoring stations (a pole with webcams: real vision, small range, long appearance time). Units appear slower than Coalition's.
+- 42 new models and portraits, with English and Ukrainian texts. All vehicles are detailed (wheel arches, bumpers, mirrors, door seams, roof racks, plates with rivets, spare tyres, antennas, weapon cradles).
+- Every Insurgence engineer (organizer, foreman, master builder, the leader) also revives wrecks (right-click a wreck, or J and drag a circle): three times the work speed on a revival and a 40 % head start, so it is much cheaper and quicker. New `build.revive`, `revive_speed`, `revive_bonus` (also in the preset editor).
+- Bomb truck: a remote-controlled delivery van packed with explosives. Give it an Attack order on a ground target: it races there and blows itself up (1500 damage, radius 14, bigger than a Coalition heavy bomb's 11.25), the Insurgence's answer to Coalition's missiles.
+- New data fields: unit `convert`, `covert`; faction `start_units`, `last_stand`, `experimental`. New `LR_TEST=insurgence` combat test and `LR_CYCLES` for rendering models without OpenGL.
+
 ## v0.20.4
 
 Visuals

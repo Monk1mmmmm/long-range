@@ -280,6 +280,9 @@ pub const UNIT_BUILD: &[Field] = &[
     f("tier", tx!("preset_units.build_tier"), Kind::Int(1, 0, 9), tx!("preset_units.build_tier_tip")),
     no("station", tx!("preset_units.build_station"), tx!("preset_units.build_station_tip")),
     no("scavenger", tx!("preset_units.build_scavenger"), tx!("preset_units.build_scavenger_tip")),
+    no("revive", tx!("preset_units.build_revive"), tx!("preset_units.build_revive_tip")),
+    num("revive_speed", tx!("preset_units.build_revive_speed"), 0.1, 100.0, tx!("preset_units.build_revive_speed_tip")),
+    num("revive_bonus", tx!("preset_units.build_revive_bonus"), 0.0, 0.9, tx!("preset_units.build_revive_bonus_tip")),
 ];
 
 pub const UNIT_BINOCULARS: &[Field] = &[

@@ -515,7 +515,16 @@ pub(crate) fn start_game(world: &mut World, mut l: HostLobby) -> Result<Session,
             hashes.push((s.conn, s.hash));
         }
         let name = if s.kind == 3 { format!("AI {} ({})", k + 1, s.ai.name()) } else { s.name.clone() };
-        setup.push(PlayerSetup { name, team: s.team, is_ai: s.kind == 3, slot: k, color: s.color, faction: s.faction });
+        // The AIs cannot play an experimental faction (Insurgence): they take the first other one.
+        let faction = {
+            let defs = world.resource::<Defs>();
+            if s.kind == 3 && defs.factions.get(s.faction as usize).is_some_and(|f| f.experimental) {
+                defs.playable_factions().into_iter().find(|f| !defs.factions[*f].experimental).unwrap_or(s.faction as usize) as u8
+            } else {
+                s.faction
+            }
+        };
+        setup.push(PlayerSetup { name, team: s.team, is_ai: s.kind == 3, slot: k, color: s.color, faction });
     }
     // The host's own player, or `OBSERVER` when the host only watches.
     let me = l.slots.iter().enumerate().filter(|(k, s)| s.kind >= 2 && *k < map.starts.len()).position(|(_, s)| s.kind == 2 && s.conn == 0).map_or(OBSERVER, |k| k as u8);

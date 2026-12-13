@@ -310,7 +310,11 @@
     "holds_bleed": "holds {:.0} of {}   -{:.1}/s",
     "holds": "holds {:.0} of {}",
     "points_short_bleed": "{:.0}  -{:.1}/s",
-    "player_defeated": " - defeated"
+    "player_defeated": " - defeated",
+    "last_stand_short": " - defeat in {:02}:{:02}",
+    "last_stand_big": "LAST STAND: DEFEAT IN {:02}:{:02}",
+    "last_stand_hint": "Hold more than {} units and buildings to stop the countdown.",
+    "exposed_hint": "Your leader is dead: nothing of yours hides any more."
   },
   "hud_map": {
     "not_in_sight": "{} (not in sight)",
@@ -427,7 +431,8 @@
     "hint_build_deposit": "BUILD {}: click a deposit, or drag a circle to queue every deposit inside",
     "hint_build": "BUILD {}: click, or drag for a row at any angle (hold Ctrl for a filled block). Shift keeps placing.",
     "hint_build_fieldwork": "BUILD {}: draw a line of any shape with the right button, or click / drag a straight line with the left. Shift keeps placing.",
-    "hint_build_mine": "LAY {0}: click for a small circle, drag for a bigger one. Mouse wheel: denser or sparser (now {1:.1} apart; closer than the blast, mines set each other off). Shift keeps placing."
+    "hint_build_mine": "LAY {0}: click for a small circle, drag for a bigger one. Mouse wheel: denser or sparser (now {1:.1} apart; closer than the blast, mines set each other off). Shift keeps placing.",
+    "hint_convert": "FIT OUT {}: click a neutral or own building (a house, a slum) of the right size. Shift keeps going."
   },
   "hud_screens": {
     "paused_by_you": " by you",
@@ -1163,6 +1168,282 @@
     "satellite_uplink": {
       "name": "Satellite Uplink",
       "desc": "Experimental: links up with a reconnaissance satellite. Every enemy unit shows on radar wherever it is (infantry still hide) and everything around enemy commanders is in sight. Enormously expensive to build and run. Built by tier 3 engineers."
+    },
+    "leader": {
+      "name": "Resistance Leader",
+      "desc": "Leads the uprising on foot, with a rifle and a car waiting beside. Fits out buildings, builds slums and barricades. Losing the leader does not end the fight: the Insurgence goes on until it has nothing left."
+    },
+    "militia": {
+      "name": "Militiaman",
+      "desc": "Volunteer with an assault rifle. Cheaper and tougher than any machine soldier, and there are always more of them. Takes cover in buildings and fields."
+    },
+    "gunner": {
+      "name": "Machine Gunner",
+      "desc": "Infantry with a light machine gun: long bursts that sweep infantry and cars, and bounce off armour."
+    },
+    "organizer": {
+      "name": "Organizer",
+      "desc": "Local organizer: fits out neutral and own buildings for the cause (workshops, generators, hangars), builds slums, barricades and nests. Slow, but a house converted costs a fraction of a house built. Like every engineer of the movement, brings wrecks back to life fast and cheap (right-click a wreck, or J and drag a circle)."
+    },
+    "foreman": {
+      "name": "Foreman",
+      "desc": "Experienced builder: faster, and able to fit out the bigger buildings (tier 2 conversions)."
+    },
+    "master_builder": {
+      "name": "Master Builder",
+      "desc": "The best organizer the movement has: the fastest builder, and the only one who can fit out the biggest buildings (tier 3 conversions)."
+    },
+    "rpg": {
+      "name": "RPG Fighter",
+      "desc": "Infantry with a rocket-propelled grenade. One strong shot at armour, then a long reload; best from a window."
+    },
+    "marksman": {
+      "name": "Marksman",
+      "desc": "Patient shooter with a scoped rifle: picks off infantry from far away, and shrugs off the wait for a clear shot."
+    },
+    "manpads": {
+      "name": "MANPADS Gunner",
+      "desc": "Infantry with a shoulder-fired anti-air missile. Six rounds; spent rounds come back for mass."
+    },
+    "mortar_team": {
+      "name": "Mortar Crew",
+      "desc": "Two men and a mortar: lobs shells over walls and hills at what the scouts see. Cannot fire up close; fires only when still."
+    },
+    "quad_pilot": {
+      "name": "Quadcopter Pilot",
+      "desc": "Hobbyist with a scout quadcopter that flies ahead and locks its camera on enemies. A lost quadcopter is replaced after 20 s. Armed only with a pistol."
+    },
+    "fpv_pilot": {
+      "name": "FPV Pilot",
+      "desc": "Wears goggles and flies a kamikaze FPV drone as strong as an anti-tank missile into the nearest target; a new drone is ready 20 s after the last. Armed only with a pistol."
+    },
+    "quadcopter": {
+      "name": "Scout Quadcopter",
+      "desc": "A Quadcopter Pilot's drone. Flies ahead, its camera locks onto enemies, and it keeps clear of known anti-air. Falls when jammed."
+    },
+    "fpv_drone": {
+      "name": "FPV Drone",
+      "desc": "A kamikaze quadcopter flown by an FPV Pilot. Dives into its target with a shaped charge. Falls when jammed."
+    },
+    "sedan": {
+      "name": "Sedan",
+      "desc": "A battered family car. Very fast, carries four infantry (L load, K unload) under no armour at all. The leader starts with one."
+    },
+    "technical": {
+      "name": "Technical",
+      "desc": "Pickup truck with a machine gun on the back. Fast and cheap: hunts infantry and scouts, dies to anything bigger."
+    },
+    "minibus": {
+      "name": "Armored Minibus",
+      "desc": "A city minibus welded over with steel plates: carries ten infantry (L load, K unload). Stops rifles and machine guns, little more."
+    },
+    "atgm_jeep": {
+      "name": "Rocket Jeep",
+      "desc": "Old jeep with a guided anti-tank missile launcher bolted on. One strong guided shot, a long wait for the next."
+    },
+    "flak_pickup": {
+      "name": "Flak Pickup",
+      "desc": "Pickup carrying a quad of old anti-aircraft machine guns. Air only."
+    },
+    "rocket_pickup": {
+      "name": "Rocket Pickup",
+      "desc": "Pickup with a rack of unguided rockets: a ripple of blasts over a wide patch, long range and little accuracy."
+    },
+    "tractor_cannon": {
+      "name": "Tractor Cannon",
+      "desc": "Farm tractor armoured with welded plates and a field gun taken from a museum. The toughest vehicle the movement can make, still no match for a real tank."
+    },
+    "rocket_truck": {
+      "name": "Rocket Truck",
+      "desc": "A flatbed truck with a battery of rocket tubes. Very long range, big blasts, painfully slow reload; needs scouts."
+    },
+    "deltaplane": {
+      "name": "Hang Glider",
+      "desc": "A motorised hang glider. Silent, slow, sees far; unarmed."
+    },
+    "ultralight": {
+      "name": "Ultralight",
+      "desc": "A light plane with a machine gun on the strut: strafes infantry and cars, falls to any anti-air."
+    },
+    "crop_duster": {
+      "name": "Crop Duster",
+      "desc": "Farm biplane with a rack of homemade bombs: slow, fragile, and heavier on the ground than it looks."
+    },
+    "heli": {
+      "name": "Old Helicopter",
+      "desc": "A patched-up transport helicopter that somebody kept running. Carries eight land units (L load, K unload)."
+    },
+    "canoe": {
+      "name": "Canoe",
+      "desc": "Paddled canoe: carries three infantry (L load, K unload) over deep water. Unarmed, quiet and cheap."
+    },
+    "fishing_boat": {
+      "name": "Fishing Boat",
+      "desc": "Fishing boat with a machine gun and an RPG on the deck. Slower than a patrol boat, hits harder against armour."
+    },
+    "shack": {
+      "name": "Shack",
+      "desc": "One-room shack of boards and sheet metal. Anyone can live in it, infantry garrison it and fire from the windows, and an organizer can fit it out as a workshop, generator or the like. Takes ages to put up: finding a house to convert is far cheaper."
+    },
+    "tenement": {
+      "name": "Tenement",
+      "desc": "Crooked two-storey shanty of salvaged panels. Anyone can live in it, infantry garrison it and fire from the windows, and an organizer can fit it out as a workshop, generator or the like. Takes ages to put up: finding a house to convert is far cheaper."
+    },
+    "slum_block": {
+      "name": "Slum Block",
+      "desc": "Block of stacked shacks. Garrisons six, and can be fitted out as a tier 2 factory. Anyone can live in it, infantry garrison it and fire from the windows, and an organizer can fit it out as a workshop, generator or the like. Takes ages to put up: finding a house to convert is far cheaper."
+    },
+    "shanty_hall": {
+      "name": "Shanty Hall",
+      "desc": "A huge hall of corrugated sheets and scaffold. Garrisons eight, and can be fitted out as a tier 3 factory. Anyone can live in it, infantry garrison it and fire from the windows, and an organizer can fit it out as a workshop, generator or the like. Takes ages to put up: finding a house to convert is far cheaper."
+    },
+    "hand_pump": {
+      "name": "Hand Pump",
+      "desc": "Squeezes mass out of a deposit with muscle and scrap. Weak, flimsy and slow to put up."
+    },
+    "boat_dock": {
+      "name": "Boat Dock",
+      "desc": "A few planks and tyres on the shore. Builds canoes and fishing boats; goes on a shoreline."
+    },
+    "monitor_pole": {
+      "name": "Perimeter Monitoring Pole",
+      "desc": "A pole with a bunch of webcams. Cheap and quiet: it has to be seen for a long time before the enemy notices it. Gives real sight, not radar, over a smaller circle than a radar; sight is blocked by trees and buildings like any other. Needs a little energy."
+    },
+    "monitor_mast": {
+      "name": "Perimeter Monitoring Mast",
+      "desc": "A taller mast with more cameras and a solar panel. Cheap and quiet: it has to be seen for a long time before the enemy notices it. Gives real sight, not radar, over a smaller circle than a radar; sight is blocked by trees and buildings like any other. Needs a little energy."
+    },
+    "monitor_array": {
+      "name": "Perimeter Monitoring Array",
+      "desc": "A mast with a ring of cameras, a dish and a car battery. Cheap and quiet: it has to be seen for a long time before the enemy notices it. Gives real sight, not radar, over a smaller circle than a radar; sight is blocked by trees and buildings like any other. Needs a little energy."
+    },
+    "barricade": {
+      "name": "Barricade",
+      "desc": "A wall of tyres, crates and rubble; draw a line with the right mouse button. Shots through it lose 60 % of their damage to it. Infantry of every side take cover behind it. Units can cross it."
+    },
+    "foxhole": {
+      "name": "Foxhole",
+      "desc": "A piece of dug trench; draw a line with the right mouse button. The ground stays dug when it is destroyed. Infantry in it take only part of every hit."
+    },
+    "sniper_roost": {
+      "name": "Sniper Roost",
+      "desc": "A lookout on stilts for two infantry: from its platform they see and use their binoculars 1.8 times as far and fire from up there."
+    },
+    "mg_nest": {
+      "name": "Machine Gun Nest",
+      "desc": "Sandbagged machine gun on a pallet. Shreds infantry and cars, bounces off armour. Cheap and quick."
+    },
+    "aa_nest": {
+      "name": "Flak Nest",
+      "desc": "Four old machine guns pointing at the sky. Air only."
+    },
+    "rpg_nest": {
+      "name": "RPG Nest",
+      "desc": "A firing slit with a stack of rocket grenades. Strong against armour at middle range."
+    },
+    "mortar_pit": {
+      "name": "Mortar Pit",
+      "desc": "Dug-in mortar behind a ring of sandbags. Cannot fire up close."
+    },
+    "ap_ied": {
+      "name": "Anti-Personnel IED",
+      "desc": "Improvised mine, laid only in circles: click for a small field, drag for a bigger one, mouse wheel for the density. Never on radar and hard to spot; infantry stepping on it lose about half their hit points. Vehicles drive over it."
+    },
+    "at_ied": {
+      "name": "Anti-Vehicle IED",
+      "desc": "A shell buried in the road, laid only in circles. Never on radar and hard to spot; a vehicle driving over it is crippled."
+    },
+    "workshop2": {
+      "name": "Workshop",
+      "desc": "Builds land units: militia, cars, and with a bigger building (tier 2, 3) heavier things. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist."
+    },
+    "workshop4": {
+      "name": "Workshop",
+      "desc": "Builds land units: militia, cars, and with a bigger building (tier 2, 3) heavier things. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist."
+    },
+    "workshop6": {
+      "name": "Workshop",
+      "desc": "Builds land units: militia, cars, and with a bigger building (tier 2, 3) heavier things. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist."
+    },
+    "hangar2": {
+      "name": "Hangar",
+      "desc": "Builds aircraft: hang gliders, ultralights, crop dusters and with a big building helicopters. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist."
+    },
+    "hangar4": {
+      "name": "Hangar",
+      "desc": "Builds aircraft: hang gliders, ultralights, crop dusters and with a big building helicopters. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist."
+    },
+    "hangar6": {
+      "name": "Hangar",
+      "desc": "Builds aircraft: hang gliders, ultralights, crop dusters and with a big building helicopters. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist."
+    },
+    "generator1": {
+      "name": "Generator",
+      "desc": "Salvaged engines and car batteries: produces energy. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist."
+    },
+    "generator2": {
+      "name": "Generator",
+      "desc": "Salvaged engines and car batteries: produces energy. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist."
+    },
+    "generator4": {
+      "name": "Generator",
+      "desc": "Salvaged engines and car batteries: produces energy. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist."
+    },
+    "generator6": {
+      "name": "Generator",
+      "desc": "Salvaged engines and car batteries: produces energy. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist."
+    },
+    "recycler1": {
+      "name": "Scrap Recycler",
+      "desc": "Melts scrap and sorts the leftovers of the old world: produces mass out of nothing but a little energy. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist."
+    },
+    "recycler2": {
+      "name": "Scrap Recycler",
+      "desc": "Melts scrap and sorts the leftovers of the old world: produces mass out of nothing but a little energy. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist."
+    },
+    "recycler4": {
+      "name": "Scrap Recycler",
+      "desc": "Melts scrap and sorts the leftovers of the old world: produces mass out of nothing but a little energy. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist."
+    },
+    "recycler6": {
+      "name": "Scrap Recycler",
+      "desc": "Melts scrap and sorts the leftovers of the old world: produces mass out of nothing but a little energy. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist."
+    },
+    "aid_station2": {
+      "name": "Aid Station",
+      "desc": "Volunteers who help with everything: automatically assists every construction, upgrade and repair within its radius. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist."
+    },
+    "aid_station4": {
+      "name": "Aid Station",
+      "desc": "Volunteers who help with everything: automatically assists every construction, upgrade and repair within its radius. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist."
+    },
+    "bomb_truck": {
+      "name": "Bomb Truck",
+      "desc": "A remote-controlled delivery van packed with explosives and driven by wire from afar. Give it a ground target (an Attack order): it races there and blows itself up with a huge blast. Fast, fragile, one use; a long way from Coalition's missiles, but just as final."
+    },
+    "workshop2_t2": {
+      "name": "Workshop 2",
+      "desc": "Builds land units: militia, cars, and with a bigger building (tier 2, 3) heavier things. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist."
+    },
+    "workshop2_t3": {
+      "name": "Workshop 3",
+      "desc": "Builds land units: militia, cars, and with a bigger building (tier 2, 3) heavier things. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist."
+    },
+    "workshop4_t3": {
+      "name": "Workshop 3",
+      "desc": "Builds land units: militia, cars, and with a bigger building (tier 2, 3) heavier things. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist."
+    },
+    "hangar2_t2": {
+      "name": "Hangar 2",
+      "desc": "Builds aircraft: hang gliders, ultralights, crop dusters and with a big building helicopters. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist."
+    },
+    "hangar2_t3": {
+      "name": "Hangar 3",
+      "desc": "Builds aircraft: hang gliders, ultralights, crop dusters and with a big building helicopters. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist."
+    },
+    "hangar4_t3": {
+      "name": "Hangar 3",
+      "desc": "Builds aircraft: hang gliders, ultralights, crop dusters and with a big building helicopters. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist."
     }
   },
   "weapons": {
@@ -1202,7 +1483,29 @@
     "twin_heavy_machine_gun": "Twin Heavy Machine Gun",
     "30_mm_autocannon": "30 mm Autocannon",
     "shaped_charge": "Shaped Charge",
-    "cruise_warhead": "Cruise Warhead"
+    "cruise_warhead": "Cruise Warhead",
+    "leader_s_carbine": "Leader's Carbine",
+    "assault_rifle": "Assault Rifle",
+    "light_machine_gun": "Light Machine Gun",
+    "rpg": "RPG",
+    "scoped_rifle": "Scoped Rifle",
+    "improvised_charge": "Improvised Charge",
+    "pickup_machine_gun": "Pickup Machine Gun",
+    "guided_missile_launcher": "Guided Missile Launcher",
+    "quad_machine_gun_air": "Quad Machine Gun (Air)",
+    "rocket_rack": "Rocket Rack",
+    "field_gun": "Field Gun",
+    "hull_machine_gun": "Hull Machine Gun",
+    "rocket_battery": "Rocket Battery",
+    "strut_machine_gun": "Strut Machine Gun",
+    "homemade_bombs": "Homemade Bombs",
+    "deck_machine_gun": "Deck Machine Gun",
+    "deck_rpg": "Deck RPG",
+    "nest_machine_gun": "Nest Machine Gun",
+    "flak_machine_guns": "Flak Machine Guns",
+    "heavy_rpg": "Heavy RPG",
+    "pit_mortar": "Pit Mortar",
+    "truck_bomb": "Truck Bomb"
   },
   "terrain": {
     "grass": "Grass",
@@ -1624,6 +1927,12 @@
     "build_station_tip": "Immobile builder that assists anything in range on its own.",
     "build_scavenger": "Scavenger",
     "build_scavenger_tip": "Cannot build or assist; reclaims wrecks and revives them as its owner's units.",
+    "build_revive": "Revives wrecks",
+    "build_revive_tip": "A builder that also revives wrecks as working units (right-click a wreck), while still building.",
+    "build_revive_speed": "Revive speed",
+    "build_revive_speed_tip": "Multiplies its work on a revival site (1 = as fast as it builds).",
+    "build_revive_bonus": "Revive head start",
+    "build_revive_bonus_tip": "Share of the unit counted as built before any work, on top of what the wreck holds: the higher, the cheaper and quicker the revival (0 to 0.9).",
     "binoculars_range": "Range",
     "binoculars_range_tip": "How far it sees inside the cone (hills, trees and rocks still block it).",
     "binoculars_angle": "Cone width (deg)",
