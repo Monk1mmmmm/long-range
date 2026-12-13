@@ -8,6 +8,7 @@ use crate::sim::Command;
 use bevy::prelude::*;
 
 pub mod brain;
+pub mod insurgent;
 
 /// The AI types a lobby slot can hold. `Simple` is the original build-and-wave AI; the others
 /// run on the zone engine in `brain.rs` and differ in how they use it.
@@ -23,7 +24,16 @@ pub enum AiKind {
     Adaptive,
     Rusher,
     Turtle,
+    /// Insurgence: a net of small cells fitted into the town, local hunting.
+    Cells,
+    /// Insurgence: isolated hideouts, ambushes from far out, revival of what falls.
+    Partisans,
+    /// Insurgence: fast raiders and bomb trucks after the enemy's tech.
+    Saboteurs,
 }
+
+/// The AI types of the Insurgence (their own lobby entries; they play only that faction).
+pub const INSURGENT_KINDS: [AiKind; 3] = [AiKind::Cells, AiKind::Partisans, AiKind::Saboteurs];
 
 /// In the order the lobby cycles through them.
 pub const AI_KINDS: [AiKind; 6] = [AiKind::Zones, AiKind::Overseer, AiKind::Adaptive, AiKind::Rusher, AiKind::Turtle, AiKind::Simple];
@@ -33,7 +43,7 @@ impl AiKind {
         self as u8
     }
     pub fn from_id(id: u8) -> AiKind {
-        AI_KINDS.iter().copied().find(|k| k.id() == id).unwrap_or(AiKind::Simple)
+        AI_KINDS.iter().chain(INSURGENT_KINDS.iter()).copied().find(|k| k.id() == id).unwrap_or(AiKind::Simple)
     }
     /// Short name: player names, `LR_AI`.
     pub fn name(self) -> &'static str {
@@ -44,6 +54,9 @@ impl AiKind {
             AiKind::Adaptive => "Adaptive",
             AiKind::Rusher => "Rusher",
             AiKind::Turtle => "Turtle",
+            AiKind::Cells => "Cells",
+            AiKind::Partisans => "Partisans",
+            AiKind::Saboteurs => "Saboteurs",
         }
     }
     pub fn desc(self) -> &'static str {
@@ -54,10 +67,17 @@ impl AiKind {
             AiKind::Adaptive => "expands wide, raids extractors, builds what counters your army (after RNG)",
             AiKind::Rusher => "many factories, cheap units, early and constant attacks",
             AiKind::Turtle => "turrets, radar and long range guns; techs up and attacks late",
+            AiKind::Cells => "Insurgence only: a net of small cells fitted into the town, hunts enemy engineers and tech close to home, revives what falls",
+            AiKind::Partisans => "Insurgence only: hideouts of slums in lonely corners, ambushes from far out, many revived enemy machines",
+            AiKind::Saboteurs => "Insurgence only: fast raiders, bomb trucks and drones go after the enemy's factories, radars and extractors",
         }
     }
     pub fn parse(s: &str) -> Option<AiKind> {
-        AI_KINDS.iter().copied().find(|k| k.name().eq_ignore_ascii_case(s.trim()))
+        AI_KINDS.iter().chain(INSURGENT_KINDS.iter()).copied().find(|k| k.name().eq_ignore_ascii_case(s.trim()))
+    }
+    /// One of the Insurgence AIs (`insurgent.rs`).
+    pub fn insurgent(self) -> bool {
+        INSURGENT_KINDS.contains(&self)
     }
     pub fn next(self) -> Option<AiKind> {
         let k = AI_KINDS.iter().position(|x| *x == self).unwrap_or(0);
@@ -73,6 +93,7 @@ pub struct Ai {
     wave: u32,
     rng: Rng,
     brain: brain::Brain,
+    cells: insurgent::State,
     tries: Tries,
 }
 
@@ -81,11 +102,11 @@ impl Ai {
         Ai::with_kind(player, seed, AiKind::Simple)
     }
     pub fn with_kind(player: u8, seed: u64, kind: AiKind) -> Ai {
-        Ai { player, kind, reclaim: true, wave: 0, rng: Rng(seed.wrapping_mul(31).wrapping_add(player as u64 * 7919) | 1), brain: Default::default(), tries: Default::default() }
+        Ai { player, kind, reclaim: true, wave: 0, rng: Rng(seed.wrapping_mul(31).wrapping_add(player as u64 * 7919) | 1), brain: Default::default(), cells: Default::default(), tries: Default::default() }
     }
     /// What the AI is up to (for the self-test's report).
     pub fn debug(&self) -> String {
-        if self.kind == AiKind::Simple { format!("wave {}", self.wave) } else { self.brain.debug() }
+        if self.kind == AiKind::Simple { format!("wave {}", self.wave) } else if self.kind.insurgent() { self.cells.debug() } else { self.brain.debug() }
     }
 }
 
@@ -319,6 +340,12 @@ pub fn ai_system(
                 })
                 .collect();
             mine.sort_by_key(|m| m.id);
+            if ai.kind.insurgent() {
+                let cx = Ctx { census: &census, defs: &defs, map: &map, nav: &nav, game: &game, features: &features, wrecks: &wrecks };
+                insurgent::run(&mut ai.cells, &mut ai.rng, ai.kind, me, &cx, &mine, &mut out);
+                queue.0.extend(out.into_iter().map(|c| (me, c)));
+                continue;
+            }
             // Units just out of a factory still on its rally orders: only land fighters keep them (a
             // transport assisting the factory may carry them); engineers, scavengers, transports and
             // aircraft are stopped, so the brain finds them idle as before factories had rally orders.

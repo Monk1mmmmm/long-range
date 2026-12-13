@@ -1556,7 +1556,13 @@
     "rusher": "Rusher",
     "rusher_desc": "many factories, cheap units, early and constant attacks",
     "turtle": "Turtle",
-    "turtle_desc": "turrets, radar and long range guns; techs up and attacks late"
+    "turtle_desc": "turrets, radar and long range guns; techs up and attacks late",
+    "cells": "Cells",
+    "cells_desc": "Insurgence only: a net of small cells fitted into the town, hunts enemy engineers and tech close to home, revives what falls",
+    "partisans": "Partisans",
+    "partisans_desc": "Insurgence only: hideouts of slums in lonely corners, ambushes from far out, many revived enemy machines",
+    "saboteurs": "Saboteurs",
+    "saboteurs_desc": "Insurgence only: fast raiders, bomb trucks and drones go after the enemy's factories, radars and extractors"
   },
   "preset_editor": {
     "saved": "Saved preset '{}'.",
