@@ -38,13 +38,17 @@ def to_icon(path):
 
 def main():
     args = sys.argv[1:]
-    d = json.load(open(os.path.join(ROOT, "assets/data/factions/coalition.json")))
-    units = d["units"] if isinstance(d, dict) else d
+    units = []
+    for f in ("coalition", "insurgence"):
+        path = os.path.join(ROOT, f"assets/data/factions/{f}.json")
+        if os.path.exists(path):
+            d = json.load(open(path))
+            units += d["units"] if isinstance(d, dict) else d
     own = {u["id"] for u in units}
     todo = []
     for u in units:
         p = u.get("portrait")
-        mine = p == f"icons/units/{u['id']}.png"
+        mine = p == f"icons/units/{u['id']}.png" or not p or u.get("convert")  # (fittings have no model: tools/gen_insurgence_icons.py)
         if args and not args[0].startswith("--"):
             if u["id"] in args:
                 todo.append(u)
@@ -71,4 +75,5 @@ def main():
         print(u["id"], "<-", name)
 
 
-main()
+if __name__ == "__main__":
+    main()

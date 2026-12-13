@@ -14,6 +14,12 @@ def setup(size):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
     sc.render.engine = "BLENDER_WORKBENCH"
+    if os.environ.get("LR_CYCLES"):
+        # Where there is no OpenGL (headless servers): Cycles on the CPU with a sun and a bright sky.
+        sc.render.engine = "CYCLES"
+        sc.cycles.device = "CPU"
+        sc.cycles.samples = int(os.environ.get("LR_CYCLES"))
+        sc.cycles.use_denoising = False
     sc.display.shading.light = "STUDIO"
     sc.display.shading.color_type = "TEXTURE"
     sc.display.shading.show_shadows = True
@@ -22,6 +28,16 @@ def setup(size):
     sc.render.film_transparent = False
     sc.view_settings.view_transform = "Standard"
     sc.world = bpy.data.worlds.new("w")
+    if os.environ.get("LR_CYCLES"):
+        sc.world.use_nodes = True
+        bg = sc.world.node_tree.nodes["Background"]
+        bg.inputs["Color"].default_value = (0.62, 0.68, 0.76, 1)
+        bg.inputs["Strength"].default_value = 0.9
+        sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
+        sun.data.energy = 3.0
+        sun.rotation_euler = (math.radians(50), 0, math.radians(35))
+        sc.collection.objects.link(sun)
+        sc.view_settings.view_transform = "Standard"
     sc.display.shading.background_type = "VIEWPORT" if False else "THEME"
     return sc
 
