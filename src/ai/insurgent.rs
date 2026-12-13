@@ -161,6 +161,8 @@ pub struct State {
     note: String,
     rejs: String,
     recon_next: u32,
+    /// Build orders being watched for progress: builder -> (build position, tick first seen).
+    jobs: BTreeMap<u32, (V2, u32)>,
 }
 
 impl State {
@@ -256,6 +258,7 @@ fn same(cur: Option<Order>, n: usize, o: Order) -> bool {
         (Some(Order::Load(a)), Order::Load(b)) => a == b,
         (Some(Order::Build { def: a, pos: p }), Order::Build { def: b, pos: q }) => a == b && p.dist(q) < 1.0,
         (Some(Order::AttackGround { pos: a, .. }), Order::AttackGround { pos: b, .. }) => a.dist(b) < 2.0,
+        (Some(Order::ReclaimArea { pos: a, .. }), Order::ReclaimArea { pos: b, .. }) => a.dist(b) < 12.0,
         _ => false,
     }
 }
@@ -395,16 +398,34 @@ fn economy(st: &mut State, rng: &mut Rng, w: &W, o: &mut Orders, busy: &mut Vec<
     let rec = count_group(w, "recycler");
     let aid = count_group(w, "aid_station");
     let ws_want = ((1.0 + minutes * 0.5) as usize + usize::from(p.mass > p.max_mass * 0.8)).min(w.pf.workshops + 3);
+    // Energy: units cost about eight times their mass in energy, so every mass a second we can make wants some
+    // eight energy a second besides the upkeep of the recyclers and pumps (stalling slows everything).
+    let (mut make_m, mut make_e, mut upkeep) = (0.0f32, 0.0f32, 0.0f32);
+    for m in w.mine.iter() {
+        let d = w.d(m.def);
+        make_m += d.eco.mass;
+        make_e += d.eco.energy;
+        upkeep += d.eco.upkeep;
+    }
+    for (d, _) in w.mine.iter().flat_map(|m| m.builds.iter()) {
+        make_e += w.d(*d).eco.energy;
+    }
+    let stall = p.power < 0.95 || (p.energy < p.max_energy * 0.2 && p.income_e < p.spend_e);
+    let e_short = make_e < make_m * 7.0 + upkeep;
     // What to fit out next, most needed first.
     let mut needs: Vec<&str> = vec![];
     if ws == 0 {
         needs.push("workshop");
     }
-    if gen < 1 + ws / 2 + rec / 3 {
+    if stall || (e_short && gen < 1 + ws / 2 + rec / 3) {
         needs.push("generator");
     }
+    needs.push(PUMP);
     if rec < 1 + ws {
         needs.push("recycler");
+    }
+    if e_short {
+        needs.push("generator");
     }
     if ws < ws_want {
         needs.push("workshop");
@@ -415,9 +436,6 @@ fn economy(st: &mut State, rng: &mut Rng, w: &W, o: &mut Orders, busy: &mut Vec<
     if aid < ws / 3 && minutes > 4.0 {
         needs.push("aid_station");
     }
-    if p.power < 0.8 || (gen < 2 + ws && p.income_e - p.spend_e < 20.0) {
-        needs.push("generator");
-    }
     // The fitted buildings already ours, for spacing.
     let fitted: Vec<(V2, String)> = w.mine.iter().filter(|m| is_fitted(w.d(m.def))).map(|m| (m.pos, w.d(m.def).convert.as_ref().map(|c| c.group.clone()).unwrap_or_default())).collect();
     let all_own: Vec<V2> = w.mine.iter().filter(|m| w.d(m.def).is_structure()).map(|m| m.pos).collect();
@@ -427,20 +445,48 @@ fn economy(st: &mut State, rng: &mut Rng, w: &W, o: &mut Orders, busy: &mut Vec<
     let mut used: Vec<u32> = vec![];
     let mut need_i = 0;
     let mut no_ws_spot = false;
+    // Deposits taken (by anyone) or about to be.
+    let mut claimed: Vec<V2> = cx.census.list.iter().filter(|c| c.hp > 0.0 && cx.defs.get(c.def).needs_deposit).map(|c| c.pos).collect();
+    claimed.extend(w.mine.iter().flat_map(|m| m.builds.iter()).filter(|(d, _)| w.d(*d).needs_deposit).map(|x| x.1));
+    let home = p.start;
     for b in &builders {
-        // Idle only (a builder with a job keeps it), except that a leader with armed enemies close to him runs.
+        // Idle only (a builder with a job keeps it, reclaiming is no job), except that a builder with armed enemies
+        // close to him runs; the leader (his death unmasks the whole side and takes the energy store) sooner.
         let df = w.d(b.def);
-        let danger = foes_near(st, w, b.pos, 45.0, 200);
-        if danger > 10.0 {
-            let away = flee_dir(st, w, b.pos);
+        let is_leader = leader(w, b);
+        let danger = foes_near(st, w, b.pos, if is_leader { 70.0 } else { 45.0 }, 200);
+        if danger > if is_leader { 0.0 } else { 10.0 } {
+            let away = if is_leader && b.pos.dist(home) > 30.0 { (home - b.pos).norm() } else { flee_dir(st, w, b.pos) };
             o.give(b, Order::Move(cx.map.clamp(b.pos + away * 40.0)));
             busy.push(b.id);
             continue;
         }
-        if b.order.is_some() {
+        // The leader stays at home: a job far out he drops and walks back.
+        let leash = extent * 0.2;
+        if is_leader && b.pos.dist(home) > leash + 20.0 && !matches!(b.order, Some(Order::Move(_))) {
+            o.give(b, Order::Move(home));
             continue;
         }
-        if let Some(s) = sites.iter().filter(|s| !claimed_sites.contains(&s.id) || sites.len() == 1).min_by(|a, c| a.pos.dist(b.pos).partial_cmp(&c.pos.dist(b.pos)).unwrap()) {
+        // A build that never starts (the spot cannot be reached or built on) is given up after half a minute.
+        let mut stuck = false;
+        if let Some(Order::Build { pos, .. }) = b.order {
+            let site = cx.census.list.iter().any(|c| c.owner == w.me && c.structure && c.pos.dist(pos) < 3.0 && !c.done);
+            let e = st.jobs.entry(b.id).or_insert((pos, tick));
+            if e.0.dist(pos) > 0.5 || site {
+                *e = (pos, tick);
+            } else if tick > e.1 + 300 {
+                st.bad.push((pos, tick + 9000));
+                st.jobs.remove(&b.id);
+                stuck = true;
+            }
+        } else {
+            st.jobs.remove(&b.id);
+        }
+        if b.order.is_some() && !matches!(b.order, Some(Order::ReclaimArea { .. })) && !stuck {
+            continue;
+        }
+        let far_ok = |q: V2| !is_leader || q.dist(home) < leash;
+        if let Some(s) = sites.iter().filter(|s| (!claimed_sites.contains(&s.id) || sites.len() == 1) && far_ok(s.pos)).min_by(|a, c| a.pos.dist(b.pos).partial_cmp(&c.pos.dist(b.pos)).unwrap()) {
             if s.pos.dist(b.pos) < 40.0 && claimed_sites.iter().filter(|x| **x == s.id).count() < 2 {
                 claimed_sites.push(s.id);
                 o.give(b, Order::Assist(s.id));
@@ -459,6 +505,24 @@ fn economy(st: &mut State, rng: &mut Rng, w: &W, o: &mut Orders, busy: &mut Vec<
         let tier = df.build.as_ref().map_or(1, |x| x.tier);
         let mut chosen: Option<(DefId, (f32, u32, V2))> = None;
         for group in order {
+        if group == PUMP {
+            // Hand pumps on free deposits out of the enemy's way: the cheapest mass there is.
+            let Some(&bd) = df.builds.iter().find(|d| w.d(**d).needs_deposit) else { continue };
+            let pick = cx
+                .map
+                .deposits
+                .iter()
+                .copied()
+                .filter(|q| !claimed.iter().any(|c| c.dist(*q) < 1.5) && q.dist(b.pos) < 150.0 && far_ok(*q) && can_place(cx.defs, cx.map, &cx.nav.occ, bd, *q))
+                .filter(|q| starts.iter().all(|s| s.dist(*q) > extent * 0.25) && foes_near(st, w, *q, 55.0, 600) == 0.0 && !st.bad.iter().any(|x| x.0.dist(*q) < 8.0))
+                .min_by(|a, c| a.dist(b.pos).total_cmp(&c.dist(b.pos)));
+            if let Some(q) = pick {
+                claimed.push(q);
+                chosen = Some((bd, (0.0, 0, q)));
+                break;
+            }
+            continue;
+        }
         let Some(&bd) = df.builds.iter().find(|d| w.d(**d).convert.as_ref().is_some_and(|c| c.group == group)) else { continue };
         // The candidates: neutral buildings and own empty garrisons, nearest and best spread first.
         let mut best: Option<(f32, u32, V2)> = None;
@@ -467,7 +531,7 @@ fn economy(st: &mut State, rng: &mut Rng, w: &W, o: &mut Orders, busy: &mut Vec<
         let mut cands: Vec<(u32, V2, DefId)> = st.towns.iter().map(|(id, (p, d))| (*id, *p, *d)).collect();
         cands.extend(cx.census.list.iter().filter(|c| own_garrison(c)).map(|c| (c.id, c.pos, c.def)));
         for (id, pos, def) in cands {
-            if used.contains(&id) || st.fits.get(&id).is_some_and(|f| f.0 != b.id) {
+            if used.contains(&id) || st.fits.get(&id).is_some_and(|f| f.0 != b.id) || st.bad.iter().any(|x| x.0.dist(pos) < 3.0) {
                 continue;
             }
             let Some(c) = cx.census.get(id) else { rej[5] += 1; continue };
@@ -489,6 +553,10 @@ fn economy(st: &mut State, rng: &mut Rng, w: &W, o: &mut Orders, busy: &mut Vec<
             // Never beside known enemies.
             if foes_near(st, w, pos, 55.0, 600) > 0.0 {
                 rej[3] += 1;
+                continue;
+            }
+            if !far_ok(pos) {
+                rej[4] += 1;
                 continue;
             }
             let dist = pos.dist(b.pos);
@@ -523,22 +591,48 @@ fn economy(st: &mut State, rng: &mut Rng, w: &W, o: &mut Orders, busy: &mut Vec<
             chosen = Some((bd, x));
             break;
         }
+        // No building to put a generator in: a scrap generator in the open, beside a fitted building of ours (or the
+        // builder), out of the enemy's way.
+        if group == "generator" {
+            let free = df.builds.iter().copied().find(|d| {
+                let d = w.d(*d);
+                d.is_structure() && d.convert.is_none() && !d.needs_deposit && d.eco.energy > 0.0 && d.build.is_none()
+            });
+            if let Some(sg) = free {
+                let near = fitted.iter().map(|f| f.0).filter(|q| far_ok(*q) && q.dist(b.pos) < 90.0).min_by(|a, c| a.dist(b.pos).total_cmp(&c.dist(b.pos))).unwrap_or(b.pos);
+                let spot = find_spot_where(rng, cx.defs, cx.map, &cx.nav.occ, sg, near + V2::from_angle((b.id % 8) as f32 * 0.8) * 6.0, |_| true);
+                if let Some(q) = spot.filter(|q| far_ok(*q) && foes_near(st, w, *q, 55.0, 600) == 0.0 && starts.iter().all(|s| s.dist(*q) > extent * 0.25)) {
+                    chosen = Some((sg, (0.0, 0, q)));
+                    break;
+                }
+            }
+        }
         st.rejs = format!("rej {:?} group {group} bd {}", rej, w.d(bd).id);
         if group == "workshop" {
             no_ws_spot = true;
+            // No workshop at all and nothing to fit out: raising one comes before anything else.
+            if ws == 0 && !w.mine.iter().any(|m| m.uc || !m.builds.is_empty()) {
+                break;
+            }
         }
         }
         match chosen {
             Some((bd, (_, id, pos))) => {
                 o.give(b, Order::Build { def: bd, pos });
-                st.fits.insert(id, (b.id, tick));
-                used.push(id);
+                if id != 0 {
+                    st.fits.insert(id, (b.id, tick));
+                    used.push(id);
+                }
                 st.stats[0] += 1;
                 need_i += 1;
             }
             None => {
-                // Nothing to fit out in reach: raise a hideout, right here.
-                found_hideout(st, rng, w, o, b, true);
+                // Nothing to fit out in reach: raise a hideout, right here (not the leader far from home), else
+                // gather what lies about.
+                if far_ok(b.pos) && found_hideout(st, rng, w, o, b, true) {
+                    continue;
+                }
+                reclaim(st, w, o, b, stall || p.energy < p.max_energy * 0.5);
             }
         }
     }
@@ -548,6 +642,19 @@ fn economy(st: &mut State, rng: &mut Rng, w: &W, o: &mut Orders, busy: &mut Vec<
             found_hideout(st, rng, w, o, b, true);
         }
     }
+    if debug(w.me) && tick % 300 == 0 {
+        for b in &builders {
+            let what = match b.order {
+                Some(Order::Build { def, pos }) => {
+                    let mut t = format!("{} ->", w.d(def).id);
+                    cx.census.near(pos, 4.0, |c| t += &format!(" {}#{} owner {} fp {} done {} riders {}", cx.defs.get(c.def).id, c.id, c.owner, cx.defs.get(c.def).footprint, c.done, cx.census.riders(c.id).count()));
+                    t
+                }
+                _ => String::new(),
+            };
+            eprintln!("t{tick} builder {} {} at {:?} hp {:.2} order {:?} ({}) {what}", b.id, w.d(b.def).id, b.pos, b.hp, b.order, b.orders);
+        }
+    }
     st.note = format!("towns {} builders {} needs {:?} ws {ws} gen {gen} rec {rec} {}", st.towns.len(), builders.len(), needs, st.rejs);
     // Isolated hideouts for the types that like them, once the first workshop stands.
     if w.pf.hideouts > st.hideouts.len() && ws >= 1 && minutes > 1.5 + st.hideouts.len() as f32 * 3.0 {
@@ -555,6 +662,48 @@ fn economy(st: &mut State, rng: &mut Rng, w: &W, o: &mut Orders, busy: &mut Vec<
         if let Some(b) = builders.iter().find(|b| b.order.is_none() && !busy.contains(&b.id) && o.now.get(&b.id).is_none() && !leader(b)) {
             found_hideout(st, rng, w, o, b, false);
         }
+    }
+}
+
+/// The side's leader (`Faction::commander`).
+fn leader(w: &W, m: &Mine) -> bool {
+    w.cx.defs.factions.iter().any(|f| f.commander == Some(m.def))
+}
+
+/// Pseudo group for hand pumps in the fit-out list.
+const PUMP: &str = "pump";
+
+/// Nothing to build: reclaim a safe wreck, else trees when energy is wanted or rocks when mass is.
+fn reclaim(st: &State, w: &W, o: &mut Orders, b: &Mine, want_e: bool) {
+    let cx = w.cx;
+    let p = w.p();
+    let want_m = p.mass < p.max_mass * 0.8;
+    let safe = |q: V2| foes_near(st, w, q, 50.0, 300) == 0.0;
+    let mut pile: Option<(f32, V2)> = None;
+    if want_m {
+        for r in cx.wrecks.0.iter().filter(|r| r.2 >= 10.0 && r.1.dist(b.pos) < 70.0) {
+            let d = r.1.dist(b.pos);
+            if pile.map_or(true, |q| d < q.0) && safe(r.1) {
+                pile = Some((d, r.1));
+            }
+        }
+    }
+    if pile.is_none() && (want_m || want_e) {
+        cx.features.near(b.pos, 45.0, |_, f| {
+            let Some(fd) = cx.defs.rules.features.get(f.def as usize) else { return };
+            let useful = (want_m && fd.mass >= 5.0) || (want_e && fd.energy >= 5.0);
+            let d = f.pos.dist(b.pos);
+            if useful && pile.map_or(true, |q| d < q.0) {
+                pile = Some((d, f.pos));
+            }
+        });
+        if pile.is_some_and(|q| !safe(q.1)) {
+            pile = None;
+        }
+    }
+    match pile {
+        Some((_, at)) => o.give(b, Order::ReclaimArea { pos: at, radius: 10.0 }),
+        None => {}
     }
 }
 
@@ -572,13 +721,13 @@ fn flee_dir(st: &State, w: &W, p: V2) -> V2 {
 
 /// Tenements (the cheapest garrison building of a size a workshop fits that the builder can raise) in a lonely corner of the map; once standing they
 /// are fitted out like any building of ours.
-fn found_hideout(st: &mut State, rng: &mut Rng, w: &W, o: &mut Orders, b: &Mine, near: bool) {
+fn found_hideout(st: &mut State, rng: &mut Rng, w: &W, o: &mut Orders, b: &Mine, near: bool) -> bool {
     let (cx, tick) = (w.cx, w.tick);
     let df = w.d(b.def);
-    let Some(shack) = df.builds.iter().copied().filter(|d| w.d(*d).is_garrison() && w.d(*d).convert.is_none() && !w.d(*d).is_fieldwork() && w.d(*d).footprint >= 2).min_by(|a, c| w.d(*a).cost.mass.partial_cmp(&w.d(*c).cost.mass).unwrap()) else { return };
+    let Some(shack) = df.builds.iter().copied().filter(|d| w.d(*d).is_garrison() && w.d(*d).convert.is_none() && !w.d(*d).is_fieldwork() && w.d(*d).footprint >= 2).min_by(|a, c| w.d(*a).cost.mass.partial_cmp(&w.d(*c).cost.mass).unwrap()) else { return false };
     // Not twice in a row within a minute and a half.
     if st.hideouts.last().is_some_and(|h| tick < h.1 + 900) || (near && st.hideouts.len() > 12) {
-        return;
+        return false;
     }
     let starts = enemy_starts(w);
     let extent = cx.map.extent();
@@ -601,7 +750,7 @@ fn found_hideout(st: &mut State, rng: &mut Rng, w: &W, o: &mut Orders, b: &Mine,
             best = Some((score, spot));
         }
     }
-    let Some((_, spot)) = best else { return };
+    let Some((_, spot)) = best else { return false };
     // One or two round the spot (queued), one builder; others help as they come idle.
     let mut first = true;
     for k in 0..if near { 1 } else { 2 } {
@@ -619,6 +768,7 @@ fn found_hideout(st: &mut State, rng: &mut Rng, w: &W, o: &mut Orders, b: &Mine,
         st.bad.push((spot, tick + 2400));
         st.stats[5] += 1;
     }
+    !first
 }
 
 fn defs_step(cx: &Ctx, d: DefId) -> f32 {
@@ -629,7 +779,6 @@ fn defs_step(cx: &Ctx, d: DefId) -> f32 {
 
 fn production(st: &mut State, w: &W, o: &mut Orders) {
     let p = w.p();
-    let cx = w.cx;
     let minutes = w.tick as f32 / 600.0;
     let builders = w.mine.iter().filter(|m| is_builder(w.d(m.def)) && !w.d(m.def).is_structure()).count()
         + w.mine.iter().flat_map(|m| m.fq).sum::<usize>().min(0);
@@ -648,7 +797,8 @@ fn production(st: &mut State, w: &W, o: &mut Orders) {
             inf += m;
         }
     }
-    let (armor, inf, air) = if total > 1.0 { (armor / total, inf / total, air / total) } else { (0.3, 0.5, 0.0) };
+    let air = if total > 1.0 { air / total } else { 0.0 };
+    let _ = (armor, inf);
     let targets_for_trucks = st.memory.values().filter(|f| f.structure && st.info[f.def as usize].mass >= 60.0).count();
     let queued_builders: usize = w.mine.iter().filter(|m| m.fq.is_some()).count();
     let _ = queued_builders;
@@ -804,11 +954,12 @@ fn salvage(st: &mut State, w: &W, o: &mut Orders, busy: &mut Vec<u32>) {
             busy.push(b.id);
             continue;
         }
-        if b.order.is_some() && !matches!(b.order, Some(Order::Assist(_))) {
+        if b.order.is_some() && !matches!(b.order, Some(Order::Assist(_)) | Some(Order::ReclaimArea { .. })) {
             continue;
         }
         // The best wreck for this one: value over distance, within reach of a walk.
-        let pick = rows.iter().filter(|r| !st.revs.contains_key(&r.1)).map(|r| (r.0 / (60.0 + r.2.dist(b.pos)), r)).filter(|(_, r)| r.2.dist(b.pos) < 160.0).max_by(|a, c| a.0.partial_cmp(&c.0).unwrap());
+        let lead = leader(w, b);
+        let pick = rows.iter().filter(|r| !st.revs.contains_key(&r.1) && (!lead || r.2.dist(p.start) < cx.map.extent() * 0.2)).map(|r| (r.0 / (60.0 + r.2.dist(b.pos)), r)).filter(|(_, r)| r.2.dist(b.pos) < 160.0).max_by(|a, c| a.0.partial_cmp(&c.0).unwrap());
         let Some((s, r)) = pick else { continue };
         // Over quota only for what is worth it (a tank).
         let over = active + taken >= quota;
