@@ -303,7 +303,7 @@ def conv(group, id_base, texts, variants, icon, **common):
     """variants: {footprint: (tier, hp, (mass, energy, time), extra)}; the first one is what a builder's menu lists."""
     for fp, (tier, hp, cost, extra) in variants.items():
         f = dict(tier=tier, hp=hp, armor="Structure", cost={"mass": cost[0], "energy": cost[1], "time": cost[2]}, size=[fp * 2.0, 3.0, fp * 2.0], footprint=fp, convert={"group": group}, covert=True,
-                 built_by="convert", vision=extra.pop("vision", 18), icon={"shape": icon[0], "glyphs": icon[1] + extra.pop("glyphs", [])}, wreck=True)
+                 transport={"capacity": CAP[fp]}, built_by="convert", vision=extra.pop("vision", 18), icon={"shape": icon[0], "glyphs": icon[1] + extra.pop("glyphs", [])}, wreck=True)
         f.update(common)
         f.update(extra)
         if "portrait" not in f:
@@ -317,8 +317,8 @@ def conv(group, id_base, texts, variants, icon, **common):
         UNITS.append(u)
 
 
-FIT = " Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. The building must be empty, and nobody can garrison it once fitted out; engineers assist it with a right-click."
-FIT_UK = " Облаштовується в нейтральній чи власній будівлі: зовні лишається тією самою будівлею (для всіх інших це звичайна зайнята нейтральна будівля), сама по собі не обстрілюється. Розмір будівлі визначає версію. Будівля має бути порожньою, а після облаштування в ній не можна розміщувати війська; інженери допомагають їй правим клацанням."
+FIT = " Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist."
+FIT_UK = " Облаштовується в нейтральній чи власній будівлі: зовні лишається тією самою будівлею (для всіх інших це звичайна зайнята нейтральна будівля), сама по собі не обстрілюється. Розмір будівлі визначає версію. Піхота може займати її як будь-яку будівлю, але інженери ніколи не заходять самі по собі: правий клік по ній означає допомогу."
 conv("workshop", "workshop", ("Workshop", "Майстерня", "Builds land units: militia, cars, and with a bigger building (tier 2, 3) heavier things." + FIT, "Будує наземні одиниці: ополченців, машини, а у більшій будівлі (2, 3 рівень) - важчі." + FIT_UK),
      {2: (1, 600, (25, 200, 150), {}), 4: (2, 1500, (70, 600, 300), {}), 6: (3, 2600, (140, 1200, 500), {})}, ("factory", ["land"]), eco={"store_mass": 60}, **{})
 for u in UNITS[-3:]:

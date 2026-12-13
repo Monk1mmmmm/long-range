@@ -721,7 +721,8 @@ impl Frame<'_> {
             } else if s.contact == Contact::Visible {
                 let sd = s.def.map(|d| self.d(d));
                 // A transport: units that can ride get in. A unit, with transports selected: they fetch it.
-                let riders: Vec<u32> = units.iter().filter(|u| sd.map_or(false, |hd| rides_in(self.d(u.def), hd))).map(|u| u.id).collect();
+                // An engineer never walks into a fitted-out building by a right-click (that assists it); Load mode still sends it in.
+                let riders: Vec<u32> = units.iter().filter(|u| sd.map_or(false, |hd| rides_in(self.d(u.def), hd) && !(hd.covert && (self.d(u.def).is_engineer() || self.d(u.def).can_assist())))).map(|u| u.id).collect();
                 let carriers: Vec<u32> = units.iter().filter(|u| self.d(u.def).transport.is_some() && !self.d(u.def).is_structure() && u.id != s.id && sd.map_or(true, |d| fits(self.d(u.def), d))).map(|u| u.id).collect();
                 if sd.map_or(false, |d| d.transport.is_some()) && !riders.is_empty() {
                     return Context::Load(riders, s.id);

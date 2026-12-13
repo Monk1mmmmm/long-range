@@ -3239,7 +3239,7 @@
   {
    "id": "workshop2",
    "name": "Workshop",
-   "desc": "Builds land units: militia, cars, and with a bigger building (tier 2, 3) heavier things. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. The building must be empty, and nobody can garrison it once fitted out; engineers assist it with a right-click.",
+   "desc": "Builds land units: militia, cars, and with a bigger building (tier 2, 3) heavier things. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist.",
    "tier": 1,
    "hp": 600,
    "armor": "Structure",
@@ -3258,6 +3258,9 @@
     "group": "workshop"
    },
    "covert": true,
+   "transport": {
+    "capacity": 3
+   },
    "built_by": "convert",
    "vision": 18,
    "icon": {
@@ -3291,7 +3294,7 @@
   {
    "id": "workshop4",
    "name": "Workshop",
-   "desc": "Builds land units: militia, cars, and with a bigger building (tier 2, 3) heavier things. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. The building must be empty, and nobody can garrison it once fitted out; engineers assist it with a right-click.",
+   "desc": "Builds land units: militia, cars, and with a bigger building (tier 2, 3) heavier things. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist.",
    "tier": 2,
    "hp": 1500,
    "armor": "Structure",
@@ -3310,6 +3313,9 @@
     "group": "workshop"
    },
    "covert": true,
+   "transport": {
+    "capacity": 6
+   },
    "built_by": "convert",
    "vision": 18,
    "icon": {
@@ -3343,7 +3349,7 @@
   {
    "id": "workshop6",
    "name": "Workshop",
-   "desc": "Builds land units: militia, cars, and with a bigger building (tier 2, 3) heavier things. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. The building must be empty, and nobody can garrison it once fitted out; engineers assist it with a right-click.",
+   "desc": "Builds land units: militia, cars, and with a bigger building (tier 2, 3) heavier things. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist.",
    "tier": 3,
    "hp": 2600,
    "armor": "Structure",
@@ -3362,6 +3368,9 @@
     "group": "workshop"
    },
    "covert": true,
+   "transport": {
+    "capacity": 8
+   },
    "built_by": "convert",
    "vision": 18,
    "icon": {
@@ -3394,7 +3403,7 @@
   {
    "id": "hangar2",
    "name": "Hangar",
-   "desc": "Builds aircraft: hang gliders, ultralights, crop dusters and with a big building helicopters. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. The building must be empty, and nobody can garrison it once fitted out; engineers assist it with a right-click.",
+   "desc": "Builds aircraft: hang gliders, ultralights, crop dusters and with a big building helicopters. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist.",
    "tier": 1,
    "hp": 600,
    "armor": "Structure",
@@ -3413,6 +3422,9 @@
     "group": "hangar"
    },
    "covert": true,
+   "transport": {
+    "capacity": 3
+   },
    "built_by": "convert",
    "vision": 18,
    "icon": {
@@ -3446,7 +3458,7 @@
   {
    "id": "hangar4",
    "name": "Hangar",
-   "desc": "Builds aircraft: hang gliders, ultralights, crop dusters and with a big building helicopters. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. The building must be empty, and nobody can garrison it once fitted out; engineers assist it with a right-click.",
+   "desc": "Builds aircraft: hang gliders, ultralights, crop dusters and with a big building helicopters. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist.",
    "tier": 2,
    "hp": 1500,
    "armor": "Structure",
@@ -3465,6 +3477,9 @@
     "group": "hangar"
    },
    "covert": true,
+   "transport": {
+    "capacity": 6
+   },
    "built_by": "convert",
    "vision": 18,
    "icon": {
@@ -3498,7 +3513,7 @@
   {
    "id": "hangar6",
    "name": "Hangar",
-   "desc": "Builds aircraft: hang gliders, ultralights, crop dusters and with a big building helicopters. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. The building must be empty, and nobody can garrison it once fitted out; engineers assist it with a right-click.",
+   "desc": "Builds aircraft: hang gliders, ultralights, crop dusters and with a big building helicopters. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist.",
    "tier": 3,
    "hp": 2600,
    "armor": "Structure",
@@ -3517,6 +3532,9 @@
     "group": "hangar"
    },
    "covert": true,
+   "transport": {
+    "capacity": 8
+   },
    "built_by": "convert",
    "vision": 18,
    "icon": {
@@ -3549,7 +3567,7 @@
   {
    "id": "workshop2_t2",
    "name": "Workshop 2",
-   "desc": "Builds land units: militia, cars, and with a bigger building (tier 2, 3) heavier things. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. The building must be empty, and nobody can garrison it once fitted out; engineers assist it with a right-click.",
+   "desc": "Builds land units: militia, cars, and with a bigger building (tier 2, 3) heavier things. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist.",
    "tier": 2,
    "hp": 900,
    "armor": "Structure",
@@ -3568,6 +3586,9 @@
     "group": "workshop"
    },
    "covert": true,
+   "transport": {
+    "capacity": 3
+   },
    "built_by": "convert",
    "vision": 18,
    "icon": {
@@ -3602,7 +3623,7 @@
   {
    "id": "workshop2_t3",
    "name": "Workshop 3",
-   "desc": "Builds land units: militia, cars, and with a bigger building (tier 2, 3) heavier things. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. The building must be empty, and nobody can garrison it once fitted out; engineers assist it with a right-click.",
+   "desc": "Builds land units: militia, cars, and with a bigger building (tier 2, 3) heavier things. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist.",
    "tier": 3,
    "hp": 1300,
    "armor": "Structure",
@@ -3621,6 +3642,9 @@
     "group": "workshop"
    },
    "covert": true,
+   "transport": {
+    "capacity": 3
+   },
    "built_by": "convert",
    "vision": 18,
    "icon": {
@@ -3655,7 +3679,7 @@
   {
    "id": "workshop4_t3",
    "name": "Workshop 3",
-   "desc": "Builds land units: militia, cars, and with a bigger building (tier 2, 3) heavier things. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. The building must be empty, and nobody can garrison it once fitted out; engineers assist it with a right-click.",
+   "desc": "Builds land units: militia, cars, and with a bigger building (tier 2, 3) heavier things. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist.",
    "tier": 3,
    "hp": 2200,
    "armor": "Structure",
@@ -3674,6 +3698,9 @@
     "group": "workshop"
    },
    "covert": true,
+   "transport": {
+    "capacity": 6
+   },
    "built_by": "convert",
    "vision": 18,
    "icon": {
@@ -3707,7 +3734,7 @@
   {
    "id": "hangar2_t2",
    "name": "Hangar 2",
-   "desc": "Builds aircraft: hang gliders, ultralights, crop dusters and with a big building helicopters. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. The building must be empty, and nobody can garrison it once fitted out; engineers assist it with a right-click.",
+   "desc": "Builds aircraft: hang gliders, ultralights, crop dusters and with a big building helicopters. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist.",
    "tier": 2,
    "hp": 900,
    "armor": "Structure",
@@ -3726,6 +3753,9 @@
     "group": "hangar"
    },
    "covert": true,
+   "transport": {
+    "capacity": 3
+   },
    "built_by": "convert",
    "vision": 18,
    "icon": {
@@ -3760,7 +3790,7 @@
   {
    "id": "hangar2_t3",
    "name": "Hangar 3",
-   "desc": "Builds aircraft: hang gliders, ultralights, crop dusters and with a big building helicopters. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. The building must be empty, and nobody can garrison it once fitted out; engineers assist it with a right-click.",
+   "desc": "Builds aircraft: hang gliders, ultralights, crop dusters and with a big building helicopters. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist.",
    "tier": 3,
    "hp": 1300,
    "armor": "Structure",
@@ -3779,6 +3809,9 @@
     "group": "hangar"
    },
    "covert": true,
+   "transport": {
+    "capacity": 3
+   },
    "built_by": "convert",
    "vision": 18,
    "icon": {
@@ -3813,7 +3846,7 @@
   {
    "id": "hangar4_t3",
    "name": "Hangar 3",
-   "desc": "Builds aircraft: hang gliders, ultralights, crop dusters and with a big building helicopters. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. The building must be empty, and nobody can garrison it once fitted out; engineers assist it with a right-click.",
+   "desc": "Builds aircraft: hang gliders, ultralights, crop dusters and with a big building helicopters. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist.",
    "tier": 3,
    "hp": 2200,
    "armor": "Structure",
@@ -3832,6 +3865,9 @@
     "group": "hangar"
    },
    "covert": true,
+   "transport": {
+    "capacity": 6
+   },
    "built_by": "convert",
    "vision": 18,
    "icon": {
@@ -3865,7 +3901,7 @@
   {
    "id": "generator1",
    "name": "Generator",
-   "desc": "Salvaged engines and car batteries: produces energy. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. The building must be empty, and nobody can garrison it once fitted out; engineers assist it with a right-click.",
+   "desc": "Salvaged engines and car batteries: produces energy. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist.",
    "tier": 1,
    "hp": 300,
    "armor": "Structure",
@@ -3884,6 +3920,9 @@
     "group": "generator"
    },
    "covert": true,
+   "transport": {
+    "capacity": 2
+   },
    "built_by": "convert",
    "vision": 18,
    "icon": {
@@ -3909,7 +3948,7 @@
   {
    "id": "generator2",
    "name": "Generator",
-   "desc": "Salvaged engines and car batteries: produces energy. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. The building must be empty, and nobody can garrison it once fitted out; engineers assist it with a right-click.",
+   "desc": "Salvaged engines and car batteries: produces energy. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist.",
    "tier": 1,
    "hp": 600,
    "armor": "Structure",
@@ -3928,6 +3967,9 @@
     "group": "generator"
    },
    "covert": true,
+   "transport": {
+    "capacity": 3
+   },
    "built_by": "convert",
    "vision": 18,
    "icon": {
@@ -3952,7 +3994,7 @@
   {
    "id": "generator4",
    "name": "Generator",
-   "desc": "Salvaged engines and car batteries: produces energy. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. The building must be empty, and nobody can garrison it once fitted out; engineers assist it with a right-click.",
+   "desc": "Salvaged engines and car batteries: produces energy. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist.",
    "tier": 2,
    "hp": 1500,
    "armor": "Structure",
@@ -3971,6 +4013,9 @@
     "group": "generator"
    },
    "covert": true,
+   "transport": {
+    "capacity": 6
+   },
    "built_by": "convert",
    "vision": 18,
    "icon": {
@@ -3995,7 +4040,7 @@
   {
    "id": "generator6",
    "name": "Generator",
-   "desc": "Salvaged engines and car batteries: produces energy. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. The building must be empty, and nobody can garrison it once fitted out; engineers assist it with a right-click.",
+   "desc": "Salvaged engines and car batteries: produces energy. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist.",
    "tier": 3,
    "hp": 2600,
    "armor": "Structure",
@@ -4014,6 +4059,9 @@
     "group": "generator"
    },
    "covert": true,
+   "transport": {
+    "capacity": 8
+   },
    "built_by": "convert",
    "vision": 18,
    "icon": {
@@ -4038,7 +4086,7 @@
   {
    "id": "recycler1",
    "name": "Scrap Recycler",
-   "desc": "Melts scrap and sorts the leftovers of the old world: produces mass out of nothing but a little energy. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. The building must be empty, and nobody can garrison it once fitted out; engineers assist it with a right-click.",
+   "desc": "Melts scrap and sorts the leftovers of the old world: produces mass out of nothing but a little energy. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist.",
    "tier": 1,
    "hp": 300,
    "armor": "Structure",
@@ -4057,6 +4105,9 @@
     "group": "recycler"
    },
    "covert": true,
+   "transport": {
+    "capacity": 2
+   },
    "built_by": "convert",
    "vision": 18,
    "icon": {
@@ -4083,7 +4134,7 @@
   {
    "id": "recycler2",
    "name": "Scrap Recycler",
-   "desc": "Melts scrap and sorts the leftovers of the old world: produces mass out of nothing but a little energy. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. The building must be empty, and nobody can garrison it once fitted out; engineers assist it with a right-click.",
+   "desc": "Melts scrap and sorts the leftovers of the old world: produces mass out of nothing but a little energy. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist.",
    "tier": 1,
    "hp": 600,
    "armor": "Structure",
@@ -4102,6 +4153,9 @@
     "group": "recycler"
    },
    "covert": true,
+   "transport": {
+    "capacity": 3
+   },
    "built_by": "convert",
    "vision": 18,
    "icon": {
@@ -4127,7 +4181,7 @@
   {
    "id": "recycler4",
    "name": "Scrap Recycler",
-   "desc": "Melts scrap and sorts the leftovers of the old world: produces mass out of nothing but a little energy. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. The building must be empty, and nobody can garrison it once fitted out; engineers assist it with a right-click.",
+   "desc": "Melts scrap and sorts the leftovers of the old world: produces mass out of nothing but a little energy. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist.",
    "tier": 2,
    "hp": 1500,
    "armor": "Structure",
@@ -4146,6 +4200,9 @@
     "group": "recycler"
    },
    "covert": true,
+   "transport": {
+    "capacity": 6
+   },
    "built_by": "convert",
    "vision": 18,
    "icon": {
@@ -4171,7 +4228,7 @@
   {
    "id": "recycler6",
    "name": "Scrap Recycler",
-   "desc": "Melts scrap and sorts the leftovers of the old world: produces mass out of nothing but a little energy. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. The building must be empty, and nobody can garrison it once fitted out; engineers assist it with a right-click.",
+   "desc": "Melts scrap and sorts the leftovers of the old world: produces mass out of nothing but a little energy. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist.",
    "tier": 3,
    "hp": 2600,
    "armor": "Structure",
@@ -4190,6 +4247,9 @@
     "group": "recycler"
    },
    "covert": true,
+   "transport": {
+    "capacity": 8
+   },
    "built_by": "convert",
    "vision": 18,
    "icon": {
@@ -4215,7 +4275,7 @@
   {
    "id": "aid_station2",
    "name": "Aid Station",
-   "desc": "Volunteers who help with everything: automatically assists every construction, upgrade and repair within its radius. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. The building must be empty, and nobody can garrison it once fitted out; engineers assist it with a right-click.",
+   "desc": "Volunteers who help with everything: automatically assists every construction, upgrade and repair within its radius. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist.",
    "tier": 2,
    "hp": 900,
    "armor": "Structure",
@@ -4234,6 +4294,9 @@
     "group": "aid_station"
    },
    "covert": true,
+   "transport": {
+    "capacity": 3
+   },
    "built_by": "convert",
    "vision": 18,
    "icon": {
@@ -4262,7 +4325,7 @@
   {
    "id": "aid_station4",
    "name": "Aid Station",
-   "desc": "Volunteers who help with everything: automatically assists every construction, upgrade and repair within its radius. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. The building must be empty, and nobody can garrison it once fitted out; engineers assist it with a right-click.",
+   "desc": "Volunteers who help with everything: automatically assists every construction, upgrade and repair within its radius. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist.",
    "tier": 3,
    "hp": 1800,
    "armor": "Structure",
@@ -4281,6 +4344,9 @@
     "group": "aid_station"
    },
    "covert": true,
+   "transport": {
+    "capacity": 6
+   },
    "built_by": "convert",
    "vision": 18,
    "icon": {

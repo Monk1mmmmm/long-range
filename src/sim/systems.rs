@@ -4813,7 +4813,7 @@ fn apply_reclaim(
     }
 }
 
-/// `t` may be fitted out by a builder of player `owner` (`UnitDef::convert`): a finished, empty
+/// `t` may be fitted out by a builder of player `owner` (`UnitDef::convert`): a finished, empty-of-enemies
 /// garrison building (a house, a slum) that is neutral or the builder's own, or any other neutral building
 /// (a warehouse, a pylon), and no conversion yet.
 fn convert_ok(census: &Census, defs: &Defs, t: &Cen, owner: u8) -> bool {
@@ -4826,7 +4826,7 @@ fn convert_ok(census: &Census, defs: &Defs, t: &Cen, owner: u8) -> bool {
         && !d.covert
         && !d.is_fieldwork()
         && (t.owner == owner || t.owner == NEUTRAL)
-        && census.riders(t.id).next().is_none()
+        && census.riders(t.id).all(|r| r.owner == owner)
 }
 
 /// `t` is a building infantry of `team` may take over right now: finished, standing, known, not
