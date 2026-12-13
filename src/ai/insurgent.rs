@@ -163,6 +163,11 @@ pub struct State {
     recon_next: u32,
     /// Build orders being watched for progress: builder -> (build position, tick first seen).
     jobs: BTreeMap<u32, (V2, u32)>,
+    /// No builder is queued before this tick (the last one is still in the works).
+    builder_next: u32,
+    /// Scouting cars: car -> (point it is driving to, where it last moved, when). Points looked at lately (until a tick).
+    scouts: BTreeMap<u32, (V2, V2, u32)>,
+    scouted: Vec<(V2, u32)>,
 }
 
 impl State {
@@ -276,6 +281,7 @@ pub fn run(st: &mut State, rng: &mut Rng, kind: AiKind, me: u8, cx: &Ctx, mine: 
     salvage(st, &w, &mut o, &mut busy);
     economy(st, rng, &w, &mut o, &mut busy);
     production(st, &w, &mut o);
+    scout(st, &w, &mut o);
     war(st, rng, &w, &mut o, &busy);
     trucks(st, &w, &mut o);
     o.flush(out);
@@ -479,13 +485,25 @@ fn economy(st: &mut State, rng: &mut Rng, w: &W, o: &mut Orders, busy: &mut Vec<
                 st.jobs.remove(&b.id);
                 stuck = true;
             }
+        } else if let Some(Order::Move(_)) = b.order {
+            // A walk that goes nowhere (an unreachable point) ends too.
+            let e = st.jobs.entry(b.id).or_insert((b.pos, tick));
+            if e.0.dist(b.pos) > 2.0 {
+                *e = (b.pos, tick);
+            } else if tick > e.1 + 200 {
+                st.jobs.remove(&b.id);
+                stuck = true;
+            }
         } else {
             st.jobs.remove(&b.id);
         }
         if b.order.is_some() && !matches!(b.order, Some(Order::ReclaimArea { .. })) && !stuck {
             continue;
         }
-        let far_ok = |q: V2| !is_leader || q.dist(home) < leash;
+        // Our side of the map: nearer our start than any enemy's (the remote types reach a little further). Builders
+        // sent beyond that die on the way.
+        let side = 0.85 + 0.25 * w.pf.remote;
+        let far_ok = |q: V2| (!is_leader || q.dist(home) < leash) && q.dist(home) < starts.iter().map(|s| s.dist(q)).fold(f32::MAX, f32::min) * side;
         if let Some(s) = sites.iter().filter(|s| (!claimed_sites.contains(&s.id) || sites.len() == 1) && far_ok(s.pos)).min_by(|a, c| a.pos.dist(b.pos).partial_cmp(&c.pos.dist(b.pos)).unwrap()) {
             if s.pos.dist(b.pos) < 40.0 && claimed_sites.iter().filter(|x| **x == s.id).count() < 2 {
                 claimed_sites.push(s.id);
@@ -780,9 +798,10 @@ fn defs_step(cx: &Ctx, d: DefId) -> f32 {
 fn production(st: &mut State, w: &W, o: &mut Orders) {
     let p = w.p();
     let minutes = w.tick as f32 / 600.0;
-    let builders = w.mine.iter().filter(|m| is_builder(w.d(m.def)) && !w.d(m.def).is_structure()).count()
-        + w.mine.iter().flat_map(|m| m.fq).sum::<usize>().min(0);
+    let builders = w.mine.iter().filter(|m| is_builder(w.d(m.def)) && !w.d(m.def).is_structure()).count();
     let want_builders = ((2.0 + minutes * 0.7) as usize).min(w.pf.builders);
+    // A builder queued is not seen until it comes out: one at a time, then wait as long as one takes.
+    let mut builder_due = builders < want_builders && w.tick >= st.builder_next;
     // Enemy mix, from what we have seen.
     let (mut armor, mut inf, mut air, mut total) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
     for f in st.memory.values().filter(|f| !f.structure) {
@@ -813,23 +832,31 @@ fn production(st: &mut State, w: &W, o: &mut Orders) {
     }
     let total_have = have.values().sum::<usize>() as f32;
     let mut spent = 0.0;
-    // Saving for an upgrade of the lowest-tier workshop (mass is kept back from fighters until it is paid).
-    let up_cost = if minutes > 2.5 && !w.mine.iter().any(|m| m.upg) {
-        w.mine.iter().filter(|m| !m.uc && w.d(m.def).is_factory()).filter_map(|m| w.d(m.def).upgrade_id.map(|u| (w.d(m.def).tier, w.d(u).cost.mass))).min_by(|a, c| a.0.cmp(&c.0).then(a.1.partial_cmp(&c.1).unwrap())).map_or(0.0, |x| x.1)
+    // The next workshop to upgrade (the lowest tier, then the lowest id): while the bank can pay for it, it takes no
+    // new orders so that its queue runs dry and the upgrade can start.
+    let piling = p.mass > p.max_mass * 0.7;
+    let up_next: Option<(u32, f32)> = if minutes > 2.5 && !w.mine.iter().any(|m| m.upg) {
+        w.mine.iter().filter(|m| !m.uc && w.d(m.def).is_factory()).filter_map(|m| w.d(m.def).upgrade_id.map(|u| (w.d(m.def).tier, m.id, w.d(u).cost.mass))).min_by_key(|x| (x.0, x.1)).map(|x| (x.1, x.2))
     } else {
-        0.0
+        None
     };
+    let n_fac = w.mine.iter().filter(|m| !m.uc && w.d(m.def).is_factory()).count();
+    let draining = up_next.filter(|u| p.mass >= (u.1 * 0.8).min(p.max_mass * 0.9) && (piling || n_fac >= 2 || minutes > 8.0)).map(|u| u.0);
+    let up_cost = up_next.map_or(0.0, |u| if draining.is_some() { 0.0 } else { u.1 * 0.5 });
     // Factories in id order.
     for f in w.mine.iter().filter(|m| !m.uc && !m.upg && w.d(m.def).is_factory() && m.fq.is_some()) {
         let fd = w.d(f.def);
         let len = f.fq.unwrap_or(0);
+        if draining == Some(f.id) {
+            continue;
+        }
         // Mass piling up in the bank is mass wasted: queue deeper.
         let overflow = p.mass > p.max_mass * 0.6;
         if len >= if overflow { 5 } else { 2 } {
             continue;
         }
         // Builders first.
-        let want_builder = builders < want_builders && len == 0;
+        let want_builder = builder_due;
         let cands: Vec<&UnitDef> = fd.builds.iter().map(|d| w.d(*d)).filter(|d| !d.is_structure() && !d.spawned && !d.is_air() || (!d.is_structure() && !d.spawned && st.info[d.idx as usize].threat > 0.0)).collect();
         if cands.is_empty() {
             continue;
@@ -880,22 +907,21 @@ fn production(st: &mut State, w: &W, o: &mut Orders) {
         };
         let Some(d) = pick else { continue };
         // Pay for it: keep a little for fit-outs.
-        let reserve = if want_builder { 0.0 } else { 40.0 + up_cost };
+        let reserve = if want_builder { 0.0 } else { (40.0 + up_cost).min(p.max_mass * 0.3) };
         if p.mass < d.cost.mass + reserve + spent || p.power < 0.35 {
             continue;
         }
         spent += d.cost.mass;
         o.produce.push((f.id, d.idx));
+        if want_builder && is_builder(d) {
+            builder_due = false;
+            st.builder_next = w.tick + (d.cost.time / fd.build.as_ref().map_or(10.0, |b| b.rate).max(1.0) * 10.0) as u32 + 50 + len as u32 * 150;
+        }
     }
     // Upgrade a workshop in place (tier 2 and 3 bring rockets, trucks and the rest): one at a time, the others keep producing.
-    if !w.mine.iter().any(|m| m.upg) && minutes > 2.5 {
-        let facs: Vec<&Mine> = w.mine.iter().filter(|m| !m.uc && w.d(m.def).is_factory() && w.d(m.def).upgrade_id.is_some() && m.fq == Some(0)).collect();
-        let total = w.mine.iter().filter(|m| !m.uc && w.d(m.def).is_factory()).count();
-        if let Some(f) = facs.iter().min_by_key(|m| (w.d(m.def).tier, m.id)) {
-            let up = w.d(w.d(f.def).upgrade_id.unwrap());
-            if (total >= 2 || minutes > 8.0) && p.mass >= up.cost.mass * 0.9 + 15.0 {
-                o.upgrade.push(f.id);
-            }
+    if let Some(fid) = draining {
+        if w.mine.iter().any(|m| m.id == fid && m.fq == Some(0)) {
+            o.upgrade.push(fid);
         }
     }
 }
@@ -977,6 +1003,71 @@ fn salvage(st: &mut State, w: &W, o: &mut Orders, busy: &mut Vec<u32>) {
     }
 }
 
+// ---------------------------------------------------------------------------- scouting
+
+/// Unarmed fast cars (the leader's car first of all) drive round the deposits and the enemy's starts, so that raids
+/// have targets: a pump or an engineer out in the open is what the cells live on. A car that meets armed enemies
+/// turns back and that place is left alone for a while.
+fn scout(st: &mut State, w: &W, o: &mut Orders) {
+    let (cx, tick) = (w.cx, w.tick);
+    st.scouted.retain(|x| tick < x.1);
+    let cars: Vec<&Mine> = w
+        .mine
+        .iter()
+        .filter(|m| {
+            let d = w.d(m.def);
+            !m.uc && !m.hosted && !d.is_structure() && !d.is_air() && !d.is_naval() && !d.armed() && !is_builder(d) && !d.spawned && d.mv.speed >= 6.0
+        })
+        .collect();
+    st.scouts.retain(|id, _| cars.iter().any(|c| c.id == *id));
+    let starts = enemy_starts(w);
+    let own: Vec<V2> = w.mine.iter().filter(|m| w.d(m.def).is_structure()).map(|m| m.pos).collect();
+    for c in cars {
+        if debug(w.me) && tick % 300 == 0 {
+            eprintln!("t{tick} scout {} {} at {:?} goal {:?} order {:?}", c.id, w.d(c.def).id, c.pos, st.scouts.get(&c.id), c.order);
+        }
+        let danger = foes_near(st, w, c.pos, 40.0, 60);
+        if let Some((goal, last, since)) = st.scouts.get(&c.id).copied() {
+            // Not moved for 15 s: the point cannot be reached.
+            let stuck = if c.pos.dist(last) > 3.0 {
+                st.scouts.insert(c.id, (goal, c.pos, tick));
+                false
+            } else {
+                tick > since + 150
+            };
+            if danger > 0.0 {
+                st.scouted.push((goal, tick + 2400));
+                st.scouted.push((c.pos, tick + 2400));
+                st.scouts.remove(&c.id);
+                let away = flee_dir(st, w, c.pos);
+                o.give(c, Order::Move(cx.map.clamp(c.pos + away * 45.0)));
+                continue;
+            }
+            if c.pos.dist(goal) > 12.0 && c.order.is_some() && !stuck {
+                continue;
+            }
+            st.scouted.push((goal, tick + if stuck { 30000 } else { 1800 }));
+            st.scouts.remove(&c.id);
+        }
+        if danger > 0.0 {
+            continue;
+        }
+        let mut pts: Vec<V2> = cx.map.deposits.clone();
+        pts.extend(starts.iter().copied());
+        let pick = pts
+            .into_iter()
+            .filter(|q| !own.iter().any(|p| p.dist(*q) < 40.0) && !st.scouted.iter().any(|x| x.0.dist(*q) < 30.0) && !st.scouts.values().any(|g| g.0.dist(*q) < 60.0))
+            .filter(|q| foes_near(st, w, *q, 50.0, 300) == 0.0 || starts.iter().any(|s| s.dist(*q) < 10.0))
+            .min_by(|a, b| a.dist(c.pos).total_cmp(&b.dist(c.pos)));
+        if let Some(q) = pick {
+            // Enemy starts are looked at from beside, not driven into.
+            let q = if starts.iter().any(|s| s.dist(q) < 10.0) { cx.map.clamp(q + (c.pos - q).norm() * 50.0) } else { q };
+            st.scouts.insert(c.id, (q, c.pos, tick));
+            o.give(c, Order::Move(q));
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------- war
 
 fn war(st: &mut State, rng: &mut Rng, w: &W, o: &mut Orders, busy: &[u32]) {
@@ -1032,6 +1123,23 @@ fn war(st: &mut State, rng: &mut Rng, w: &W, o: &mut Orders, busy: &[u32]) {
     };
     let extent = cx.map.extent();
     let starts = enemy_starts(w);
+    // Homes under attack: (home, enemy strength there). The squads resting near one either all come (together they beat
+    // it) or the ones living there leave for the safest other home.
+    let mut alarms: Vec<(V2, f32)> = vec![];
+    for h in &homes {
+        let foe = foes_near(st, w, h.0, 45.0, 80);
+        if foe > 0.0 && !alarms.iter().any(|a| a.0.dist(h.0) < 30.0) {
+            alarms.push((h.0, foe));
+        }
+    }
+    let resting: Vec<(V2, f32)> = st.squads.iter().filter(|s| s.mode == Mode::Hide).map(|s| (s.home, my_power(st, w, &s.ids))).collect();
+    let safest = |from: V2| -> Option<V2> {
+        homes.iter().map(|h| h.0).filter(|q| q.dist(from) > 40.0 && !alarms.iter().any(|a| a.0.dist(*q) < 60.0)).max_by(|a, c| {
+            let sa = alarms.iter().map(|x| x.0.dist(*a)).fold(f32::MAX, f32::min) - a.dist(from) * 0.3;
+            let sc = alarms.iter().map(|x| x.0.dist(*c)).fold(f32::MAX, f32::min) - c.dist(from) * 0.3;
+            sa.total_cmp(&sc)
+        })
+    };
     // --- running squads
     let n = st.squads.len();
     for k in 0..n {
@@ -1069,13 +1177,26 @@ fn war(st: &mut State, rng: &mut Rng, w: &W, o: &mut Orders, busy: &[u32]) {
                         }
                     }
                 }
-                // Under attack at home: fight when the odds are fair, else scatter.
-                if local > 0.0 && !st.memory.is_empty() && foes_near(st, w, s.home, 35.0, 80) > 0.0 {
-                    let foe = foes_near(st, w, s.home, 35.0, 80);
-                    if power * 1.3 > foe {
+                // A home of ours under attack nearby: all come when together they beat it; the squad living there leaves
+                // when they do not.
+                if let Some(&(at, foe)) = alarms.iter().filter(|a| a.0.dist(s.home) < 110.0).min_by(|a, c| a.0.dist(s.home).total_cmp(&c.0.dist(s.home))) {
+                    let together: f32 = resting.iter().filter(|r| r.0.dist(at) < 110.0).map(|r| r.1).sum();
+                    if together * 1.2 > foe {
                         for id in &s.ids {
                             if let Some(m) = by_id(*id) {
-                                o.give(m, Order::AttackMove(s.home));
+                                o.give(m, Order::AttackMove(at));
+                            }
+                        }
+                    } else if at.dist(s.home) < 45.0 {
+                        if let Some(to) = safest(s.home) {
+                            if debug(w.me) {
+                                eprintln!("t{tick} squad {} leaves home {:?} (enemy {foe:.0} vs {together:.0}) for {:?}", s.id, s.home, to);
+                            }
+                            st.squads[k].home = to;
+                            for id in &s.ids {
+                                if let Some(m) = by_id(*id) {
+                                    o.give(m, Order::Move(to));
+                                }
                             }
                         }
                     }
@@ -1329,6 +1450,9 @@ fn best_target(st: &State, w: &W, from: V2, power: f32, reach: f32, ttl: f32, ex
         let prior = if near_base { 100.0 + minutes * 25.0 } else { 20.0 + minutes * 2.0 };
         let danger = foes_near(st, w, f.pos, 45.0, 250) + prior;
         if danger * 1.2 > power {
+            if debug(w.me) && tick % 300 == 0 {
+                eprintln!("t{tick}   target {} at {:?} dist {dist:.0} danger {danger:.0} (prior {prior:.0}) vs power {power:.0}", d.id, f.pos);
+            }
             continue;
         }
         let mut value = d.cost.mass.max(10.0);
