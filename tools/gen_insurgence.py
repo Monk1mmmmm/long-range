@@ -327,6 +327,29 @@ conv("hangar", "hangar", ("Hangar", "Ангар", "Builds aircraft: hang gliders
      {2: (1, 600, (35, 300, 200), {}), 4: (2, 1500, (90, 800, 380), {}), 6: (3, 2600, (180, 1500, 600), {})}, ("factory", ["tri"]), eco={"store_mass": 60})
 for u in UNITS[-3:]:
     u["build"] = {"rate": {2: 8, 4: 16, 6: 24}[u["footprint"]], "range": 0, "categories": ["air"], "tier": u["tier"]}
+def factory_ups(id_base, ups):
+    """In-place upgrades of a fitted-out factory (like Coalition's): the same building and footprint, a higher tier
+    with a bigger build list and faster work. ups: {footprint: [(tier, hp, (mass, energy, time), build rate), ...]}."""
+    for fp, steps in ups.items():
+        base = next(u for u in UNITS if u["id"] == f"{id_base}{fp}")
+        prev = base
+        for tier, hp, cost, rate in steps:
+            u = json.loads(json.dumps(base))
+            u["id"] = f"{id_base}{fp}_t{tier}"
+            u["tier"], u["hp"] = tier, hp
+            u["cost"] = {"mass": cost[0], "energy": cost[1], "time": cost[2]}
+            u["build"]["tier"], u["build"]["rate"] = tier, rate
+            u["icon"]["glyphs"] = u["icon"]["glyphs"] + ["ring" if fp == 2 else "dot"]  # told apart from the bigger building of the same tier
+            u["name"] = f'{base["name"]} {tier}'
+            TEXT[u["id"]] = (f'{TEXT[base["id"]][0]} {tier}', f'{TEXT[base["id"]][1]} {tier}', TEXT[base["id"]][2], TEXT[base["id"]][3])
+            prev["upgrade"] = u["id"]
+            UNITS.append(u)
+            prev = u
+
+
+factory_ups("workshop", {2: [(2, 900, (90, 700, 300), 20), (3, 1300, (200, 1600, 600), 30)], 4: [(3, 2200, (110, 900, 350), 30)]})
+factory_ups("hangar", {2: [(2, 900, (100, 900, 320), 16), (3, 1300, (220, 1800, 600), 24)], 4: [(3, 2200, (120, 1000, 380), 24)]})
+
 conv("generator", "generator", ("Generator", "Генератор", "Salvaged engines and car batteries: produces energy." + FIT, "Підібрані двигуни й автомобільні акумулятори: виробляє енергію." + FIT_UK),
      {1: (1, 300, (8, 60, 50), {"eco": {"energy": 6}, "glyphs": ["bar"]}), 2: (1, 600, (20, 160, 100), {"eco": {"energy": 16}}), 4: (2, 1500, (60, 500, 220), {"eco": {"energy": 50}}), 6: (3, 2600, (120, 1000, 380), {"eco": {"energy": 110}})},
      ("structure", ["bolt"]))

@@ -1660,7 +1660,7 @@ pub fn ui_system(mut p: UiParams) -> Result {
                     // A conversion goes on a building: the one under the cursor, a neutral one or one of our own.
                     Mode::Place(d) if fr.d(d).convert.is_some() => {
                         let builders = fr.builders_of(view, d);
-                        let target = hover.map(|h| &seen[h]).filter(|t| t.contact == Contact::Visible && (t.owner == NEUTRAL || t.owner == me) && t.def.is_some_and(|x| fr.d(x).is_garrison()));
+                        let target = hover.map(|h| &seen[h]).filter(|t| t.contact == Contact::Visible && (t.owner == NEUTRAL || t.owner == me) && t.def.is_some_and(|x| fr.d(x).is_structure() && (fr.d(x).is_garrison() || t.owner == NEUTRAL)));
                         if let (false, Some(t)) = (builders.is_empty(), target) {
                             let ids: Vec<u32> = builders.iter().map(|u| u.id).collect();
                             out.push(Command::Orders { ids, orders: vec![Order::Build { def: d, pos: t.pos }], queue: shift });
@@ -2442,7 +2442,7 @@ pub fn ui_system(mut p: UiParams) -> Result {
     match view.mode {
         Mode::Place(d) if !over_hud && fr.d(d).convert.is_some() => {
             // Conversion: the building under the cursor lights up green where it can be fitted out.
-            if let Some(t) = hover.map(|h| &seen[h]).filter(|t| t.contact == Contact::Visible && t.def.is_some_and(|x| fr.d(x).is_garrison())) {
+            if let Some(t) = hover.map(|h| &seen[h]).filter(|t| t.contact == Contact::Visible && t.def.is_some_and(|x| fr.d(x).is_structure() && (fr.d(x).is_garrison() || t.owner == NEUTRAL))) {
                 let ok = t.owner == NEUTRAL || t.owner == me;
                 let r = t.def.map_or(1.0, |x| fr.d(x).footprint as f32 * CELL * 0.5);
                 ring(g, map, t.pos, r + 0.5, if ok { Color::srgba(0.3, 1.0, 0.4, 1.0) } else { Color::srgba(1.0, 0.25, 0.2, 1.0) });

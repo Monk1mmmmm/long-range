@@ -3278,7 +3278,8 @@
      "land"
     ],
     "tier": 1
-   }
+   },
+   "upgrade": "workshop2_t2"
   },
   {
    "id": "workshop4",
@@ -3329,7 +3330,8 @@
      "land"
     ],
     "tier": 2
-   }
+   },
+   "upgrade": "workshop4_t3"
   },
   {
    "id": "workshop6",
@@ -3431,7 +3433,8 @@
      "air"
     ],
     "tier": 1
-   }
+   },
+   "upgrade": "hangar2_t2"
   },
   {
    "id": "hangar4",
@@ -3482,7 +3485,8 @@
      "air"
     ],
     "tier": 2
-   }
+   },
+   "upgrade": "hangar4_t3"
   },
   {
    "id": "hangar6",
@@ -3512,6 +3516,322 @@
     "shape": "factory",
     "glyphs": [
      "tri"
+    ]
+   },
+   "wreck": true,
+   "eco": {
+    "store_mass": 60
+   },
+   "portrait": "icons/units/hangar.png",
+   "model": {
+    "mesh": "models/tenement.glb",
+    "albedo": "models/tenement_albedo.png",
+    "team_mask": "models/tenement_team.png",
+    "scale": 1.0,
+    "brightness": 1.0
+   },
+   "build": {
+    "rate": 24,
+    "range": 0,
+    "categories": [
+     "air"
+    ],
+    "tier": 3
+   }
+  },
+  {
+   "id": "workshop2_t2",
+   "name": "Workshop 2",
+   "desc": "Builds land units: militia, cars, and with a bigger building (tier 2, 3) heavier things. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. The building must be empty, and nobody can garrison it once fitted out; engineers assist it with a right-click.",
+   "tier": 2,
+   "hp": 900,
+   "armor": "Structure",
+   "cost": {
+    "mass": 90,
+    "energy": 700,
+    "time": 300
+   },
+   "size": [
+    4.0,
+    3.0,
+    4.0
+   ],
+   "footprint": 2,
+   "convert": {
+    "group": "workshop"
+   },
+   "covert": true,
+   "built_by": "convert",
+   "vision": 18,
+   "icon": {
+    "shape": "factory",
+    "glyphs": [
+     "land",
+     "ring"
+    ]
+   },
+   "wreck": true,
+   "eco": {
+    "store_mass": 60
+   },
+   "portrait": "icons/units/workshop.png",
+   "model": {
+    "mesh": "models/tenement.glb",
+    "albedo": "models/tenement_albedo.png",
+    "team_mask": "models/tenement_team.png",
+    "scale": 1.0,
+    "brightness": 1.0
+   },
+   "build": {
+    "rate": 20,
+    "range": 0,
+    "categories": [
+     "land"
+    ],
+    "tier": 2
+   },
+   "upgrade": "workshop2_t3"
+  },
+  {
+   "id": "workshop2_t3",
+   "name": "Workshop 3",
+   "desc": "Builds land units: militia, cars, and with a bigger building (tier 2, 3) heavier things. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. The building must be empty, and nobody can garrison it once fitted out; engineers assist it with a right-click.",
+   "tier": 3,
+   "hp": 1300,
+   "armor": "Structure",
+   "cost": {
+    "mass": 200,
+    "energy": 1600,
+    "time": 600
+   },
+   "size": [
+    4.0,
+    3.0,
+    4.0
+   ],
+   "footprint": 2,
+   "convert": {
+    "group": "workshop"
+   },
+   "covert": true,
+   "built_by": "convert",
+   "vision": 18,
+   "icon": {
+    "shape": "factory",
+    "glyphs": [
+     "land",
+     "ring"
+    ]
+   },
+   "wreck": true,
+   "eco": {
+    "store_mass": 60
+   },
+   "portrait": "icons/units/workshop.png",
+   "model": {
+    "mesh": "models/tenement.glb",
+    "albedo": "models/tenement_albedo.png",
+    "team_mask": "models/tenement_team.png",
+    "scale": 1.0,
+    "brightness": 1.0
+   },
+   "build": {
+    "rate": 30,
+    "range": 0,
+    "categories": [
+     "land"
+    ],
+    "tier": 3
+   },
+   "upgrade": "workshop2_t2"
+  },
+  {
+   "id": "workshop4_t3",
+   "name": "Workshop 3",
+   "desc": "Builds land units: militia, cars, and with a bigger building (tier 2, 3) heavier things. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. The building must be empty, and nobody can garrison it once fitted out; engineers assist it with a right-click.",
+   "tier": 3,
+   "hp": 2200,
+   "armor": "Structure",
+   "cost": {
+    "mass": 110,
+    "energy": 900,
+    "time": 350
+   },
+   "size": [
+    8.0,
+    3.0,
+    8.0
+   ],
+   "footprint": 4,
+   "convert": {
+    "group": "workshop"
+   },
+   "covert": true,
+   "built_by": "convert",
+   "vision": 18,
+   "icon": {
+    "shape": "factory",
+    "glyphs": [
+     "land",
+     "dot"
+    ]
+   },
+   "wreck": true,
+   "eco": {
+    "store_mass": 60
+   },
+   "portrait": "icons/units/workshop.png",
+   "model": {
+    "mesh": "models/tenement.glb",
+    "albedo": "models/tenement_albedo.png",
+    "team_mask": "models/tenement_team.png",
+    "scale": 1.0,
+    "brightness": 1.0
+   },
+   "build": {
+    "rate": 30,
+    "range": 0,
+    "categories": [
+     "land"
+    ],
+    "tier": 3
+   }
+  },
+  {
+   "id": "hangar2_t2",
+   "name": "Hangar 2",
+   "desc": "Builds aircraft: hang gliders, ultralights, crop dusters and with a big building helicopters. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. The building must be empty, and nobody can garrison it once fitted out; engineers assist it with a right-click.",
+   "tier": 2,
+   "hp": 900,
+   "armor": "Structure",
+   "cost": {
+    "mass": 100,
+    "energy": 900,
+    "time": 320
+   },
+   "size": [
+    4.0,
+    3.0,
+    4.0
+   ],
+   "footprint": 2,
+   "convert": {
+    "group": "hangar"
+   },
+   "covert": true,
+   "built_by": "convert",
+   "vision": 18,
+   "icon": {
+    "shape": "factory",
+    "glyphs": [
+     "tri",
+     "ring"
+    ]
+   },
+   "wreck": true,
+   "eco": {
+    "store_mass": 60
+   },
+   "portrait": "icons/units/hangar.png",
+   "model": {
+    "mesh": "models/tenement.glb",
+    "albedo": "models/tenement_albedo.png",
+    "team_mask": "models/tenement_team.png",
+    "scale": 1.0,
+    "brightness": 1.0
+   },
+   "build": {
+    "rate": 16,
+    "range": 0,
+    "categories": [
+     "air"
+    ],
+    "tier": 2
+   },
+   "upgrade": "hangar2_t3"
+  },
+  {
+   "id": "hangar2_t3",
+   "name": "Hangar 3",
+   "desc": "Builds aircraft: hang gliders, ultralights, crop dusters and with a big building helicopters. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. The building must be empty, and nobody can garrison it once fitted out; engineers assist it with a right-click.",
+   "tier": 3,
+   "hp": 1300,
+   "armor": "Structure",
+   "cost": {
+    "mass": 220,
+    "energy": 1800,
+    "time": 600
+   },
+   "size": [
+    4.0,
+    3.0,
+    4.0
+   ],
+   "footprint": 2,
+   "convert": {
+    "group": "hangar"
+   },
+   "covert": true,
+   "built_by": "convert",
+   "vision": 18,
+   "icon": {
+    "shape": "factory",
+    "glyphs": [
+     "tri",
+     "ring"
+    ]
+   },
+   "wreck": true,
+   "eco": {
+    "store_mass": 60
+   },
+   "portrait": "icons/units/hangar.png",
+   "model": {
+    "mesh": "models/tenement.glb",
+    "albedo": "models/tenement_albedo.png",
+    "team_mask": "models/tenement_team.png",
+    "scale": 1.0,
+    "brightness": 1.0
+   },
+   "build": {
+    "rate": 24,
+    "range": 0,
+    "categories": [
+     "air"
+    ],
+    "tier": 3
+   },
+   "upgrade": "hangar2_t2"
+  },
+  {
+   "id": "hangar4_t3",
+   "name": "Hangar 3",
+   "desc": "Builds aircraft: hang gliders, ultralights, crop dusters and with a big building helicopters. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. The building must be empty, and nobody can garrison it once fitted out; engineers assist it with a right-click.",
+   "tier": 3,
+   "hp": 2200,
+   "armor": "Structure",
+   "cost": {
+    "mass": 120,
+    "energy": 1000,
+    "time": 380
+   },
+   "size": [
+    8.0,
+    3.0,
+    8.0
+   ],
+   "footprint": 4,
+   "convert": {
+    "group": "hangar"
+   },
+   "covert": true,
+   "built_by": "convert",
+   "vision": 18,
+   "icon": {
+    "shape": "factory",
+    "glyphs": [
+     "tri",
+     "dot"
     ]
    },
    "wreck": true,

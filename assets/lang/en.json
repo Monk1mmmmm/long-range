@@ -1416,6 +1416,30 @@
     "bomb_truck": {
       "name": "Bomb Truck",
       "desc": "A remote-controlled delivery van packed with explosives and driven by wire from afar. Give it a ground target (an Attack order): it races there and blows itself up with a huge blast. Fast, fragile, one use; a long way from Coalition's missiles, but just as final."
+    },
+    "workshop2_t2": {
+      "name": "Workshop 2",
+      "desc": "Builds land units: militia, cars, and with a bigger building (tier 2, 3) heavier things. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. The building must be empty, and nobody can garrison it once fitted out; engineers assist it with a right-click."
+    },
+    "workshop2_t3": {
+      "name": "Workshop 3",
+      "desc": "Builds land units: militia, cars, and with a bigger building (tier 2, 3) heavier things. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. The building must be empty, and nobody can garrison it once fitted out; engineers assist it with a right-click."
+    },
+    "workshop4_t3": {
+      "name": "Workshop 3",
+      "desc": "Builds land units: militia, cars, and with a bigger building (tier 2, 3) heavier things. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. The building must be empty, and nobody can garrison it once fitted out; engineers assist it with a right-click."
+    },
+    "hangar2_t2": {
+      "name": "Hangar 2",
+      "desc": "Builds aircraft: hang gliders, ultralights, crop dusters and with a big building helicopters. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. The building must be empty, and nobody can garrison it once fitted out; engineers assist it with a right-click."
+    },
+    "hangar2_t3": {
+      "name": "Hangar 3",
+      "desc": "Builds aircraft: hang gliders, ultralights, crop dusters and with a big building helicopters. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. The building must be empty, and nobody can garrison it once fitted out; engineers assist it with a right-click."
+    },
+    "hangar4_t3": {
+      "name": "Hangar 3",
+      "desc": "Builds aircraft: hang gliders, ultralights, crop dusters and with a big building helicopters. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. The building must be empty, and nobody can garrison it once fitted out; engineers assist it with a right-click."
     }
   },
   "weapons": {

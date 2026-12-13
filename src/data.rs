@@ -896,7 +896,7 @@ pub struct TransportDef {
 // picks an existing building (a neutral house, an own slum) instead of ground. The building turns into the variant of
 // the group whose `footprint` equals the building's (`Defs::convert_variant`): same place, same cells, its model stays
 // (`sim::Disguise` remembers what it was: size, hit box and looks come from that), then it is "built" like any
-// site. Only the first (smallest) variant of a group is in a builder's list. Needs a garrison (`transport` block)
+// site. Only the first (smallest, lowest tier) variant of a group is in a builder's list; factories upgrade in place (`upgrade`) to higher tiers of the same size. Needs a garrison (`transport` block)
 // that is neutral or its own, empty of enemies. Details at `sim::convert_ok`.
 /// What a conversion makes of a building.
 #[derive(Deserialize, Clone, Debug)]
@@ -1870,7 +1870,8 @@ impl Defs {
     pub fn convert_variant(&self, d: DefId, footprint: i32) -> Option<DefId> {
         let g = &self.get(d).convert.as_ref()?.group;
         let f = self.get(d).faction;
-        self.units.iter().find(|u| u.faction == f && u.footprint == footprint && u.convert.as_ref().is_some_and(|c| c.group == *g)).map(|u| u.idx)
+        // The exact size, else the biggest one that is not bigger than the building (odd sizes of buildings that are not houses).
+        self.units.iter().filter(|u| u.faction == f && u.footprint <= footprint && u.convert.as_ref().is_some_and(|c| c.group == *g)).max_by_key(|u| (u.footprint, std::cmp::Reverse(u.tier))).map(|u| u.idx)
     }
 
     pub fn playable_factions(&self) -> Vec<usize> {
@@ -2002,7 +2003,7 @@ impl Defs {
                     .iter()
                     .filter(|o| o.faction == u.faction && o.buildable && o.tier <= b.tier)
                     .filter(|o| o.built_by.as_ref().map_or(false, |c| b.categories.contains(c)))
-                    .filter(|o| o.convert.as_ref().map_or(true, |c| !snapshot.iter().any(|v| v.faction == o.faction && v.footprint < o.footprint && v.convert.as_ref().is_some_and(|x| x.group == c.group))))
+                    .filter(|o| o.convert.as_ref().map_or(true, |c| !snapshot.iter().any(|v| v.faction == o.faction && (v.footprint < o.footprint || (v.footprint == o.footprint && v.tier < o.tier)) && v.convert.as_ref().is_some_and(|x| x.group == c.group))))
                     .map(|o| o.idx)
                     .collect();
             }

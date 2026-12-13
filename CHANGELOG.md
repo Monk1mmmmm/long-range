@@ -8,6 +8,8 @@ Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 Insurgence
 - Vehicles, aircraft, boats and the leader get the mod's metallic hull look: brushed steel cut into bevelled panels with seams, rivets and vents, the owner's colour on the panel insides, chipped and rusted through, with rust streaks running from the seams. Tyres have tread and dried mud, glass is dusty and cracked. New portraits.
 - More build power: organizer 8, foreman 15, master builder 24, leader 30 (Coalition: engineers 5 / 10 / 15, commander 10).
+- Neutral buildings nobody can occupy (pylons, refineries, water towers, container yards...) can be fitted out too; a size that has no exact fitting gets the biggest one that fits.
+- Fitted-out factories (workshops, hangars) upgrade in place like Coalition's: a small one goes to tier 2 and 3, a mid-size one to tier 3, with faster work and a bigger build list. They stay disguised.
 - Fitted-out buildings can no longer be garrisoned, so an engineer's right-click on one means assist. A building must be empty to be fitted out.
 
 ## v0.21.0

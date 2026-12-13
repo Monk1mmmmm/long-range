@@ -4814,14 +4814,15 @@ fn apply_reclaim(
 }
 
 /// `t` may be fitted out by a builder of player `owner` (`UnitDef::convert`): a finished, empty
-/// garrison building (a house, a slum) that is neutral or the builder's own and no conversion yet.
+/// garrison building (a house, a slum) that is neutral or the builder's own, or any other neutral building
+/// (a warehouse, a pylon), and no conversion yet.
 fn convert_ok(census: &Census, defs: &Defs, t: &Cen, owner: u8) -> bool {
     let d = defs.get(t.def);
     t.structure
         && t.done
         && t.hp > 0.0
         && !t.hosted
-        && d.is_garrison()
+        && (d.is_garrison() || t.owner == NEUTRAL)
         && !d.covert
         && !d.is_fieldwork()
         && (t.owner == owner || t.owner == NEUTRAL)

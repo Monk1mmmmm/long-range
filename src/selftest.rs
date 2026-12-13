@@ -3986,7 +3986,7 @@ pub(super) fn insurgence_tests(defs: &Defs) {
     }
 
     // 2. Fitting a house out; a big building needs a better builder; the neutral look.
-    for (target, builder, want_def) in [("house", "organizer", Some("workshop2")), ("apartment", "organizer", None), ("apartment", "foreman", Some("workshop4")), ("khata", "organizer", None)] {
+    for (target, builder, want_def) in [("house", "organizer", Some("workshop2")), ("apartment", "organizer", None), ("apartment", "foreman", Some("workshop4")), ("khata", "organizer", None), ("pylon", "organizer", Some("workshop2")), ("refinery", "organizer", None), ("refinery", "master_builder", Some("workshop6"))] {
         let (mut app, map) = world_with(fi as u8, enemy);
         let world = app.world_mut();
         let (pos, def) = (v2(129.0, 129.0), if target == "khata" { "generator1" } else { "workshop2" });
@@ -4030,6 +4030,19 @@ pub(super) fn insurgence_tests(defs: &Defs) {
             let after = world.query::<&Unit>().iter(world).filter(|u| u.owner == 0 && u.def == defs.id("militia").unwrap()).count();
             println!("== Insurgence workshop: militiamen {before} -> {after}");
             assert!(after > before, "the workshop builds");
+            // ... it upgrades in place to a higher tier, still disguised ...
+            world.resource_mut::<CommandQueue>().0.push((0, Command::Upgrade { ids: vec![ws] }));
+            let mut up_at = None;
+            for t in 0..1500u32 {
+                world.run_schedule(SimTick);
+                if info(world, ws).is_some_and(|i| defs.get(i.0).id == "workshop2_t2" && !i.4) {
+                    up_at = Some(t);
+                    break;
+                }
+            }
+            let i = info(world, ws).unwrap();
+            println!("== Insurgence upgrade: workshop2 -> {} after {up_at:?} ticks, disguised {}", defs.get(i.0).id, i.3);
+            assert!(up_at.is_some() && i.3 && i.1 == 0, "the fitted factory upgrades in place");
             // ... and is never shot at by itself (an enemy gun next to it keeps its fire).
             let gun = spawn(world, &map, "overtaker", 1, v2(140.0, 129.0));
             let hp = info(world, house).unwrap().2;
