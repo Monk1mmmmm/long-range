@@ -1461,7 +1461,7 @@ fn think(
                                         work = t.id;
                                     }
                                 }
-                            } else if let (true, Some(to)) = (convert_ok(&census, &defs, &t, owner), to) {
+                            } else if let (true, Some(to)) = (convert_ok(&census, &defs, &t, owner) && to.is_some_and(|v| df.build.as_ref().map_or(0, |b| b.tier) >= defs.get(v).tier), to) {
                                 new_site = Some(bp);
                                 if pos.dist(bp) > reach(t.radius) {
                                     goal = Some(bp);
@@ -2616,7 +2616,8 @@ fn garrisons(census: Res<Census>, effects: Res<Effects>, defs: Res<Defs>, game: 
         let d = defs.get(c.def);
         // A site still being built has no riders yet: it stays its builder's, or the builders
         // (who only work on their own team's sites) would be shut out of it and it would hang.
-        if !d.is_garrison() || !c.done || c.hp <= 0.0 || c.owner == HOSTILE {
+        // A fitted-out building (`UnitDef::covert`) keeps its side whether or not anyone is inside.
+        if !d.is_garrison() || d.covert || !c.done || c.hp <= 0.0 || c.owner == HOSTILE {
             continue;
         }
         let want = inside.get(&c.id).copied().unwrap_or(NEUTRAL);
@@ -4910,6 +4911,13 @@ fn apply_capture(
             orders.0.clear();
             hp.0 = hp.0.min(defs.get(to).hp * 0.05);
             commands.entity(e).insert((UnderConstruction(0.0), Disguise(old))).remove::<Capture>();
+            // What the new function needs to work: a builder's and a factory's state (`spawn_full` gives them by def).
+            if defs.get(to).build.is_some() {
+                commands.entity(e).insert(Builder::default());
+            }
+            if defs.get(to).is_factory() {
+                commands.entity(e).insert(Factory::default());
+            }
             continue;
         }
         let Some(by) = jobs.iter().find(|j| j.0 == u.id).map(|j| j.2).or_else(|| seize.iter().find(|j| j.0 == u.id).map(|j| j.1)) else {

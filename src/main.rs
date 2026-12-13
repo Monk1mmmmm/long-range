@@ -267,6 +267,9 @@ fn main() {
         if std::env::var("LR_TEST").as_deref() == Ok("newunits") {
             return new_unit_tests(&load_defs());
         }
+        if std::env::var("LR_TEST").as_deref() == Ok("insurgence") {
+            return insurgence_tests(&load_defs());
+        }
         return combattest();
     }
     if args.iter().any(|a| a == "--nettest") {

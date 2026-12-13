@@ -1038,6 +1038,7 @@ pub(super) fn combattest() {
     scavenger_tests(&defs);
     apc_tests(&defs);
     new_unit_tests(&defs);
+    insurgence_tests(&defs);
 }
 
 /// Ferry routes, transports joining them, factories rallied to a beacon, and factory lifts
@@ -3932,5 +3933,143 @@ pub(super) fn tank_tests(defs: &Defs) {
                 );
             }
         }
+    }
+}
+
+/// Insurgence (`--combattest`, or alone with `LR_TEST=insurgence`): the leader starts with his car; an organizer fits a
+/// neutral house out as a workshop that stays a covert, never-targeted house to the enemy and builds a militiaman; a
+/// tier 1 builder cannot fit out a big building; the side does not fall with its leader but with its last unit.
+pub(super) fn insurgence_tests(defs: &Defs) {
+    let Some(fi) = defs.factions.iter().position(|f| f.id == "insurgence") else { return };
+    let enemy = defs.playable_factions().into_iter().find(|f| *f != fi).unwrap_or(0) as u8;
+    let world_with = |a: u8, b: u8| -> (App, MapData) {
+        let mut app = headless(defs.clone());
+        let mut map = MapData::generate(128, 4242, 2);
+        map.heights.iter_mut().for_each(|h| *h = 2.0);
+        map.feature_kinds = vec![];
+        map.features = vec![];
+        map.rebuild_blocked();
+        let setup: Vec<PlayerSetup> = [a, b].iter().enumerate().map(|(i, f)| PlayerSetup { name: format!("P{i}"), team: i as u8, is_ai: false, slot: i, color: i as u8, faction: *f }).collect();
+        setup_game(app.world_mut(), map.clone(), &setup);
+        for p in app.world_mut().resource_mut::<Game>().players.iter_mut() {
+            p.energy = 100000.0;
+            p.max_energy = 100000.0;
+            p.mass = 100000.0;
+            p.max_mass = 100000.0;
+        }
+        (app, map)
+    };
+    let spawn = |world: &mut World, map: &MapData, name: &str, owner: u8, pos: V2| -> u32 {
+        let mut game = world.resource::<Game>().clone();
+        let id = {
+            let mut commands = world.commands();
+            spawn_unit(&mut commands, defs, &mut game, map, defs.id(name).expect("unit"), owner, pos, 0.0, true, 0)
+        };
+        world.insert_resource(game);
+        world.flush();
+        world.resource_mut::<Nav>().dirty = true;
+        id
+    };
+    let info = |world: &mut World, id: u32| -> Option<(longrange::data::DefId, u8, f32, bool, bool)> {
+        world.query::<(&Unit, &Health, Has<Disguise>, Has<UnderConstruction>)>().iter(world).find(|(u, ..)| u.id == id).map(|(u, h, d, uc)| (u.def, u.owner, h.0, d, uc))
+    };
+    let order = |world: &mut World, owner: u8, ids: Vec<u32>, o: Order| world.resource_mut::<CommandQueue>().0.push((owner, Command::Orders { ids, orders: vec![o], queue: false }));
+
+    // 1. The leader starts with a car beside him.
+    {
+        let (mut app, _) = world_with(fi as u8, enemy);
+        let world = app.world_mut();
+        let units: Vec<longrange::data::DefId> = world.query::<&Unit>().iter(world).filter(|u| u.owner == 0).map(|u| u.def).collect();
+        let (leader, sedan) = (defs.id("leader").unwrap(), defs.id("sedan").unwrap());
+        println!("== Insurgence start: {} units: leader {}, sedan {}", units.len(), units.contains(&leader), units.contains(&sedan));
+        assert!(units.contains(&leader) && units.contains(&sedan), "leader and car at the start");
+    }
+
+    // 2. Fitting a house out; a big building needs a better builder; the neutral look.
+    for (target, builder, want_def) in [("house", "organizer", Some("workshop2")), ("apartment", "organizer", None), ("apartment", "foreman", Some("workshop4")), ("khata", "organizer", None)] {
+        let (mut app, map) = world_with(fi as u8, enemy);
+        let world = app.world_mut();
+        let (pos, def) = (v2(129.0, 129.0), if target == "khata" { "generator1" } else { "workshop2" });
+        let house = spawn(world, &map, target, NEUTRAL, pos);
+        let org = spawn(world, &map, builder, 0, v2(118.0, 129.0));
+        let lead = defs.id(def).unwrap();
+        if target == "khata" {
+            // (A small house: the one-cell variants of the generator.)
+            let hp0 = info(world, house).map_or(0.0, |i| i.2);
+            order(world, 0, vec![org], Order::Build { def: lead, pos: v2(129.0, 129.0) });
+            for _ in 0..1500 {
+                world.run_schedule(SimTick);
+            }
+            let i = info(world, house).unwrap();
+            println!("== Insurgence fit-out (khata, generator): hp {hp0} -> {:.0}, def {}, owner {}", i.2, defs.get(i.0).id, i.1);
+            assert!(defs.get(i.0).id == "generator1" && i.1 == 0 && i.3 && !i.4, "a one-cell house becomes the small generator");
+            continue;
+        }
+        order(world, 0, vec![org], Order::Build { def: lead, pos });
+        let mut done_at = None;
+        for t in 0..2500 {
+            world.run_schedule(SimTick);
+            if done_at.is_none() && info(world, house).is_some_and(|i| !i.4 && i.3) {
+                done_at = Some(t);
+            }
+        }
+        let i = info(world, house).unwrap();
+        println!("== Insurgence fit-out ({target} by {builder}): now {} of player {}, disguised {}, finished after {:?} ticks", defs.get(i.0).id, i.1, i.3, done_at);
+        match want_def {
+            Some(w) => assert!(defs.get(i.0).id == w && i.1 == 0 && i.3 && done_at.is_some(), "fit-out of {target}"),
+            None => assert!(i.1 == NEUTRAL && !i.3, "{builder} must not fit out {target}"),
+        }
+        if target == "house" {
+            // It builds a militiaman ...
+            let ws = house;
+            world.resource_mut::<CommandQueue>().0.push((0, Command::Produce { factory: ws, def: defs.id("militia").unwrap(), count: 1 }));
+            let before = world.query::<&Unit>().iter(world).filter(|u| u.owner == 0 && u.def == defs.id("militia").unwrap()).count();
+            for _ in 0..600 {
+                world.run_schedule(SimTick);
+            }
+            let after = world.query::<&Unit>().iter(world).filter(|u| u.owner == 0 && u.def == defs.id("militia").unwrap()).count();
+            println!("== Insurgence workshop: militiamen {before} -> {after}");
+            assert!(after > before, "the workshop builds");
+            // ... and is never shot at by itself (an enemy gun next to it keeps its fire).
+            let gun = spawn(world, &map, "overtaker", 1, v2(140.0, 129.0));
+            let hp = info(world, house).unwrap().2;
+            for _ in 0..300 {
+                world.run_schedule(SimTick);
+            }
+            let hp1 = info(world, house).unwrap().2;
+            println!("== Insurgence covert: workshop hp {hp:.0} -> {hp1:.0} with an enemy tank 11 away");
+            assert!(hp1 >= hp - 0.01, "a fitted building is not an automatic target");
+            let _ = gun;
+        }
+    }
+
+    // 3. Losing the leader does not end the side; losing everything does.
+    {
+        let (mut app, _) = world_with(fi as u8, enemy);
+        let world = app.world_mut();
+        let ids: Vec<(u32, longrange::data::DefId)> = world.query::<&Unit>().iter(world).filter(|u| u.owner == 0).map(|u| (u.id, u.def)).collect();
+        let leader = defs.id("leader").unwrap();
+        for (id, d) in &ids {
+            if *d == leader {
+                world.resource_mut::<Effects>().damage.push((*id, 1.0e9, 0, NOBODY));
+            }
+        }
+        for _ in 0..30 {
+            world.run_schedule(SimTick);
+        }
+        let alive = world.resource::<Game>().players[0].alive;
+        let winner = world.resource::<Game>().winner;
+        println!("== Insurgence last stand: after the leader fell: alive {alive}, winner {winner:?}");
+        assert!(alive && winner.is_none(), "a side without its leader fights on");
+        for (id, _) in &ids {
+            world.resource_mut::<Effects>().damage.push((*id, 1.0e9, 0, NOBODY));
+        }
+        for _ in 0..40 {
+            world.run_schedule(SimTick);
+        }
+        let alive = world.resource::<Game>().players[0].alive;
+        let winner = world.resource::<Game>().winner;
+        println!("== Insurgence last stand: after everything fell: alive {alive}, winner {winner:?}");
+        assert!(!alive && winner == Some(1), "a side with nothing left is beaten");
     }
 }
