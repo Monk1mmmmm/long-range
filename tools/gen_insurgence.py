@@ -55,6 +55,7 @@ def infantry(id, texts, tier, hp, cost, speed, weapons=(), icon=("bot", []), siz
         stealth=3, assault=extra.pop("assault", 6), categories=["infantry"] + extra.pop("cats", []), tier=tier, hp=hp, regen=extra.pop("regen", 0.8), armor="Light",
         cost={"mass": cost[0], "energy": cost[1], "time": cost[2]}, size=list(size), hit_box=[0.5, 0.95, 0.45], icon={"shape": icon[0], "glyphs": icon[1]},
         built_by="land", move=dict(WALK, speed=speed), vision=40, spot_time=9, spot_time_moving=1.5, weapons=list(weapons),
+        wreck=False,
     )
     f.update(extra)
     return add(id, texts, **f)
