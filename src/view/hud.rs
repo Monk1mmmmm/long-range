@@ -927,6 +927,36 @@ impl Frame<'_> {
         self.selected(view).into_iter().filter(|u| self.d(u.def).is_engineer() && self.d(u.def).builds.contains(&d)).collect()
     }
 
+    /// A building a conversion may go on: visible, neutral or ours, a garrison (ours) or any neutral building, not a field work.
+    fn fit_ok(&self, t: &Seen, me: u8) -> bool {
+        t.contact == Contact::Visible
+            && (t.owner == NEUTRAL || t.owner == me)
+            && t.def.is_some_and(|x| {
+                let d = self.d(x);
+                d.is_structure() && (d.is_garrison() || t.owner == NEUTRAL) && !d.covert && !d.is_fieldwork()
+            })
+    }
+
+    /// Every building in the circle the conversion `d` can go on with the best of `builders`, nearest first
+    /// (each next one the nearest to the one before).
+    fn fit_area(&self, builders: &[&Info], d: DefId, seen: &[Seen], me: u8, c: V2, r: f32) -> Vec<V2> {
+        let tier = builders.iter().map(|u| self.d(u.def).build.as_ref().map_or(0, |b| b.tier)).max().unwrap_or(0);
+        let mut left: Vec<V2> = seen
+            .iter()
+            .filter(|t| t.pos.dist(c) <= r && self.fit_ok(t, me))
+            .filter(|t| t.def.and_then(|x| self.defs.convert_variant(d, self.d(x).footprint)).is_some_and(|v| self.d(v).tier <= tier))
+            .map(|t| t.pos)
+            .collect();
+        let mut at = builders.iter().fold(v2(0.0, 0.0), |a, u| a + u.pos) * (1.0 / builders.len().max(1) as f32);
+        let mut out = vec![];
+        while !left.is_empty() && out.len() < 40 {
+            let k = (0..left.len()).min_by(|a, b| left[*a].dist(at).partial_cmp(&left[*b].dist(at)).unwrap()).unwrap();
+            at = left.swap_remove(k);
+            out.push(at);
+        }
+        out
+    }
+
     /// Build orders for every placeable spot, in the given order (the first replaces the queue
     /// unless `shift`).
     fn order_build(&self, builders: &[&Info], d: DefId, spots: &[V2], occ: &[u8], shift: bool, out: &mut Vec<Command>) {
@@ -1660,8 +1690,18 @@ pub fn ui_system(mut p: UiParams) -> Result {
                     // A conversion goes on a building: the one under the cursor, a neutral one or one of our own.
                     Mode::Place(d) if fr.d(d).convert.is_some() => {
                         let builders = fr.builders_of(view, d);
-                        let target = hover.map(|h| &seen[h]).filter(|t| t.contact == Contact::Visible && (t.owner == NEUTRAL || t.owner == me) && t.def.is_some_and(|x| fr.d(x).is_structure() && (fr.d(x).is_garrison() || t.owner == NEUTRAL)));
-                        if let (false, Some(t)) = (builders.is_empty(), target) {
+                        let target = hover.map(|h| &seen[h]).filter(|t| fr.fit_ok(t, me));
+                        if !builders.is_empty() && radius >= 2.5 {
+                            // A circle: every building in it that can be fitted out, nearest first.
+                            let spots = fr.fit_area(&builders, d, &seen, me, start, radius);
+                            if !spots.is_empty() {
+                                let ids: Vec<u32> = builders.iter().map(|u| u.id).collect();
+                                out.push(Command::Orders { ids, orders: spots.into_iter().map(|pos| Order::Build { def: d, pos }).collect(), queue: shift });
+                                if !shift {
+                                    view.mode = Mode::None;
+                                }
+                            }
+                        } else if let (false, Some(t)) = (builders.is_empty(), target) {
                             let ids: Vec<u32> = builders.iter().map(|u| u.id).collect();
                             out.push(Command::Orders { ids, orders: vec![Order::Build { def: d, pos: t.pos }], queue: shift });
                             if !shift {
@@ -1741,7 +1781,7 @@ pub fn ui_system(mut p: UiParams) -> Result {
                         }
                     }
                     Mode::Revive => {
-                        let ids: Vec<u32> = fr.selected(view).iter().filter(|u| fr.d(u.def).is_scavenger()).map(|u| u.id).collect();
+                        let ids: Vec<u32> = fr.selected(view).iter().filter(|u| fr.d(u.def).can_revive()).map(|u| u.id).collect();
                         let single = wrecks.iter().filter(|w| w.3 <= 0.0 && w.1.dist(start) < 2.0).min_by(|a, b| a.1.dist(start).partial_cmp(&b.1.dist(start)).unwrap());
                         let order = match (single, radius < 1.5) {
                             (Some(w), true) => Some(Order::Revive(w.0)),
@@ -2442,7 +2482,16 @@ pub fn ui_system(mut p: UiParams) -> Result {
     match view.mode {
         Mode::Place(d) if !over_hud && fr.d(d).convert.is_some() => {
             // Conversion: the building under the cursor lights up green where it can be fitted out.
-            if let Some(t) = hover.map(|h| &seen[h]).filter(|t| t.contact == Contact::Visible && t.def.is_some_and(|x| fr.d(x).is_structure() && (fr.d(x).is_garrison() || t.owner == NEUTRAL))) {
+            let green = Color::srgba(0.3, 1.0, 0.4, 1.0);
+            if let Some(a) = view.drag_start.filter(|a| a.dist(ground) >= 2.5) {
+                // A circle: it lights up every building it would fit out.
+                ring(g, map, a, a.dist(ground), green);
+                ground_line(g, map, a, ground, green);
+                let builders = fr.builders_of(view, d);
+                for pos in fr.fit_area(&builders, d, &seen, me, a, a.dist(ground)) {
+                    ring(g, map, pos, 2.0, green);
+                }
+            } else if let Some(t) = hover.map(|h| &seen[h]).filter(|t| t.contact == Contact::Visible && t.def.is_some_and(|x| fr.d(x).is_structure() && (fr.d(x).is_garrison() || t.owner == NEUTRAL))) {
                 let ok = t.owner == NEUTRAL || t.owner == me;
                 let r = t.def.map_or(1.0, |x| fr.d(x).footprint as f32 * CELL * 0.5);
                 ring(g, map, t.pos, r + 0.5, if ok { Color::srgba(0.3, 1.0, 0.4, 1.0) } else { Color::srgba(1.0, 0.25, 0.2, 1.0) });
@@ -3717,7 +3766,7 @@ pub fn ui_system(mut p: UiParams) -> Result {
         if can_reclaim && action("reclaim", tr!("hud_orders.reclaim"), if faf { "Q" } else { "E" }, view.mode == Mode::Reclaim) {
             new_mode = Some(Mode::Reclaim);
         }
-        if units.iter().any(|u| fr.d(u.def).is_scavenger()) && action("revive", tr!("hud_orders.revive"), "J", view.mode == Mode::Revive) {
+        if units.iter().any(|u| fr.d(u.def).can_revive()) && action("revive", tr!("hud_orders.revive"), "J", view.mode == Mode::Revive) {
             new_mode = Some(Mode::Revive);
         }
         if can_capture && fr.defs.rules.terraforming && action("terraform", tr!("hud_orders.terraform"), "", view.mode == Mode::Terraform) {

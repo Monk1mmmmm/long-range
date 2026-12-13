@@ -10,6 +10,8 @@ Insurgence
 - More build power: organizer 8, foreman 15, master builder 24, leader 30 (Coalition: engineers 5 / 10 / 15, commander 10).
 - Neutral buildings nobody can occupy (pylons, refineries, water towers, container yards...) can be fitted out too; a size that has no exact fitting gets the biggest one that fits.
 - Fitted-out factories (workshops, hangars) upgrade in place like Coalition's: a small one goes to tier 2 and 3, a mid-size one to tier 3, with faster work and a bigger build list. They stay disguised.
+- Fitting out takes circle orders: drag a circle in fit-out mode and every building in it that can be fitted out (visible, neutral or yours, size and builder tier allowing) is queued nearest first; the circle lights them up while dragging. A click still fits out one building.
+- Fix: engineers that can revive (all Insurgence builders) get the Revive button (J) in the command panel, and the revive circle now actually orders them; before, J did nothing for them.
 - Fitted-out buildings can no longer be garrisoned, so an engineer's right-click on one means assist. A building must be empty to be fitted out.
 
 ## v0.21.0
