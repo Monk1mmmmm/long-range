@@ -5,8 +5,8 @@ Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 
 ## v0.21.1
 
-- Insurgence last stand: with 20 or fewer units and buildings left (after having been bigger, or after the leader fell) a two-minute countdown to defeat starts. It shows beside the player in the list and large at the top middle for the player themselves, and stops if they climb back above 20. Once the leader is dead nothing of theirs has stealth or a spotting delay any more.
 Insurgence
+- Insurgence last stand: with 20 or fewer units and buildings left (after having been bigger, or after the leader fell) a two-minute countdown to defeat starts. It shows beside the player in the list and large at the top middle for the player themselves, and stops if they climb back above 20. Once the leader is dead nothing of theirs has stealth or a spotting delay any more.
 - Vehicles, aircraft, boats and the leader get the mod's metallic hull look: brushed steel cut into bevelled panels with seams, rivets and vents, the owner's colour on the panel insides, chipped and rusted through, with rust streaks running from the seams. Tyres have tread and dried mud, glass is dusty and cracked. New portraits.
 - More build power: organizer 8, foreman 15, master builder 24, leader 30 (Coalition: engineers 5 / 10 / 15, commander 10).
 - Neutral buildings nobody can occupy (pylons, refineries, water towers, container yards...) can be fitted out too; a size that has no exact fitting gets the biggest one that fits.
