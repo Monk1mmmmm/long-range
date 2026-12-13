@@ -232,56 +232,181 @@ def leader():
 
 
 # ---------------------------------------------------------------- cars
-def wheel(k, x, y, r, w=0.2, rim="steel"):
-    k.cyl(r, w, (x - w / 2, y, r), "rubber", axis="x", seg=12, caps={0: rim, 1: rim})
-    k.cyl(r * 0.45, w + 0.02, (x - w / 2 - 0.01, y, r), "gun", axis="x", seg=8)
+def wheel(k, x, y, r, w=0.2, rim="steel", spare=False):
+    """A tyre with a tread ring, a rim with lug nuts and a hub cap; x is the outer face's side."""
+    s = 1 if x >= 0 else -1
+    k.cyl(r, w, (x - w / 2, y, r), "rubber", axis="x", seg=16, caps={0: rim, 1: rim})
+    k.cyl(r * 1.0, w * 0.22, (x - w / 2 + (w * 0.39) * 0, y, r), "black", axis="x", seg=16, r2=r * 1.0) if False else None
+    for i in range(0, 16, 2):  # tread blocks round the tyre
+        a = i / 16 * 2 * math.pi
+        k.box((w * 1.02, r * 0.16, r * 0.1), (x - w / 2, y + math.cos(a) * r * 0.99, r + math.sin(a) * r * 0.99), "black", rot=(math.degrees(a) - 90 + 90, 0, 0))
+    ox = x + s * 0.005
+    k.cyl(r * 0.62, 0.03, (ox - (0.03 if s > 0 else 0), y, r), rim, axis="x", seg=12)
+    for i in range(5):
+        a = i / 5 * 2 * math.pi
+        k.cyl(0.02, 0.045, (ox - (0.045 if s > 0 else 0) + s * 0.0, y + math.cos(a) * r * 0.36, r + math.sin(a) * r * 0.36), "steel_d", axis="x", seg=5)
+    k.cyl(r * 0.2, 0.06, (ox - (0.06 if s > 0 else 0), y, r), "steel_d", axis="x", seg=8)
+
+
+def arch(k, x, y, r, z0, W_side=1, depth=0.28, mat="black"):
+    """A wheel-arch flare: a thin dark rim over the tyre, standing out a little from the body."""
+    sg = 1 if x >= 0 else -1
+    k.box((0.07, r * 2.3, 0.07), (x + sg * 0.1, y, 2 * r + 0.03), mat, bevel=0.015)
+    k.box((0.07, 0.07, r * 0.5), (x + sg * 0.1, y - r * 1.15, 2 * r - r * 0.2), mat)
+    k.box((0.07, 0.07, r * 0.5), (x + sg * 0.1, y + r * 1.15, 2 * r - r * 0.2), mat)
 
 
 def lights(k, y, z, w, front=True):
     for s in (-1, 1):
-        k.box((0.16, 0.05, 0.1), (s * (w / 2 - 0.2), y, z), "yellow" if front else "red")
+        if front:
+            k.box((0.2, 0.06, 0.13), (s * (w / 2 - 0.2), y, z), "steel_d")
+            k.cyl(0.055, 0.05, (s * (w / 2 - 0.2), y - 0.02, z), "yellow", axis="-y", seg=8)
+        else:
+            k.box((0.18, 0.05, 0.1), (s * (w / 2 - 0.18), y, z), "red")
 
 
-def car_body(k, L, W, paint, z0=0.35, hood=0.82, roof=1.38, cab0=-0.1, cab1=1.15, wheel_r=0.34, axle=(-1.0, 1.1), pickup=False):
-    """A passenger car in side profile (front -y): hood, cabin, boot or an open bed. Returns the roof z."""
+def antenna(k, x, y, z, h=1.0, mat="black"):
+    k.cyl(0.012, h, (x, y, z), mat, seg=4)
+    k.sphere(0.03, (x, y, z + h), "steel_d", seg=6, rings=3)
+
+
+def rivets(k, pts, mat="steel_d", r=0.022):
+    for p in pts:
+        k.cyl(r, 0.03, p[:3], mat, axis=p[3] if len(p) > 3 else "y", seg=5)
+
+
+def jerrycan(k, x, y, z, mat="olive", rot=0):
+    k.box((0.2, 0.1, 0.28), (x, y, z + 0.14), mat, bevel=0.015, rot=(0, 0, rot))
+    k.box((0.07, 0.05, 0.05), (x, y, z + 0.3), "black")
+
+
+def spare_tyre(k, x, y, z, r=0.3, axis="y"):
+    k.cyl(r, 0.18, (x, y, z), "rubber", axis=axis, seg=14, caps={0: "steel", 1: "steel"})
+    k.cyl(r * 0.4, 0.2, (x, y, z), "steel_d", axis=axis, seg=8)
+
+
+def bumper(k, y, W, z, mat="steel_d", front=True):
+    k.box((W + 0.05, 0.12, 0.14), (0, y, z), mat, bevel=0.02)
+    for s in (-1, 1):
+        k.box((0.14, 0.14, 0.16), (s * (W / 2 + 0.02), y, z), mat, bevel=0.02)
+
+
+def mirrors(k, y, z, W):
+    for s in (-1, 1):
+        k.box((0.04, 0.05, 0.22), (s * (W / 2 + 0.05), y, z + 0.1), "black", rot=(0, 0, 12 * s))
+        k.box((0.04, 0.16, 0.12), (s * (W / 2 + 0.1), y, z + 0.2), "black", bevel=0.01)
+
+
+def door_seams(k, W, y0, y1, z0, z1, n=2):
+    """Thin dark panel gaps and handles on both sides of a cabin."""
+    for s in (-1, 1):
+        x = s * (W / 2 - 0.045)
+        for i in range(n + 1):
+            y = y0 + (y1 - y0) * i / n
+            k.box((0.02, 0.025, z1 - z0), (x, y, (z0 + z1) / 2), "black")
+        for i in range(n):
+            y = y0 + (y1 - y0) * (i + 0.8) / n
+            k.box((0.03, 0.12, 0.03), (x + s * 0.01, y, z1 - 0.12), "steel_d")
+
+
+def car_body(k, L, W, paint, z0=0.35, hood=0.82, roof=1.38, cab0=-0.1, cab1=1.15, wheel_r=0.34, axle=(-1.0, 1.1), pickup=False, trim="paint_grey"):
+    """A passenger car in side profile (front -y): sloped bonnet, wheel arches, bumpers, cabin with pillars, mirrors,
+    door seams, grille, lights, exhaust. Returns the roof z."""
     y0, y1 = -L / 2, L / 2
     ya, yb = y0 + L * 0.3, y0 + L * 0.52  # base of windscreen, top of windscreen
-    prof = [(y0, z0 + 0.1), (y0 + 0.08, z0), (y1 - 0.1, z0), (y1, z0 + 0.1), (y1, hood), (y0 + 0.05, hood - 0.03)]
-    k.prism(prof, "x", -W / 2, W / 2, paint, side_mats=[paint] * 6)
+    prof = [(y0, z0 + 0.12), (y0 + 0.1, z0 + 0.02), (y1 - 0.12, z0 + 0.02), (y1, z0 + 0.12), (y1, hood - 0.05), (y1 - 0.06, hood), (y0 + 0.5, hood), (y0 + 0.05, hood - 0.1)]
+    k.prism(prof, "x", -W / 2, W / 2, paint, side_mats=[paint] * 8, bevel=0.02)
+    k.box((W - 0.1, 0.9, 0.04), (0, y0 + 0.55, hood + 0.01), paint, rot=(-1, 0, 0))
+    k.box((0.5, 0.35, 0.03), (0, y0 + 0.8, hood + 0.035), "steel_d", bevel=0.01)  # bonnet scoop / seam
+    for s in (-1, 1):  # sill and flare
+        k.box((0.04, L - 0.6, 0.1), (s * (W / 2 + 0.01), 0, z0 + 0.1), "steel_d")
     # cabin
     if pickup:
         c1 = y0 + L * 0.62
-        cab = [(ya, hood), (yb, roof), (c1 - 0.1, roof), (c1, hood)]
-        k.prism(cab, "x", -W / 2 + 0.05, W / 2 - 0.05, paint, side_mats=[paint] * 4)
+        cab = [(ya, hood), (yb, roof), (c1 - 0.12, roof), (c1, hood)]
+        k.prism(cab, "x", -W / 2 + 0.05, W / 2 - 0.05, paint, side_mats=[paint] * 4, bevel=0.02)
         k.box((W - 0.2, 0.04, roof - hood - 0.2), (0, (ya + yb) / 2 - 0.02, (hood + roof) / 2), "glass", rot=(-24, 0, 0))
+        k.box((W - 0.3, 0.04, 0.3), (0, c1 - 0.04, hood + 0.3), "glass")
         for s in (-1, 1):
             k.box((0.03, (c1 - yb) * 0.8, roof - hood - 0.22), (s * (W / 2 - 0.04), (yb + c1) / 2, (hood + roof) / 2 - 0.02), "glass")
-        # open bed
+            k.box((0.04, 0.05, roof - hood), (s * (W / 2 - 0.04), (yb + c1) / 2 - 0.02, (hood + roof) / 2), paint)  # B pillar
+        door_seams(k, W, yb - 0.1, c1, hood + 0.02, roof - 0.28, n=1)
+        # open bed with ribbed floor, wheel humps and a tail gate
         for s in (-1, 1):
-            k.box((0.05, y1 - c1, 0.3), (s * (W / 2 - 0.025), (c1 + y1) / 2, hood + 0.12), paint)
-        k.box((W, 0.05, 0.3), (0, y1 - 0.025, hood + 0.12), paint)
-        k.box((W, 0.05, 0.3), (0, c1 + 0.02, hood + 0.12), paint)
+            k.box((0.06, y1 - c1, 0.34), (s * (W / 2 - 0.03), (c1 + y1) / 2, hood + 0.14), paint, bevel=0.015)
+            k.box((0.1, y1 - c1, 0.04), (s * (W / 2 - 0.03), (c1 + y1) / 2, hood + 0.32), "steel_d")
+            k.box((0.3, 0.8, 0.14), (s * (W / 2 - 0.24), y1 - 0.9, hood + 0.06), paint, bevel=0.02)
+        k.box((W, 0.06, 0.34), (0, y1 - 0.03, hood + 0.14), paint, bevel=0.015)
+        k.box((W - 0.1, 0.05, 0.05), (0, y1 + 0.01, hood + 0.1), "steel_d")  # tail gate latch bar
+        k.box((W - 0.1, 0.07, 0.34), (0, c1 + 0.03, hood + 0.14), paint, bevel=0.015)
+        for i in range(5):
+            k.box((W - 0.14, 0.03, 0.02), (0, c1 + 0.2 + i * (y1 - c1 - 0.3) / 4, hood + 0.0), "steel_d")
+        k.box((0.6, 0.06, 0.08), (0, c1 - 0.06, roof + 0.02), "steel_d")
     else:
         c0, c1 = ya, y1 - L * 0.16
         cab = [(c0, hood), (yb, roof), (c1 - 0.45, roof), (c1, hood)]
-        k.prism(cab, "x", -W / 2 + 0.06, W / 2 - 0.06, paint, side_mats=[paint] * 4)
-        k.box((W - 0.2, 0.04, roof - hood - 0.16), (0, (ya + yb) / 2 - 0.02, (hood + roof) / 2 + 0.0), "glass", rot=(-30, 0, 0))
+        k.prism(cab, "x", -W / 2 + 0.06, W / 2 - 0.06, paint, side_mats=[paint] * 4, bevel=0.025)
+        k.box((W - 0.2, 0.04, roof - hood - 0.16), (0, (ya + yb) / 2 - 0.02, (hood + roof) / 2), "glass", rot=(-30, 0, 0))
         k.box((W - 0.26, 0.04, roof - hood - 0.2), (0, c1 - 0.2, (hood + roof) / 2), "glass", rot=(35, 0, 0))
         for s in (-1, 1):
             k.box((0.03, (c1 - yb) * 0.85, roof - hood - 0.2), (s * (W / 2 - 0.06), (yb + c1) / 2 - 0.1, (hood + roof) / 2), "glass")
+            k.box((0.04, 0.06, roof - hood - 0.1), (s * (W / 2 - 0.05), (yb + c1) / 2 - 0.1, (hood + roof) / 2), paint)  # B pillar
+        door_seams(k, W, c0 + 0.05, c1 - 0.5, hood + 0.02, roof - 0.28, n=2)
+        k.box((W - 0.3, 0.05, 0.06), (0, y1 - 0.05, hood + 0.06), paint, rot=(0, 0, 0))  # boot lid lip
+    mirrors(k, ya + 0.15, hood, W)
     for ay in axle:
         for s in (-1, 1):
-            wheel(k, s * (W / 2 - 0.05), ay * L / 3.4, wheel_r, 0.24)
+            arch(k, s * (W / 2 - 0.1), ay * L / 3.4, wheel_r, z0 - 0.15, depth=0.3)
+            wheel(k, s * (W / 2 - 0.05), ay * L / 3.4, wheel_r, 0.26)
     lights(k, y0 + 0.01, z0 + 0.38, W)
     lights(k, y1 - 0.01, z0 + 0.38, W, front=False)
-    k.box((W - 0.2, 0.05, 0.08), (0, y0 + 0.02, z0 + 0.12), "steel_d")
+    bumper(k, y0 - 0.03, W, z0 + 0.1)
+    bumper(k, y1 + 0.03, W, z0 + 0.1, front=False)
+    # grille with slats
+    k.box((W - 0.7, 0.04, 0.2), (0, y0 - 0.005, z0 + 0.36), "black")
+    for i in range(4):
+        k.box((W - 0.76, 0.02, 0.02), (0, y0 - 0.03, z0 + 0.3 + i * 0.05), "steel_d")
+    k.cyl(0.04, 0.5, (0.5, y1 + 0.08, z0 + 0.04), "steel_d", axis="y", seg=6)  # exhaust
+    k.box((0.2, 0.06, 0.1), (-0.4, y1 + 0.02, z0 + 0.28), "white")  # plate
     return roof
 
 
 def plates(k, pts, mat="plate"):
-    """Welded steel plates: each (x, y, z, sx, sy, sz, rotx)."""
+    """Welded steel plates with rivets along the edges: each (x, y, z, sx, sy, sz, rotx[, material])."""
     for p in pts:
-        k.box((p[3], p[4], p[5]), (p[0], p[1], p[2]), mat if len(p) < 8 else p[7], rot=(p[6] if len(p) > 6 else 0, 0, 0))
+        m = mat if len(p) < 8 else p[7]
+        k.box((p[3], p[4], p[5]), (p[0], p[1], p[2]), m, rot=(p[6] if len(p) > 6 else 0, 0, 0), bevel=0.015)
+        if min(p[3], p[4], p[5]) < 0.12 and max(p[3], p[4], p[5]) > 0.3 and (p[6] if len(p) > 6 else 0) == 0:
+            big = [p[3], p[4], p[5]]
+            ax = big.index(min(big))
+            n = max(2, int(max(big) / 0.3))
+            axn = "xyz"[ax]
+            span = [i for i in (0, 1, 2) if i != ax]
+            u = max(span, key=lambda i: big[i])
+            for i in range(n):
+                f = (i + 0.5) / n - 0.5
+                c = [p[0], p[1], p[2]]
+                c[u] += f * big[u] * 0.9
+                c[ax] += big[ax] / 2 + 0.005
+                rivets(k, [(c[0], c[1], c[2], axn)], r=0.018)
+
+
+def roof_rack(k, y0, y1, z, W, mat="steel_d"):
+    k.box((W, 0.04, 0.04), (0, y0, z), mat)
+    k.box((W, 0.04, 0.04), (0, y1, z), mat)
+    for s in (-1, 1):
+        k.box((0.04, y1 - y0, 0.04), (s * W / 2, (y0 + y1) / 2, z), mat)
+    for i in range(4):
+        k.box((W, 0.025, 0.025), (0, y0 + (y1 - y0) * (i + 0.5) / 4, z), mat)
+    for s in (-1, 1):
+        for y in (y0, y1):
+            k.box((0.04, 0.04, 0.08), (s * W / 2, y, z - 0.04), mat)
+
+
+def sandbags(k, x, y, z, w, d, rows=2):
+    for r in range(rows):
+        for i in range(max(2, int(w / 0.28))):
+            k.box((0.26, d, 0.12), (x - w / 2 + 0.14 + i * (w - 0.28) / max(1, int(w / 0.28) - 1) + (0.07 if r % 2 else 0), y, z + 0.07 + r * 0.12), "sandbag", bevel=0.03)
 
 
 @model
@@ -290,7 +415,14 @@ def sedan():
     car_body(k, 3.6, 1.7, "paint_blue", z0=0.32, hood=0.78, roof=1.3)
     k.box((0.7, 0.6, 0.05), (0, 0.9, 1.33), TEAM)  # painted team stripe on the roof
     k.box((0.5, 0.3, 0.05), (0.0, -0.9, 0.82), "rust")
-    k.box((1.2, 0.05, 0.05), (0, 1.8, 1.0), "gun")  # roof-less luggage rack on the boot
+    roof_rack(k, 0.2, 1.4, 1.36, 1.1)  # roof rack with luggage
+    k.box((0.9, 0.6, 0.3), (0, 0.8, 1.52), "tarp_green", bevel=0.05)
+    k.box((1.0, 0.04, 0.04), (0, 0.8, 1.64), "rope") if False else None
+    k.box((0.04, 0.04, 0.32), (-0.2, 0.8, 1.52), "black")
+    k.box((0.04, 0.04, 0.32), (0.2, 0.8, 1.52), "black")
+    jerrycan(k, 0.55, 1.55, 1.36, "paint_red", 0)
+    antenna(k, 0.7, 0.5, 1.3, 1.1)
+    spare_tyre(k, 0, 1.75, 0.75, 0.28, "y")
     return k
 
 
@@ -300,15 +432,34 @@ def technical():
     car_body(k, 3.7, 1.8, "paint_white", z0=0.4, hood=0.9, roof=1.5, pickup=True, wheel_r=0.4, axle=(-1.0, 1.05))
     k.box((0.7, 0.5, 0.05), (0, -0.4, 1.0), TEAM)
     k.box((0.4, 0.4, 0.04), (0.3, -1.2, 0.93), "rust")
+    # welded plate on the cab's front and a bar over the roof
+    plates(k, [(0, -0.82, 1.46, 1.5, 0.05, 0.12, 0), (0, -0.1, 1.55, 1.3, 0.8, 0.05, 0, "plate_rust")])
+    for s in (-1, 1):
+        k.box((0.05, 0.05, 0.4), (s * 0.7, -0.45, 1.68), "steel_d")
+    roof_rack(k, 0.35, 0.9, 1.58, 1.1)
+    sandbags(k, 0, 1.7, 0.92, 1.5, 0.16, rows=1)
+    jerrycan(k, -0.55, 1.35, 0.92, "olive")
+    jerrycan(k, -0.55, 1.1, 0.92, "olive", 20)
+    k.box((0.5, 0.4, 0.2), (0.5, 1.25, 1.0), "tarp_orange", bevel=0.04)
+    antenna(k, 0.85, 0.3, 1.5, 1.3)
     t = k.part("Turret", (0, 0.95, 1.1))
     with k.into(t):
+        k.cyl(0.3, 0.1, (0, 0.95, 1.0), "steel_d", seg=10)
         k.box((0.5, 0.5, 0.06), (0, 0.95, 1.08), "steel_d")
         k.box((0.3, 0.2, 0.5), (0, 0.95, 1.12), "plate")
-        k.box((0.5, 0.05, 0.4), (0, 0.78, 1.45), "plate")  # shield
+        for s in (-1, 1):
+            k.box((0.05, 0.3, 0.14), (s * 0.28, 0.95, 1.5), "steel_d")  # trunnion arms
+        k.box((0.56, 0.05, 0.42), (0, 0.76, 1.46), "plate", bevel=0.015)  # shield
+        k.box((0.4, 0.04, 0.12), (0, 0.735, 1.5), "black")  # slit
+        rivets(k, [(x, 0.745, z, "y") for x in (-0.22, 0.22) for z in (1.3, 1.6)])
     b = k.part("Turret_Barrel", (0, 0.88, 1.45), t)
     with k.into(b):
         k.box((0.12, 0.3, 0.14), (0, 0.84, 1.45), "steel_d")
+        k.box((0.18, 0.2, 0.2), (0, 1.05, 1.45), "gun")  # receiver
         k.cyl(0.035, 0.8, (0, 0.8, 1.45), "gun", axis="-y", seg=8)
+        k.cyl(0.05, 0.4, (0, 0.7, 1.45), "steel_d", axis="-y", seg=8)  # jacket
+        k.cyl(0.06, 0.1, (0, 0.0, 1.45), "black", axis="-y", seg=8)  # flash hider
+        k.box((0.14, 0.2, 0.1), (0.14, 1.0, 1.4), "olive", bevel=0.01)  # ammo box
     k.part("Turret_Muzzle", (0, 0.0, 1.45), b)
     return k
 
@@ -317,19 +468,38 @@ def technical():
 def minibus():
     k = Kit("minibus")
     L, W, H = 4.6, 2.0, 1.9
-    k.box((W, L, H - 0.45), (0, 0, 0.45 + (H - 0.45) / 2), "paint_yellow", bevel=0.04, taper=(0.94, 0.96))
-    k.box((W - 0.1, 0.9, 0.4), (0, -L / 2 + 0.3, 0.7), "paint_yellow")
+    k.box((W, L, H - 0.45), (0, 0, 0.45 + (H - 0.45) / 2), "paint_yellow", bevel=0.05, taper=(0.94, 0.96))
+    k.box((W - 0.1, 0.9, 0.4), (0, -L / 2 + 0.3, 0.7), "paint_yellow", bevel=0.03)
+    k.box((W + 0.04, L - 0.4, 0.1), (0, 0, 0.5), "steel_d")  # sill
+    k.box((W - 0.2, 0.04, 0.1), (0, 0, H - 0.1), "paint_grey") if False else None
     for s in (-1, 1):
         for i in range(5):
             k.box((0.03, 0.6, 0.45), (s * (W / 2 + 0.01), -1.5 + i * 0.7, 1.45), "glass")
-        plates(k, [(s * (W / 2 + 0.03), -0.7, 1.0, 0.05, 2.6, 0.7, 0), (s * (W / 2 + 0.03), 1.2, 1.0, 0.05, 1.2, 0.7, 0, "plate_rust")])
+            k.box((0.04, 0.04, 0.5), (s * (W / 2 + 0.015), -1.85 + i * 0.7, 1.45), "steel_d")  # window pillars
+        k.box((0.04, 0.8, 1.0), (s * (W / 2 + 0.03), -1.6, 1.0), "paint_yellow", bevel=0.01)  # door
+        k.box((0.04, 0.03, 1.0), (s * (W / 2 + 0.05), -1.2, 1.0), "black")
+        plates(k, [(s * (W / 2 + 0.03), -0.5, 1.0, 0.05, 2.0, 0.7, 0), (s * (W / 2 + 0.03), 1.3, 1.0, 0.05, 1.1, 0.7, 0, "plate_rust")])
         for ay in (-1.45, 1.4):
+            arch(k, s * (W / 2 - 0.1), ay, 0.42, 0.0, depth=0.34)
             wheel(k, s * (W / 2 - 0.1), ay, 0.42, 0.3)
+        k.box((0.12, 0.22, 0.24), (s * (W / 2 - 0.15), -L / 2 - 0.02, 0.48), "steel_d")
     k.box((W - 0.3, 0.05, 0.7), (0, -L / 2 - 0.02, 1.25), "glass", rot=(-8, 0, 0))
+    k.box((0.04, 0.05, 0.7), (0, -L / 2 - 0.03, 1.25), "steel_d")  # screen divider
     plates(k, [(0, -L / 2 - 0.05, 1.7, W - 0.2, 0.06, 0.16, 0), (0, -L / 2 - 0.05, 0.85, W - 0.4, 0.08, 0.4, 0, "plate_rust")])
-    k.box((1.2, 2.2, 0.08), (0, 0.4, H + 0.04), "plate_rust")  # roof plate
-    k.box((0.8, 0.8, 0.3), (0, 0.4, H + 0.2), TEAM)
+    for s in (-1, 1):
+        k.box((0.05, 0.12, 0.3), (s * (W / 2 + 0.06), -L / 2 + 0.3, 1.3), "black", rot=(0, 0, 0))  # mirrors
+        k.box((0.18, 0.04, 0.5), (s * 0.5, -L / 2 - 0.1, 1.3), "black", rot=(-10, 0, 0))  # wipers
+    k.box((1.2, 2.2, 0.08), (0, 0.4, H + 0.04), "plate_rust", bevel=0.02)  # roof plate
+    k.box((0.8, 0.8, 0.3), (0, 0.4, H + 0.2), TEAM, bevel=0.03)
+    roof_rack(k, -1.9, -0.5, H + 0.04, 1.6)
+    for i in range(3):  # roof luggage and spare tyres
+        spare_tyre(k, -0.4 * (i - 1), 1.9 if False else -1.2, H + 0.3 + 0.0, 0.3, "y") if i == 1 else None
+    k.box((1.2, 0.5, 0.3), (0, 1.8, H + 0.2), "tarp_blue", bevel=0.05)
     lights(k, -L / 2 - 0.02, 0.8, W)
+    bumper(k, -L / 2 - 0.08, W, 0.35)
+    bumper(k, L / 2 + 0.05, W, 0.35, front=False)
+    k.box((W - 0.2, 0.05, 0.3), (0, L / 2 + 0.01, 1.2), "glass")  # rear window
+    antenna(k, 0.85, -1.9, H, 1.2)
     return k
 
 
@@ -337,26 +507,45 @@ def minibus():
 def atgm_jeep():
     k = Kit("atgm_jeep")
     L, W = 3.3, 1.7
-    k.box((W, L, 0.45), (0, 0, 0.58), "paint_green", bevel=0.03)
-    k.box((W - 0.1, 1.1, 0.35), (0, -L / 2 + 0.55, 0.92), "paint_green")  # hood
+    k.box((W, L, 0.45), (0, 0, 0.58), "paint_green", bevel=0.04)
+    k.box((W - 0.1, 1.1, 0.35), (0, -L / 2 + 0.55, 0.92), "paint_green", bevel=0.03)  # hood
+    k.box((0.5, 0.4, 0.04), (0, -L / 2 + 0.6, 1.11), "steel_d", bevel=0.01)
+    for i in range(3):  # grille
+        k.box((W - 0.5, 0.02, 0.05), (0, -L / 2 - 0.01, 0.6 + i * 0.12), "steel_d")
     k.box((W - 0.2, 0.05, 0.6), (0, -0.4, 1.2), "glass", rot=(-20, 0, 0))
+    k.box((W - 0.1, 0.05, 0.05), (0, -0.52, 1.5), "steel_d", rot=(-20, 0, 0))  # screen frame
     for s in (-1, 1):
-        k.box((0.06, 0.9, 0.7), (s * (W / 2 - 0.1), 0.4, 1.0), "paint_green")  # seats' sides
-        k.box((0.3, 0.7, 0.2), (s * 0.4, 0.5, 0.95), "cloth_black")
+        k.box((0.06, 0.9, 0.7), (s * (W / 2 - 0.1), 0.4, 1.0), "paint_green", bevel=0.015)  # seats' sides
+        k.box((0.3, 0.7, 0.2), (s * 0.4, 0.5, 0.95), "cloth_black", bevel=0.04)
+        k.box((0.3, 0.1, 0.4), (s * 0.4, 0.88, 1.1), "cloth_black", bevel=0.04)  # seat backs
         for ay in (-1.0, 1.0):
+            arch(k, s * (W / 2 - 0.1), ay, 0.4, 0.0, depth=0.3)
             wheel(k, s * (W / 2 - 0.05), ay, 0.4, 0.26)
+        k.box((0.05, 0.05, 0.8), (s * 0.6, -0.5, 1.4), "steel_d", rot=(-20, 0, 0))  # screen posts
     k.box((0.6, 0.4, 0.04), (0, -1.0, 0.77), TEAM)
-    k.box((1.2, 0.05, 0.35), (0, L / 2 - 0.1, 1.0), "plate")
+    k.box((1.2, 0.05, 0.35), (0, L / 2 - 0.1, 1.0), "plate", bevel=0.015)
+    spare_tyre(k, 0.35, L / 2 + 0.12, 0.85, 0.32, "y")  # spare on the tailgate
+    jerrycan(k, -0.55, L / 2 + 0.06, 0.62, "olive")
+    k.box((0.5, 0.08, 0.2), (-0.6, -0.3, 1.6) if False else (-0.6, 0.0, 0.8), "olive", bevel=0.01) if False else None
+    bumper(k, -L / 2 - 0.04, W, 0.5)
+    lights(k, -L / 2 - 0.02, 0.8, W)
+    k.cyl(0.04, 0.6, (0.7, L / 2 + 0.05, 0.5), "steel_d", axis="y", seg=6)
+    antenna(k, -0.75, 0.1, 1.2, 1.3)
     t = k.part("Turret", (0, 0.9, 1.0))
     with k.into(t):
         k.cyl(0.3, 0.12, (0, 0.9, 0.92), "steel_d", seg=10)
-        k.box((0.5, 0.5, 0.1), (0, 0.9, 1.05), "plate")
+        k.box((0.5, 0.5, 0.1), (0, 0.9, 1.05), "plate", bevel=0.015)
+        k.cyl(0.08, 0.28, (0, 0.9, 1.1), "steel_d", seg=8)
     b = k.part("Turret_Barrel", (0, 0.9, 1.3), t)
     with k.into(b):
-        k.box((0.4, 0.35, 0.3), (0, 0.9, 1.32), "steel_d")
+        k.box((0.4, 0.35, 0.3), (0, 0.9, 1.32), "steel_d", bevel=0.02)
         for s in (-1, 1):
-            k.cyl(0.07, 0.9, (s * 0.14, 0.7, 1.32), "olive", axis="-y", seg=8)
+            k.cyl(0.07, 0.9, (s * 0.14, 0.7, 1.32), "olive", axis="-y", seg=10, caps={1: "steel_d"})
+            k.cyl(0.075, 0.08, (s * 0.14, 0.15, 1.32), "steel_d", axis="-y", seg=10)
+            k.box((0.05, 0.4, 0.08), (s * 0.14, 0.9, 1.15), "steel_d")  # tube mounts
         k.box((0.1, 0.1, 0.12), (0, 0.55, 1.5), "glass")
+        k.box((0.18, 0.3, 0.12), (0, 0.75, 1.52), "black", bevel=0.01)  # sight housing
+        k.box((0.3, 0.12, 0.2), (0, 1.12, 1.32), "plate", bevel=0.015)  # battery box
     k.part("Turret_Muzzle", (0, -0.2, 1.32), b)
     return k
 
@@ -365,23 +554,37 @@ def pickup_base(k, paint, L=3.7, W=1.8):
     car_body(k, L, W, paint, z0=0.4, hood=0.9, roof=1.5, pickup=True, wheel_r=0.4, axle=(-1.0, 1.05))
     k.box((0.7, 0.5, 0.05), (0, -0.4, 1.0), TEAM)
     k.box((0.4, 0.4, 0.04), (-0.3, -1.2, 0.93), "rust")
+    antenna(k, 0.85, 0.3, 1.5, 1.2)
+    roof_rack(k, 0.3, 0.85, 1.58, 1.1)
 
 
 @model
 def flak_pickup():
     k = Kit("flak_pickup")
     pickup_base(k, "paint_orange")
-    plates(k, [(0, 0.1, 1.66, 1.2, 1.0, 0.06, 0, "plate"), (0, 1.75, 1.2, 1.6, 0.05, 0.4, 0)])
+    plates(k, [(0, 0.1, 1.66, 1.2, 1.0, 0.06, 0), (0, 1.75, 1.2, 1.6, 0.05, 0.4, 0)])
+    for s in (-1, 1):  # bed side plates and ammunition crates
+        plates(k, [(s * 0.88, 1.3, 1.2, 0.05, 1.0, 0.36, 0, "plate_rust")])
+        k.box((0.3, 0.4, 0.22), (s * 0.55, 1.55, 1.03), "olive", bevel=0.02)
+        k.box((0.1, 0.04, 0.05), (s * 0.55, 1.35, 1.12), "steel_d")
     t = k.part("Turret", (0, 1.1, 1.0))
     with k.into(t):
         k.cyl(0.35, 0.1, (0, 1.1, 0.95), "steel_d", seg=10)
-        k.box((0.5, 0.5, 0.35), (0, 1.1, 1.2), "plate")
+        k.box((0.5, 0.5, 0.35), (0, 1.1, 1.2), "plate", bevel=0.02)
+        for s in (-1, 1):
+            k.box((0.08, 0.5, 0.36), (s * 0.34, 1.1, 1.5), "steel_d", bevel=0.01)  # cradle
+            k.box((0.2, 0.2, 0.06), (s * 0.26, 1.24, 1.3), "steel_d")
     b = k.part("Turret_Barrel", (0, 1.1, 1.5), t)
     with k.into(b):
-        k.box((0.6, 0.35, 0.3), (0, 1.1, 1.5), "steel_d")
+        k.box((0.6, 0.35, 0.3), (0, 1.1, 1.5), "steel_d", bevel=0.02)
+        k.box((0.5, 0.2, 0.2), (0, 1.35, 1.52), "olive", bevel=0.02)  # magazine
         for sx in (-0.2, 0.2):
             for sz in (-0.1, 0.1):
                 k.cyl(0.03, 0.95, (sx, 1.0, 1.5 + sz), "gun", axis="-y", seg=6)
+                k.cyl(0.045, 0.3, (sx, 0.5, 1.5 + sz), "steel_d", axis="-y", seg=8)
+                k.cyl(0.05, 0.08, (sx, 0.05, 1.5 + sz), "black", axis="-y", seg=8)
+        k.box((0.1, 0.18, 0.1), (0.0, 0.8, 1.72), "glass")
+        k.box((0.04, 0.35, 0.04), (0.0, 0.9, 1.68), "steel_d")  # ring sight
     k.part("Turret_Muzzle", (0, 0.05, 1.5), b)
     return k
 
@@ -390,16 +593,24 @@ def flak_pickup():
 def rocket_pickup():
     k = Kit("rocket_pickup")
     pickup_base(k, "paint_red")
+    for s in (-1, 1):
+        plates(k, [(s * 0.88, 1.35, 1.2, 0.05, 1.1, 0.36, 0, "plate_rust")])
+    k.box((0.5, 0.3, 0.22), (0.0, 1.7, 1.03), "olive", bevel=0.02)  # reload crate
     t = k.part("Turret", (0, 1.15, 1.0))
     with k.into(t):
         k.cyl(0.4, 0.1, (0, 1.15, 0.95), "steel_d", seg=10)
-        k.box((0.9, 0.7, 0.3), (0, 1.15, 1.2), "plate")
+        k.box((0.9, 0.7, 0.3), (0, 1.15, 1.2), "plate", bevel=0.02)
+        rivets(k, [(x, 0.8, 1.2, "y") for x in (-0.35, 0, 0.35)])
     b = k.part("Turret_Barrel", (0, 1.5, 1.4), t)
     with k.into(b):
-        k.box((1.0, 0.9, 0.12), (0, 1.15, 1.42), "steel_d")
+        k.box((1.0, 0.9, 0.12), (0, 1.15, 1.42), "steel_d", bevel=0.015)
+        for s in (-1, 1):
+            k.box((0.06, 1.2, 0.5), (s * 0.5, 0.95, 1.6), "steel_d", bevel=0.01)  # side frames
         for ix in range(3):
             for iz in range(2):
-                k.cyl(0.07, 1.2, (-0.3 + ix * 0.3, 0.55, 1.5 + iz * 0.2), "gun", axis="-y", seg=8)
+                k.cyl(0.07, 1.2, (-0.3 + ix * 0.3, 0.55, 1.5 + iz * 0.2), "gun", axis="-y", seg=10, caps={1: "black"})
+                k.cyl(0.085, 0.1, (-0.3 + ix * 0.3, 0.0, 1.5 + iz * 0.2), "steel_d", axis="-y", seg=10)
+        k.box((0.8, 0.05, 0.5), (0, 1.58, 1.6), "plate")
     k.part("Turret_Muzzle", (0, -0.1, 1.6), b)
     return k
 
@@ -411,24 +622,47 @@ def tractor_cannon():
     for s in (-1, 1):
         wheel(k, s * 0.95, 0.85, 0.7, 0.4, rim="rust")
         wheel(k, s * 0.8, -1.0, 0.4, 0.26, rim="rust")
-    k.box((1.2, 2.8, 0.5), (0, 0, 0.75), "paint_green", bevel=0.03)
-    k.box((0.9, 1.3, 0.55), (0, -1.0, 1.25), "paint_green", taper=(0.9, 0.9))
-    k.cyl(0.07, 0.5, (0.2, -1.4, 1.5), "black", seg=6)
+        k.box((0.5, 1.1, 0.06), (s * 0.95, 0.85, 1.45), "paint_green", bevel=0.02)  # rear mudguards
+        k.box((0.06, 1.1, 0.2), (s * 1.18, 0.85, 1.38), "paint_green")
+        k.box((0.3, 0.5, 0.05), (s * 0.8, -1.0, 0.86), "paint_green", bevel=0.02)  # front mudguards
+    k.box((1.2, 2.8, 0.5), (0, 0, 0.75), "paint_green", bevel=0.04)
+    k.box((0.9, 1.3, 0.55), (0, -1.0, 1.25), "paint_green", taper=(0.9, 0.9), bevel=0.04)
+    for i in range(5):  # grille slats
+        k.box((0.6, 0.02, 0.05), (0, -1.66, 1.1 + i * 0.1), "steel_d")
+    for s in (-1, 1):
+        k.cyl(0.07, 0.08, (s * 0.3, -1.66, 1.4), "yellow", axis="-y", seg=8)
+        k.box((0.04, 0.5, 0.06), (s * 0.46, -1.0, 1.0), "steel_d")  # hood side bars
+    k.cyl(0.07, 0.5, (0.2, -1.4, 1.5), "black", seg=8)  # exhaust
+    k.cyl(0.09, 0.04, (0.2, -1.4, 2.0), "steel_d", seg=8)
     cab = [(0.0, 1.0), (0.2, 1.9), (1.45, 1.9), (1.55, 1.0)]
-    k.prism(cab, "x", -0.65, 0.65, "plate", side_mats=["plate", "plate_rust", "plate", "plate_rust"])
+    k.prism(cab, "x", -0.65, 0.65, "plate", side_mats=["plate", "plate_rust", "plate", "plate_rust"], bevel=0.02)
     k.box((0.9, 0.05, 0.5), (0, -0.0, 1.45), "glass", rot=(-18, 0, 0))
-    plates(k, [(s * 0.78, -0.2, 1.1, 0.07, 1.1, 0.7, 0, "plate_rust") for s in (-1, 1)] + [(0, -1.55, 1.0, 0.9, 0.08, 0.7, 0, "plate")])
-    k.box((0.7, 0.5, 0.05), (0, -1.0, 1.55), TEAM)
+    k.box((0.04, 0.05, 0.5), (0, -0.02, 1.45), "steel_d", rot=(-18, 0, 0))
+    plates(k, [(s * 0.78, -0.2, 1.1, 0.07, 1.1, 0.7, 0, "plate_rust") for s in (-1, 1)] + [(0, -1.55, 1.0, 0.9, 0.08, 0.7, 0), (s * 0.7, 0.4, 1.9, 0.06, 0.7, 0.4, 0, "plate") ] if False else [(s * 0.78, -0.2, 1.1, 0.07, 1.1, 0.7, 0, "plate_rust") for s in (-1, 1)] + [(0, -1.55, 1.0, 0.9, 0.08, 0.7, 0)])
+    k.box((0.7, 0.5, 0.05), (0, -1.0, 1.55), TEAM, bevel=0.01)
+    k.box((1.4, 0.06, 0.1), (0, 1.55, 1.6), "steel_d")  # rear hitch bar
+    k.cyl(0.05, 0.3, (0, 1.65, 1.0), "steel_d", axis="y", seg=6)
+    for s in (-1, 1):
+        k.box((0.1, 0.5, 0.06), (s * 0.5, 0.4, 2.02), "steel_d")  # roof bars
+        jerrycan(k, s * 0.85, 1.15, 1.7 if False else 0.9, "paint_red" if s > 0 else "olive")
+    antenna(k, -0.55, 1.35, 1.9, 1.3)
     t = k.part("Turret", (0, 1.0, 2.0))
     with k.into(t):
-        k.cyl(0.55, 0.12, (0, 1.0, 1.9), "steel_d", seg=12)
-        k.box((0.9, 0.6, 0.1), (0, 1.1, 2.0), "plate")
-        k.box((0.9, 0.06, 0.55), (0, 0.65, 2.3), "plate")  # gun shield
+        k.cyl(0.55, 0.12, (0, 1.0, 1.9), "steel_d", seg=14)
+        k.box((0.9, 0.6, 0.1), (0, 1.1, 2.0), "plate", bevel=0.02)
+        k.box((0.9, 0.06, 0.55), (0, 0.65, 2.3), "plate", bevel=0.02)  # gun shield
+        k.box((0.7, 0.05, 0.1), (0, 0.62, 2.1), "plate_rust")
+        rivets(k, [(x, 0.62, z, "y") for x in (-0.38, 0.38) for z in (2.1, 2.5)])
+        for s in (-1, 1):
+            k.box((0.06, 0.4, 0.2), (s * 0.4, 0.95, 2.15), "steel_d")
     b = k.part("Turret_Barrel", (0, 0.8, 2.3), t)
     with k.into(b):
-        k.box((0.3, 0.5, 0.3), (0, 0.9, 2.3), "steel_d")
-        k.cyl(0.065, 1.7, (0, 0.8, 2.3), "gun", axis="-y", seg=8)
-        k.cyl(0.09, 0.16, (0, -0.8, 2.3), "gun", axis="-y", seg=8)
+        k.box((0.3, 0.5, 0.3), (0, 0.9, 2.3), "steel_d", bevel=0.02)
+        k.cyl(0.065, 1.7, (0, 0.8, 2.3), "gun", axis="-y", seg=10)
+        k.cyl(0.095, 0.5, (0, 0.2, 2.3), "steel_d", axis="-y", seg=10)  # recoil sleeve
+        k.cyl(0.09, 0.16, (0, -0.8, 2.3), "gun", axis="-y", seg=10)
+        k.cyl(0.11, 0.06, (0, -0.74, 2.3), "black", axis="-y", seg=10)  # muzzle brake
+        k.box((0.5, 0.3, 0.14), (0, 1.15, 2.3), "steel_d", bevel=0.02)  # breech
     k.part("Turret_Muzzle", (0, -1.0, 2.3), b)
     return k
 
@@ -437,26 +671,101 @@ def tractor_cannon():
 def rocket_truck():
     k = Kit("rocket_truck")
     L, W = 5.2, 2.2
-    k.box((W, L - 1.8, 0.35), (0, 0.8, 0.8), "plate_rust", bevel=0.03)  # flatbed chassis
-    k.box((W - 0.1, 1.8, 1.0), (0, -L / 2 + 0.9, 1.0), "paint_grey", bevel=0.05, taper=(0.9, 0.9))
+    k.box((W, L - 1.8, 0.35), (0, 0.8, 0.8), "plate_rust", bevel=0.04)  # flatbed chassis
+    for s in (-1, 1):  # fuel tank and tool boxes on the chassis
+        k.cyl(0.22, 1.0, (s * (W / 2 + 0.02), 0.3, 0.6), "steel_d", axis="y", seg=10)
+    k.box((W - 0.1, 1.8, 1.0), (0, -L / 2 + 0.9, 1.0), "paint_grey", bevel=0.06, taper=(0.9, 0.9))
+    k.box((W - 0.2, 0.9, 0.5), (0, -L / 2 + 0.3, 0.7), "paint_grey", bevel=0.04)  # bonnet
+    for i in range(4):
+        k.box((W - 0.8, 0.02, 0.05), (0, -L / 2 - 0.0, 0.6 + i * 0.1), "steel_d")  # grille
     k.box((W - 0.3, 0.05, 0.6), (0, -L / 2 + 0.05, 1.55), "glass", rot=(-10, 0, 0))
-    k.box((0.7, 0.5, 0.05), (0, -L / 2 + 1.0, 1.55), TEAM)
+    k.box((0.04, 0.05, 0.6), (0, -L / 2 + 0.04, 1.55), "steel_d", rot=(-10, 0, 0))
+    k.box((0.7, 0.5, 0.05), (0, -L / 2 + 1.0, 1.55), TEAM, bevel=0.01)
     for s in (-1, 1):
+        k.box((0.04, 1.2, 0.5), (s * (W / 2 - 0.1), -L / 2 + 1.2, 1.3), "glass")  # cab side windows
+        k.box((0.05, 0.05, 0.4), (s * (W / 2 + 0.1), -L / 2 + 0.55, 1.5), "black")  # mirror arms
+        k.box((0.05, 0.16, 0.3), (s * (W / 2 + 0.15), -L / 2 + 0.55, 1.65), "black")
         for ay in (-1.6, 0.9, 1.9):
+            arch(k, s * (W / 2 - 0.1), ay, 0.55, 0.0, depth=0.36)
             wheel(k, s * (W / 2 - 0.1), ay, 0.55, 0.34)
-    k.box((W - 0.3, 1.0, 0.1), (0, -L / 2 + 0.9, 1.55), "plate")
+        k.box((0.14, 0.6, 0.06), (s * (W / 2 + 0.2), 0.9, 0.55), "plate")  # stabiliser feet
+        k.box((0.1, 0.1, 0.4), (s * (W / 2 + 0.2), 1.1, 0.4), "steel_d")
+    k.box((W - 0.3, 1.0, 0.1), (0, -L / 2 + 0.9, 1.55), "plate", bevel=0.015)
+    for i in range(3):  # roof lights
+        k.box((0.14, 0.1, 0.1), (-0.4 + i * 0.4, -L / 2 + 0.2, 1.65), "yellow")
     lights(k, -L / 2 - 0.02, 0.9, W)
+    bumper(k, -L / 2 - 0.08, W, 0.45)
+    antenna(k, 0.9, -L / 2 + 1.5, 1.6, 1.6)
+    spare_tyre(k, -0.8, -0.3, 1.1, 0.4, "x") if False else None
+    k.box((W - 0.3, 0.2, 0.3), (0, 2.5, 0.8), "plate")  # rear bumper bar
     t = k.part("Turret", (0, 1.0, 1.0))
     with k.into(t):
-        k.cyl(0.8, 0.12, (0, 1.0, 0.98), "steel_d", seg=12)
-        k.box((1.5, 2.0, 0.3), (0, 1.1, 1.2), "plate")
+        k.cyl(0.8, 0.12, (0, 1.0, 0.98), "steel_d", seg=14)
+        k.box((1.5, 2.0, 0.3), (0, 1.1, 1.2), "plate", bevel=0.02)
+        for s in (-1, 1):
+            k.box((0.08, 1.8, 0.3), (s * 0.78, 1.1, 1.46), "plate_rust")
+        rivets(k, [(x, 0.1, 1.2, "y") for x in (-0.6, -0.2, 0.2, 0.6)])
     b = k.part("Turret_Barrel", (0, 1.9, 1.5), t)
     with k.into(b):
-        k.box((1.6, 2.0, 0.15), (0, 0.9, 1.5), "steel_d")
+        k.box((1.6, 2.0, 0.15), (0, 0.9, 1.5), "steel_d", bevel=0.015)
+        k.box((1.6, 0.1, 0.55), (0, 1.85, 1.75), "plate")
+        for s in (-1, 1):
+            k.box((0.06, 2.0, 0.6), (s * 0.8, 0.9, 1.75), "steel_d", bevel=0.01)  # side frames
         for ix in range(4):
             for iz in range(2):
-                k.cyl(0.1, 2.6, (-0.55 + ix * 0.37, 0.0, 1.62 + iz * 0.28), "gun", axis="-y", seg=8, caps={1: "black"})
+                k.cyl(0.1, 2.6, (-0.55 + ix * 0.37, 0.0, 1.62 + iz * 0.28), "gun", axis="-y", seg=10, caps={1: "black"})
+                k.cyl(0.12, 0.12, (-0.55 + ix * 0.37, -0.1, 1.62 + iz * 0.28), "steel_d", axis="-y", seg=10)
+                k.cyl(0.12, 0.1, (-0.55 + ix * 0.37, 0.9, 1.62 + iz * 0.28), "steel_d", axis="-y", seg=10)
     k.part("Turret_Muzzle", (0, -1.0, 1.75), b)
+    return k
+
+
+@model
+def bomb_truck():
+    """A delivery van packed with barrels of explosive, wired up for remote control: hazard stripes, blasting cap
+    box, a camera on the roof, an aerial, sandbags round the load."""
+    k = Kit("bomb_truck")
+    L, W = 4.0, 1.8
+    # cab
+    prof = [(-L / 2, 0.5), (-L / 2 + 0.1, 0.38), (-0.4, 0.38), (-0.4, 1.7), (-L / 2 + 0.95, 1.7), (-L / 2 + 0.2, 1.05), (-L / 2, 0.95)]
+    k.prism(prof, "x", -W / 2 + 0.05, W / 2 - 0.05, "paint_white", side_mats=["paint_white"] * 7, bevel=0.025)
+    k.box((W - 0.25, 0.04, 0.5), (0, -L / 2 + 0.62, 1.38), "glass", rot=(-32, 0, 0))
+    for s_ in (-1, 1):
+        k.box((0.03, 0.8, 0.45), (s_ * (W / 2 - 0.045), -0.95, 1.38), "glass")
+        k.box((0.04, 0.03, 0.9), (s_ * (W / 2 - 0.04), -0.55, 1.05), "black")
+        k.box((0.04, 0.03, 0.9), (s_ * (W / 2 - 0.04), -1.45, 1.05), "black")
+        k.box((0.03, 0.12, 0.03), (s_ * (W / 2 - 0.03), -0.65, 1.1), "steel_d")
+        k.box((0.05, 0.05, 0.22), (s_ * (W / 2 + 0.05), -L / 2 + 0.95, 1.15), "black")
+        k.box((0.04, 0.14, 0.12), (s_ * (W / 2 + 0.1), -L / 2 + 0.95, 1.28), "black", bevel=0.01)
+        for ay in (-1.2, 1.2):
+            arch(k, s_ * (W / 2 - 0.1), ay, 0.4, 0.0, depth=0.3)
+            wheel(k, s_ * (W / 2 - 0.05), ay, 0.4, 0.26)
+    # box body (cargo) with hazard stripes and a load of barrels poking out of the open top
+    k.box((W - 0.05, 2.2, 1.0), (0, 0.9, 0.9), "plate_rust", bevel=0.03)
+    k.box((W + 0.02, 2.2, 0.16), (0, 0.9, 1.0), "hazard")
+    for i in range(5):
+        k.box((W - 0.2, 0.03, 0.04), (0, -0.1 + i * 0.5, 1.42), "steel_d")  # ribs
+    for ix in range(3):
+        for iy in range(3):
+            k.cyl(0.24, 0.5, (-0.5 + ix * 0.5, 0.0 + iy * 0.75, 1.4), "paint_orange" if (ix + iy) % 2 else "paint_red", seg=10, caps={1: "steel_d"})
+            k.cyl(0.255, 0.04, (-0.5 + ix * 0.5, 0.0 + iy * 0.75, 1.62), "steel_d", seg=10)
+    k.box((0.6, 0.5, 0.3), (0, 1.9, 1.6), "olive", bevel=0.02)  # blasting box with wires
+    for i in range(3):
+        k.cyl(0.012, 0.9, (-0.2 + i * 0.2, 1.9, 1.7), "black", axis="-y", seg=4)
+    sandbags(k, 0, 2.0, 0.65, 1.7, 0.2, rows=1)
+    k.box((0.7, 0.4, 0.05), (0, -L / 2 + 1.35, 1.72), TEAM, bevel=0.01)
+    # remote control: camera on a stalk and two aerials
+    k.cyl(0.03, 0.3, (0, -L / 2 + 1.45, 1.74), "black", seg=6)
+    k.box((0.14, 0.14, 0.12), (0, -L / 2 + 1.45, 2.06), "steel_d", bevel=0.015)
+    k.cyl(0.04, 0.05, (0, -L / 2 + 1.37, 2.1), "glass", axis="-y", seg=8)
+    antenna(k, 0.7, -0.6, 1.7, 1.2)
+    antenna(k, -0.7, 2.0, 1.55, 1.0)
+    bumper(k, -L / 2 - 0.04, W, 0.45)
+    lights(k, -L / 2 - 0.02, 0.8, W)
+    lights(k, L / 2 + 0.0, 0.8, W, front=False)
+    for i in range(4):
+        k.box((W - 0.8, 0.02, 0.05), (0, -L / 2 - 0.0, 0.62 + i * 0.1), "steel_d")  # grille
+    k.box((W - 0.2, 0.06, 0.2), (0, L / 2 + 0.03, 0.5), "hazard")  # rear bar
     return k
 
 
