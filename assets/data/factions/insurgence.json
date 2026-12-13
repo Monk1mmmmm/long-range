@@ -1839,7 +1839,7 @@
      "speed": 30,
      "kind": "missile",
      "damage_type": "Explosive",
-     "radius": 6.5,
+     "radius": 14,
      "turn_rate": 400,
      "ammo": 1,
      "suicide": true,

@@ -185,7 +185,7 @@ car("rocket_truck", ("Rocket Truck", "Вантажівка-залпівник", 
 car("bomb_truck", ("Bomb Truck", "Вантажівка-бомба", "A remote-controlled delivery van packed with explosives and driven by wire from afar. Give it a ground target (an Attack order): it races there and blows itself up with a huge blast. Fast, fragile, one use; a long way from Coalition's missiles, but just as final.",
                    "Дистанційно кероване фургонне авто, набите вибухівкою, яким рулять здалеку. Дайте йому наземну ціль (наказ атаки): воно мчить туди й підриває себе величезним вибухом. Швидке, крихке, одноразове; далеко не ракета Коаліції, але так само остаточне."),
     2, 110, (130, 900, 330), (1.8, 1.7, 4.0), {"kind": "land", "speed": 10.5, "reverse": 3.0, "accel": 5.0, "turn": 110}, ["chevron", "bar"], armor="Light", categories=["missile"], wreck=False, vision=22,
-    weapons=[weapon("Truck Bomb", "Автомобільна бомба", damage=1500, range=5, reload=1.0, speed=30, kind="missile", damage_type="Explosive", radius=6.5, turn_rate=400, ammo=1, suicide=True, turret=VEH_TURRET(720, 360), targets=["land"])])
+    weapons=[weapon("Truck Bomb", "Автомобільна бомба", damage=1500, range=5, reload=1.0, speed=30, kind="missile", damage_type="Explosive", radius=14, turn_rate=400, ammo=1, suicide=True, turret=VEH_TURRET(720, 360), targets=["land"])])
 
 # ------------------------------------------------------------------------------------------------ air
 AIR = dict(armor="Air", built_by="air", spot_time=4, spot_time_moving=1.0)
