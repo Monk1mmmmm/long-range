@@ -1843,6 +1843,13 @@
      "turn_rate": 400,
      "ammo": 1,
      "suicide": true,
+     "turret": {
+      "yaw_speed": 720,
+      "pitch_speed": 360,
+      "yaw_bone": "Turret",
+      "pitch_bone": "Turret_Barrel",
+      "muzzle_bone": "Turret_Muzzle"
+     },
      "targets": [
       "land"
      ]

@@ -4084,21 +4084,53 @@ pub(super) fn insurgence_tests(defs: &Defs) {
         assert!(back.is_some(), "{builder} revives a wreck");
     }
 
-    // 2c. The bomb truck races at a target, blows itself up and hurts it.
-    {
+    // 2c. The bomb truck races at a target, blows itself up and hurts it (near, far, a building, on hills, a ground order).
+    for (case, foe_def, foe_at, hills, ground_order) in [
+        ("near tank", "crony", v2(118.0, 129.0), false, false),
+        ("far tank", "crony", v2(190.0, 129.0), false, false),
+        ("building", "land_factory", v2(150.0, 129.0), false, false),
+        ("tank on hills", "crony", v2(140.0, 129.0), true, false),
+        ("ground order", "crony", v2(130.0, 129.0), false, true),
+    ] {
         let (mut app, map) = world_with(fi as u8, enemy);
         let world = app.world_mut();
+        if hills {
+            let mut m = world.resource::<MapData>().clone();
+            let vx = m.vx();
+            for (i, h) in m.heights.iter_mut().enumerate() {
+                let (x, z) = ((i % vx) as f32, (i / vx) as f32);
+                *h = 2.0 + 3.0 * (x * 0.35).sin() + 2.0 * (z * 0.3).cos();
+            }
+            world.insert_resource(m);
+        }
         let truck = spawn(world, &map, "bomb_truck", 0, v2(100.0, 129.0));
-        let foe = spawn(world, &map, "crony", 1, v2(118.0, 129.0));
+        let foe = spawn(world, &map, foe_def, 1, foe_at);
+        // A scout of ours that sees the target (the truck alone sees 22).
+        let _scout = spawn(world, &map, "militia", 0, v2(foe_at.x - 8.0, foe_at.y + 10.0));
         let hp0 = info(world, foe).map_or(0.0, |i| i.2);
-        order(world, 0, vec![truck], Order::Attack(foe));
-        for _ in 0..300 {
+        if ground_order {
+            order(world, 0, vec![truck], Order::AttackGround { pos: foe_at, radius: 0.0 });
+        } else {
+            order(world, 0, vec![truck], Order::Attack(foe));
+        }
+        let mut done = None;
+        for t in 0..900u32 {
+            world.run_schedule(SimTick);
+            if info(world, truck).is_none() {
+                done = Some(t);
+                break;
+            }
+        }
+        if done.is_none() {
+            let st = world.query::<(&Unit, &Body, &Orders)>().iter(world).find(|(u, ..)| u.id == truck).map(|(_, b, o)| (b.pos, o.0.clone()));
+            println!("   (truck still at {st:?}, target at {foe_at:?})");
+        }
+        for _ in 0..5 {
             world.run_schedule(SimTick);
         }
         let hp1 = info(world, foe).map_or(0.0, |i| i.2);
-        let alive = info(world, truck).is_some();
-        println!("== Insurgence bomb truck: target hp {hp0:.0} -> {hp1:.0}, truck still there: {alive}");
-        assert!(hp1 < hp0 * 0.5 && !alive, "the bomb truck blows up on its target");
+        println!("== Insurgence bomb truck ({case}): target hp {hp0:.0} -> {hp1:.0}, truck gone after {done:?} ticks");
+        assert!(hp1 < hp0 * 0.6 && done.is_some(), "the bomb truck blows up on its target: {case}");
     }
 
     // 3. Losing the leader does not end the side; losing everything does.

@@ -12,6 +12,7 @@ Insurgence
 - Fitted-out factories (workshops, hangars) upgrade in place like Coalition's: a small one goes to tier 2 and 3, a mid-size one to tier 3, with faster work and a bigger build list. They stay disguised.
 - Fitting out takes circle orders: drag a circle in fit-out mode and every building in it that can be fitted out (visible, neutral or yours, size and builder tier allowing) is queued nearest first; the circle lights them up while dragging. A click still fits out one building.
 - Fix: engineers that can revive (all Insurgence builders) get the Revive button (J) in the command panel, and the revive circle now actually orders them; before, J did nothing for them.
+- Fix: the bomb truck did not blow up when it reached its target sideways (it has a fixed weapon and stopped without facing it, so it sat next to buildings and anything it approached at an angle). It now aims all round, and detonates on tanks, buildings, targets on hills and ground-attack spots (new combat test cases).
 - Fitted-out buildings can no longer be garrisoned, so an engineer's right-click on one means assist. A building must be empty to be fitted out.
 
 ## v0.21.0
