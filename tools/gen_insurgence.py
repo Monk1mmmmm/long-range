@@ -285,12 +285,12 @@ structure("mortar_pit", ("Mortar Pit", "Мінометна яма", "Dug-in mort
           weapons=[weapon("Pit Mortar", "Міномет ями", damage=55, range=118, reload=3.0, speed=50, kind="high_arc", damage_type="Explosive", radius=4.5, min_range=25, spread=4.0, aim_time=0.5, turret={"yaw_speed": 20, "pitch_speed": 50, "yaw_bone": "Turret", "pitch_bone": "Turret_Barrel", "muzzle_bone": "Turret_Muzzle"})])
 add("ap_ied", ("Anti-Personnel IED", "Протипіхотний СВП", "Improvised mine, laid only in circles: click for a small field, drag for a bigger one, mouse wheel for the density. Never on radar and hard to spot; infantry stepping on it lose about half their hit points. Vehicles drive over it.",
                "Саморобна міна, ставиться лише колами: клацніть для малого поля, протягніть для більшого, коліщатко - густина. Не видно на радарі, важко помітити; піхотинці, що наступили, втрачають половину здоров'я. Техніка проїжджає."),
-    tier=1, hp=40, armor="Structure", cost={"mass": 3, "energy": 25, "time": 20}, size=[0.48, 0.16, 0.48], hit_box=[0.48, 0.16, 0.48], footprint=1, stealth=3, spot_time=2, spot_time_moving=2,
+    tier=1, hp=40, armor="Structure", cost={"mass": 3, "energy": 25, "time": 20}, size=[0.48, 0.16, 0.48], hit_box=[0.48, 0.16, 0.48], footprint=1, stealth=3, spot_time=15, spot_time_moving=15,
     mine={"damage": 36, "damage_type": "Explosive", "targets": "infantry", "trigger": 0.5, "radius": 4, "splash": 0.6, "clear": 1, "sight": 4, "defuse": 3}, wreck=False, icon={"shape": "structure", "glyphs": ["mine", "line"]},
     built_by="structure", vision=0, model=mdl("ap_ied", 1.0, "ap_mine"), portrait="icons/units/ap_mine.png")
 add("at_ied", ("Anti-Vehicle IED", "Протитранспортний СВП", "A shell buried in the road, laid only in circles. Never on radar and hard to spot; a vehicle driving over it is crippled.",
                "Снаряд, закопаний у дорозі, ставиться лише колами. Не видно на радарі, важко помітити; машина, що наїхала, виходить з ладу."),
-    tier=2, hp=80, armor="Structure", cost={"mass": 12, "energy": 90, "time": 50}, size=[0.9, 0.2, 0.9], hit_box=[0.9, 0.2, 0.9], footprint=1, stealth=3, spot_time=2, spot_time_moving=2,
+    tier=2, hp=80, armor="Structure", cost={"mass": 12, "energy": 90, "time": 50}, size=[0.9, 0.2, 0.9], hit_box=[0.9, 0.2, 0.9], footprint=1, stealth=3, spot_time=15, spot_time_moving=15,
     mine={"damage": 340, "damage_type": "Explosive", "targets": "vehicles", "trigger": 0.8, "radius": 2.5, "splash": 0.3, "clear": 1, "sight": 4, "defuse": 4}, wreck=False, icon={"shape": "structure", "glyphs": ["mine", "frame"]},
     built_by="fortification", vision=0, model=mdl("at_ied", 1.0, "at_mine"), portrait="icons/units/at_mine.png")
 

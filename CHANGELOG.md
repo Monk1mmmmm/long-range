@@ -5,6 +5,7 @@ Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 
 ## v0.21.1
 
+- Insurgence last stand: with 20 or fewer units and buildings left (after having been bigger, or after the leader fell) a two-minute countdown to defeat starts. It shows beside the player in the list and large at the top middle for the player themselves, and stops if they climb back above 20. Once the leader is dead nothing of theirs has stealth or a spotting delay any more.
 Insurgence
 - Vehicles, aircraft, boats and the leader get the mod's metallic hull look: brushed steel cut into bevelled panels with seams, rivets and vents, the owner's colour on the panel insides, chipped and rusted through, with rust streaks running from the seams. Tyres have tread and dried mud, glass is dusty and cracked. New portraits.
 - More build power: organizer 8, foreman 15, master builder 24, leader 30 (Coalition: engineers 5 / 10 / 15, commander 10).
@@ -13,6 +14,7 @@ Insurgence
 - Fitting out takes circle orders: drag a circle in fit-out mode and every building in it that can be fitted out (visible, neutral or yours, size and builder tier allowing) is queued nearest first; the circle lights them up while dragging. A click still fits out one building.
 - Fix: engineers that can revive (all Insurgence builders) get the Revive button (J) in the command panel, and the revive circle now actually orders them; before, J did nothing for them.
 - Fix: the bomb truck did not blow up when it reached its target sideways (it has a fixed weapon and stopped without facing it, so it sat next to buildings and anything it approached at an angle). It now aims all round, and detonates on tanks, buildings, targets on hills and ground-attack spots (new combat test cases).
+- Insurgence mines (anti-personnel and anti-vehicle IEDs) are much harder to spot: an enemy that comes within range takes 15 s to make one out instead of 1 s (Coalition's mines are unchanged).
 - Fitted-out buildings stay garrisonable like any building, but an engineer's right-click on one is Assist and never walks them in by accident; garrisoning engineers takes an explicit Load order. (An own garrison with only our own units inside can be fitted out; they stay inside.)
 
 ## v0.21.0

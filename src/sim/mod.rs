@@ -517,6 +517,16 @@ pub struct Player {
     #[serde(default)]
     pub power: f32,
     pub start: V2,
+    /// A last stand side (`Faction::last_stand`) with few units left: ticks until it is beaten (0 = no countdown).
+    #[serde(default)]
+    pub doom: u32,
+    /// A last stand side that has lost its commander: nothing of it hides any more (no stealth, no spotting delay).
+    #[serde(default)]
+    pub exposed: bool,
+    /// The countdown can start: the side has had more units and buildings than the last stand limit, or has lost its commander
+    /// (a side that has only just started is not on the brink).
+    #[serde(default)]
+    pub armed: bool,
 }
 
 #[derive(Resource, Clone, Serialize, Deserialize, Default)]

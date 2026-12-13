@@ -871,9 +871,11 @@ fn visibility(mut census: ResMut<Census>, game: Res<Game>, defs: Res<Defs>, map:
         // Stealth level 3 never shows on radar.
         let d = defs.get(c.def);
         let inside = occupied.get(&c.id);
-        let stealth = if inside.is_some() { 3 } else { d.stealth.min(3) as usize };
+        // A last stand side without its commander hides nothing (`Player::exposed`).
+        let ex = game.players.get(c.owner as usize).map_or(false, |p| p.exposed);
+        let stealth = if ex { 0 } else if inside.is_some() { 3 } else { d.stealth.min(3) as usize };
         // Units that take time to spot: `seen` is "in view" here, `near` those that see it at once.
-        let slow = d.spot_time > 0.0 || d.spot_time_moving > 0.0 || inside.is_some_and(|o| o.0 > 0.0 || o.1 > 0.0);
+        let slow = !ex && (d.spot_time > 0.0 || d.spot_time_moving > 0.0 || inside.is_some_and(|o| o.0 > 0.0 || o.1 > 0.0));
         // A mine is made out only from close by (sappers twice as far), never at a glance (`MineDef::sight`).
         let mine2 = d.mine.as_ref().filter(|_| d.is_structure()).map(|m| m.sight * m.sight);
         let (cx, cy) = cell(c.pos);
@@ -949,7 +951,7 @@ fn visibility(mut census: ResMut<Census>, game: Res<Game>, defs: Res<Defs>, map:
         let Ok(mut i) = q.get_mut(c.e) else { continue };
         radar |= traced.get(&c.id).copied().unwrap_or(0);
         if any_sat && c.team != TEAM_NEUTRAL {
-            let stealth = defs.get(c.def).stealth;
+            let stealth = if game.players.get(c.owner as usize).map_or(false, |p| p.exposed) { 0 } else { defs.get(c.def).stealth };
             for (t, v) in sat.iter().enumerate().filter(|(_, v)| **v > 0.0) {
                 let (t, bit) = (t as u8, 1u16 << t);
                 if !hostile(t, c.team) {
@@ -968,7 +970,7 @@ fn visibility(mut census: ResMut<Census>, game: Res<Game>, defs: Res<Defs>, map:
         // while it moves or fires, slowly while it keeps still; out of view the progress drains.
         let d = defs.get(c.def);
         let inside = occupied.get(&c.id).copied().filter(|o| o.0 > 0.0 || o.1 > 0.0);
-        if d.spot_time > 0.0 || d.spot_time_moving > 0.0 || inside.is_some() {
+        if !game.players.get(c.owner as usize).map_or(false, |p| p.exposed) && (d.spot_time > 0.0 || d.spot_time_moving > 0.0 || inside.is_some()) {
             let (st, stm, rider_fire) = inside.unwrap_or((d.spot_time, d.spot_time_moving, false));
             let exposed = c.firing || rider_fire || c.vel.len2() > 0.04;
             let gain = step(if exposed { stm } else { st } * wx.spotting);
@@ -5529,21 +5531,56 @@ fn control_points(mut game: ResMut<Game>, census: Res<Census>, defs: Res<Defs>) 
     }
 }
 
-fn victory(mut game: ResMut<Game>, defs: Res<Defs>, units: Query<&Unit>) {
+fn victory(mut game: ResMut<Game>, defs: Res<Defs>, units: Query<&Unit>, mut effects: ResMut<Effects>) {
     if game.winner.is_some() || game.players.len() < 2 {
         return;
     }
-    // A side that does not fall with its commander (`Faction::last_stand`) is beaten when nothing of it is left.
+    // A side that does not fall with its commander (`Faction::last_stand`) is beaten when nothing of it is left, or
+    // when it has had few units and buildings left (`last_stand_units`; once it has been bigger than that or lost its
+    // commander: `Player::armed`) for `last_stand_secs`: the countdown
+    // (`Player::doom`) starts when it gets that low and stops if it climbs back above. Without its commander
+    // (`Faction::commander`) it is also exposed: no stealth and no spotting delay (`Player::exposed`).
     if game.tick > 5 && game.players.iter().any(|p| p.alive && defs.factions[p.faction as usize].last_stand) {
-        let mut left = vec![false; game.players.len()];
+        let mut left = vec![0u32; game.players.len()];
+        let mut chief = vec![false; game.players.len()];
         for u in &units {
             if let Some(l) = left.get_mut(u.owner as usize) {
-                *l = true;
+                *l += 1;
+                chief[u.owner as usize] |= defs.factions[game.players[u.owner as usize].faction as usize].commander == Some(u.def);
             }
         }
+        let mut gone: Vec<u8> = vec![];
         for (i, p) in game.players.iter_mut().enumerate() {
-            if p.alive && defs.factions[p.faction as usize].last_stand && !left[i] {
+            let f = &defs.factions[p.faction as usize];
+            if !(p.alive && f.last_stand) {
+                continue;
+            }
+            p.exposed = f.commander.is_some() && !chief[i];
+            p.armed |= p.exposed || left[i] > f.last_stand_units;
+            if left[i] == 0 {
                 p.alive = false;
+                p.doom = 0;
+            } else if left[i] <= f.last_stand_units && p.armed {
+                let full = (f.last_stand_secs / DT).round() as u32;
+                if p.doom == 0 {
+                    p.doom = full.max(1);
+                } else {
+                    p.doom -= 1;
+                    if p.doom == 0 {
+                        p.alive = false;
+                        gone.push(i as u8);
+                    }
+                }
+            } else {
+                p.doom = 0;
+            }
+        }
+        // Beaten by the countdown: whatever it still had goes with it.
+        if !gone.is_empty() {
+            for u in &units {
+                if gone.contains(&u.owner) {
+                    effects.damage.push((u.id, 1.0e9, 0, NOBODY));
+                }
             }
         }
     }

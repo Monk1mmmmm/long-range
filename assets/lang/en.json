@@ -310,7 +310,11 @@
     "holds_bleed": "holds {:.0} of {}   -{:.1}/s",
     "holds": "holds {:.0} of {}",
     "points_short_bleed": "{:.0}  -{:.1}/s",
-    "player_defeated": " - defeated"
+    "player_defeated": " - defeated",
+    "last_stand_short": " - defeat in {:02}:{:02}",
+    "last_stand_big": "LAST STAND: DEFEAT IN {:02}:{:02}",
+    "last_stand_hint": "Hold more than {} units and buildings to stop the countdown.",
+    "exposed_hint": "Your leader is dead: nothing of yours hides any more."
   },
   "hud_map": {
     "not_in_sight": "{} (not in sight)",

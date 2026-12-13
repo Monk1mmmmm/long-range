@@ -4133,6 +4133,58 @@ pub(super) fn insurgence_tests(defs: &Defs) {
         assert!(hp1 < hp0 * 0.6 && done.is_some(), "the bomb truck blows up on its target: {case}");
     }
 
+    // 3b. Last stand countdown: 20 or fewer units left (once the side was bigger or lost its leader) = two minutes to
+    // defeat, cancelled by growing back; without the leader nothing hides any more.
+    {
+        let (mut app, map) = world_with(fi as u8, enemy);
+        let world = app.world_mut();
+        for k in 0..30 {
+            spawn(world, &map, "militia", 0, v2(110.0 + (k % 6) as f32 * 2.0, 100.0 + (k / 6) as f32 * 2.0));
+        }
+        for _ in 0..20 {
+            world.run_schedule(SimTick);
+        }
+        let doom0 = world.resource::<Game>().players[0].doom;
+        assert!(doom0 == 0 && world.resource::<Game>().players[0].armed, "a side with more than 20 units has no countdown");
+        let ids: Vec<u32> = world.query::<&Unit>().iter(world).filter(|u| u.owner == 0 && u.def == defs.id("militia").unwrap()).map(|u| u.id).collect();
+        for id in ids.iter().take(15) {
+            world.resource_mut::<Effects>().damage.push((*id, 1.0e9, 0, NOBODY));
+        }
+        for _ in 0..30 {
+            world.run_schedule(SimTick);
+        }
+        let doom1 = world.resource::<Game>().players[0].doom;
+        println!("== Insurgence last stand countdown: doom {doom1} ticks with 17 left");
+        assert!(doom1 > 1000 && doom1 <= 1200 && world.resource::<Game>().players[0].alive, "twenty or fewer start a two minute countdown");
+        for k in 0..6 {
+            spawn(world, &map, "militia", 0, v2(130.0 + k as f32 * 2.0, 100.0));
+        }
+        for _ in 0..5 {
+            world.run_schedule(SimTick);
+        }
+        assert!(world.resource::<Game>().players[0].doom == 0, "growing back above 20 stops the countdown");
+        for _ in 0..6 {
+            let id = world.query::<&Unit>().iter(world).find(|u| u.owner == 0 && u.def == defs.id("militia").unwrap()).map(|u| u.id).unwrap();
+            world.resource_mut::<Effects>().damage.push((id, 1.0e9, 0, NOBODY));
+            for _ in 0..3 {
+                world.run_schedule(SimTick);
+            }
+        }
+        let leader = world.query::<&Unit>().iter(world).find(|u| u.owner == 0 && u.def == defs.id("leader").unwrap()).map(|u| u.id).unwrap();
+        world.resource_mut::<Effects>().damage.push((leader, 1.0e9, 0, NOBODY));
+        let mut over = None;
+        for t in 0..1400u32 {
+            world.run_schedule(SimTick);
+            if !world.resource::<Game>().players[0].alive {
+                over = Some(t);
+                break;
+            }
+        }
+        let g = world.resource::<Game>();
+        println!("== Insurgence last stand countdown: beaten after {over:?} ticks, exposed {}, winner {:?}", g.players[0].exposed, g.winner);
+        assert!(over.is_some_and(|t| (1100..=1300).contains(&t)) && g.players[0].exposed && g.winner == Some(1), "the countdown ends in defeat");
+    }
+
     // 3. Losing the leader does not end the side; losing everything does.
     {
         let (mut app, _) = world_with(fi as u8, enemy);

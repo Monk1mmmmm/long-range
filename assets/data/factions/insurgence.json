@@ -3148,8 +3148,8 @@
    ],
    "footprint": 1,
    "stealth": 3,
-   "spot_time": 2,
-   "spot_time_moving": 2,
+   "spot_time": 15,
+   "spot_time_moving": 15,
    "mine": {
     "damage": 36,
     "damage_type": "Explosive",
@@ -3204,8 +3204,8 @@
    ],
    "footprint": 1,
    "stealth": 3,
-   "spot_time": 2,
-   "spot_time_moving": 2,
+   "spot_time": 15,
+   "spot_time_moving": 15,
    "mine": {
     "damage": 340,
     "damage_type": "Explosive",

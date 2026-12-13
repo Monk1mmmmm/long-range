@@ -3101,7 +3101,21 @@ pub fn ui_system(mut p: UiParams) -> Result {
         let pad = 7.0;
         let fnt = font(13.0);
         let width = |t: &str| hud.layout_no_wrap(t.to_string(), fnt.clone(), Color32::WHITE).size().x;
-        let names: Vec<String> = game.players.iter().map(|pl| if pl.alive { pl.name.clone() } else { format!("{}{}", pl.name, tr!("hud_top_bar.player_defeated")) }).collect();
+        // A last stand side with few units left shows the time until its defeat beside its name.
+        let doom_secs = |pl: &crate::sim::Player| (pl.doom as f32 * DT).ceil() as u32;
+        let names: Vec<String> = game
+            .players
+            .iter()
+            .map(|pl| {
+                if !pl.alive {
+                    format!("{}{}", pl.name, tr!("hud_top_bar.player_defeated"))
+                } else if pl.doom > 0 {
+                    format!("{}{}", pl.name, tr!("hud_top_bar.last_stand_short", doom_secs(pl) / 60, doom_secs(pl) % 60))
+                } else {
+                    pl.name.clone()
+                }
+            })
+            .collect();
         let name_w = names.iter().map(|n| width(n)).fold(60.0, f32::max);
         let team_w = 28.0;
         let pts_w = if game.mode == MODE_POINTS { 50.0 } else { 0.0 };
@@ -3124,7 +3138,7 @@ pub fn ui_system(mut p: UiParams) -> Result {
             let mut x = x0 + pad;
             hud.rect_filled(rect(x, cy - 5.0, 10.0, 10.0), 2.0, if pl.alive { c } else { dim });
             x += 16.0;
-            hud.text(Pos2::new(x, cy), Align2::LEFT_CENTER, &names[k], fnt.clone(), if pl.alive { Color32::WHITE } else { dim });
+            hud.text(Pos2::new(x, cy), Align2::LEFT_CENTER, &names[k], fnt.clone(), if !pl.alive { dim } else if pl.doom > 0 { rgba(255, 105, 90, 255) } else { Color32::WHITE });
             x += name_w + 10.0;
             hud.text(Pos2::new(x, cy), Align2::LEFT_CENTER, format!("T{}", pl.team + 1), font(12.0), if pl.alive { rgba(190, 190, 190, 255) } else { dim });
             x += team_w;
@@ -3141,6 +3155,30 @@ pub fn ui_system(mut p: UiParams) -> Result {
                     hud.text(Pos2::new(x + eco_w - 4.0, cy), Align2::RIGHT_CENTER, format!("+{:.1}", if pl.alive { inc } else { 0.0 }), font(12.0), if pl.alive { rgba(110, 255, 130, 255) } else { dim });
                     x += eco_w;
                 }
+            }
+        }
+    }
+
+    // The player's own last stand countdown: big, top middle.
+    if !observer {
+        if let Some(pl) = game.players.get(view.me as usize).filter(|pl| pl.alive && (pl.doom > 0 || pl.exposed)) {
+            let mut y = TOP + 46.0;
+            if pl.doom > 0 {
+                let secs = (pl.doom as f32 * DT).ceil() as u32;
+                let line = tr!("hud_top_bar.last_stand_big", secs / 60, secs % 60);
+                let pulse = if secs <= 20 && (secs % 2 == 0) { rgba(255, 190, 60, 255) } else { rgba(255, 80, 70, 255) };
+                hud.text(Pos2::new(sw * 0.5 + 2.0, y + 2.0), Align2::CENTER_CENTER, &line, font(34.0), rgba(0, 0, 0, 230));
+                hud.text(Pos2::new(sw * 0.5, y), Align2::CENTER_CENTER, &line, font(34.0), pulse);
+                y += 30.0;
+                let hint = tr!("hud_top_bar.last_stand_hint", defs.factions[pl.faction as usize].last_stand_units);
+                hud.text(Pos2::new(sw * 0.5 + 1.0, y + 1.0), Align2::CENTER_CENTER, &hint, font(15.0), rgba(0, 0, 0, 230));
+                hud.text(Pos2::new(sw * 0.5, y), Align2::CENTER_CENTER, &hint, font(15.0), rgba(235, 235, 235, 255));
+                y += 22.0;
+            }
+            if pl.exposed {
+                let hint = tr!("hud_top_bar.exposed_hint");
+                hud.text(Pos2::new(sw * 0.5 + 1.0, y + 1.0), Align2::CENTER_CENTER, &hint, font(15.0), rgba(0, 0, 0, 230));
+                hud.text(Pos2::new(sw * 0.5, y), Align2::CENTER_CENTER, &hint, font(15.0), rgba(255, 190, 120, 255));
             }
         }
     }

@@ -57,6 +57,12 @@ fn one() -> f32 {
 fn albedo_brightness() -> f32 {
     2.1
 }
+fn twenty() -> u32 {
+    20
+}
+fn two_minutes() -> f32 {
+    120.0
+}
 fn one_f32() -> f32 {
     1.0
 }
@@ -1554,6 +1560,12 @@ struct FactionFile {
     /// The side is not beaten by losing its commander: it fights on until it has nothing left.
     #[serde(default)]
     last_stand: bool,
+    /// A last stand side with this many units and buildings left or fewer starts the countdown to its defeat ...
+    #[serde(default = "twenty")]
+    last_stand_units: u32,
+    /// ... which runs this many seconds and stops if it climbs back above that number.
+    #[serde(default = "two_minutes")]
+    last_stand_secs: f32,
     /// Work in progress: the lobby marks it and the AIs do not play it.
     #[serde(default)]
     experimental: bool,
@@ -1571,6 +1583,8 @@ pub struct Faction {
     pub start_units: Vec<DefId>,
     /// Losing the commander does not end the side (`sim::victory`).
     pub last_stand: bool,
+    pub last_stand_units: u32,
+    pub last_stand_secs: f32,
     /// The AIs cannot play it.
     pub experimental: bool,
 }
@@ -1947,7 +1961,7 @@ impl Defs {
                 units.push(u);
             }
             commanders.push((ff.commander, ff.start_units));
-            factions.push(Faction { id: ff.id, name: ff.name, playable: ff.playable, commander: None, units: ids, start_units: vec![], last_stand: ff.last_stand, experimental: ff.experimental });
+            factions.push(Faction { id: ff.id, name: ff.name, playable: ff.playable, commander: None, units: ids, start_units: vec![], last_stand: ff.last_stand, last_stand_units: ff.last_stand_units, last_stand_secs: ff.last_stand_secs, experimental: ff.experimental });
         }
         let mut by_name = HashMap::new();
         for u in &units {
