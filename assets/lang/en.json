@@ -1448,6 +1448,26 @@
     "scrap_generator": {
       "name": "Scrap Generator",
       "desc": "A car engine on blocks burning whatever there is: a little energy anywhere, no building needed. It stands in the open, so the enemy sees it like any building."
+    },
+    "motor_pump": {
+      "name": "Motor Pump",
+      "desc": "A hand pump with a moped engine bolted on: more mass from the same deposit. Upgraded from a hand pump in place, or built straight on a deposit."
+    },
+    "diesel_pump": {
+      "name": "Diesel Pump",
+      "desc": "A tractor diesel driving a proper well pump, under a tin roof: the most a deposit gives the movement. Upgraded from a motor pump in place, or built straight on a deposit."
+    },
+    "recycler2_t2": {
+      "name": "Scrap Recycler 2",
+      "desc": "Melts scrap and sorts the leftovers of the old world: produces mass out of nothing but a little energy. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist."
+    },
+    "recycler2_t3": {
+      "name": "Scrap Recycler 3",
+      "desc": "Melts scrap and sorts the leftovers of the old world: produces mass out of nothing but a little energy. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist."
+    },
+    "recycler4_t3": {
+      "name": "Scrap Recycler 3",
+      "desc": "Melts scrap and sorts the leftovers of the old world: produces mass out of nothing but a little energy. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist."
     }
   },
   "weapons": {

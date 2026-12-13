@@ -70,8 +70,8 @@
     ],
     "tier": 2,
     "revive": true,
-    "revive_speed": 3.0,
-    "revive_bonus": 0.4
+    "revive_speed": 4.0,
+    "revive_bonus": 0.5
    },
    "weapons": [
     {
@@ -338,8 +338,8 @@
     ],
     "tier": 1,
     "revive": true,
-    "revive_speed": 3.0,
-    "revive_bonus": 0.4
+    "revive_speed": 4.0,
+    "revive_bonus": 0.5
    },
    "model": {
     "mesh": "models/organizer.glb",
@@ -430,8 +430,8 @@
     ],
     "tier": 2,
     "revive": true,
-    "revive_speed": 3.0,
-    "revive_bonus": 0.4
+    "revive_speed": 4.0,
+    "revive_bonus": 0.5
    },
    "model": {
     "mesh": "models/organizer.glb",
@@ -522,8 +522,8 @@
     ],
     "tier": 3,
     "revive": true,
-    "revive_speed": 3.0,
-    "revive_bonus": 0.4
+    "revive_speed": 4.0,
+    "revive_bonus": 0.5
    },
    "model": {
     "mesh": "models/organizer.glb",
@@ -2551,6 +2551,13 @@
     "upkeep": 3
    },
    "needs_deposit": true,
+   "upgrade": "motor_pump",
+   "build": {
+    "rate": 8,
+    "range": 0,
+    "categories": [],
+    "tier": 1
+   },
    "model": {
     "mesh": "models/hand_pump.glb",
     "albedo": "models/hand_pump_albedo.png",
@@ -2559,6 +2566,105 @@
     "brightness": 1.0
    },
    "portrait": "icons/units/hand_pump.png"
+  },
+  {
+   "id": "motor_pump",
+   "name": "Motor Pump",
+   "desc": "A hand pump with a moped engine bolted on: more mass from the same deposit. Upgraded from a hand pump in place, or built straight on a deposit.",
+   "tier": 2,
+   "hp": 700,
+   "armor": "Structure",
+   "cost": {
+    "mass": 140,
+    "energy": 1000,
+    "time": 300
+   },
+   "size": [
+    2.0,
+    1.8,
+    2.0
+   ],
+   "footprint": 1,
+   "icon": {
+    "shape": "structure",
+    "glyphs": [
+     "mass",
+     "dot"
+    ]
+   },
+   "built_by": "structure",
+   "vision": 0,
+   "hit_box": [
+    1.7,
+    1.8,
+    1.7
+   ],
+   "eco": {
+    "mass": 2.6,
+    "upkeep": 8
+   },
+   "needs_deposit": true,
+   "upgrade": "diesel_pump",
+   "build": {
+    "rate": 12,
+    "range": 0,
+    "categories": [],
+    "tier": 2
+   },
+   "model": {
+    "mesh": "models/motor_pump.glb",
+    "albedo": "models/motor_pump_albedo.png",
+    "team_mask": "models/motor_pump_team.png",
+    "scale": 1.0,
+    "brightness": 1.0
+   },
+   "portrait": "icons/units/motor_pump.png"
+  },
+  {
+   "id": "diesel_pump",
+   "name": "Diesel Pump",
+   "desc": "A tractor diesel driving a proper well pump, under a tin roof: the most a deposit gives the movement. Upgraded from a motor pump in place, or built straight on a deposit.",
+   "tier": 3,
+   "hp": 1400,
+   "armor": "Structure",
+   "cost": {
+    "mass": 380,
+    "energy": 3200,
+    "time": 600
+   },
+   "size": [
+    2.0,
+    2.2,
+    2.0
+   ],
+   "footprint": 1,
+   "icon": {
+    "shape": "structure",
+    "glyphs": [
+     "mass",
+     "dot"
+    ]
+   },
+   "built_by": "structure",
+   "vision": 0,
+   "hit_box": [
+    1.95,
+    2.2,
+    1.93
+   ],
+   "eco": {
+    "mass": 4.2,
+    "upkeep": 18
+   },
+   "needs_deposit": true,
+   "model": {
+    "mesh": "models/diesel_pump.glb",
+    "albedo": "models/diesel_pump_albedo.png",
+    "team_mask": "models/diesel_pump_team.png",
+    "scale": 1.0,
+    "brightness": 1.0
+   },
+   "portrait": "icons/units/diesel_pump.png"
   },
   {
    "id": "scrap_generator",
@@ -4254,7 +4360,14 @@
     "team_mask": "models/tenement_team.png",
     "scale": 1.0,
     "brightness": 1.0
-   }
+   },
+   "build": {
+    "rate": 10,
+    "range": 0,
+    "categories": [],
+    "tier": 1
+   },
+   "upgrade": "recycler2_t2"
   },
   {
    "id": "recycler4",
@@ -4301,7 +4414,14 @@
     "team_mask": "models/tenement_team.png",
     "scale": 1.0,
     "brightness": 1.0
-   }
+   },
+   "build": {
+    "rate": 10,
+    "range": 0,
+    "categories": [],
+    "tier": 2
+   },
+   "upgrade": "recycler4_t3"
   },
   {
    "id": "recycler6",
@@ -4340,6 +4460,158 @@
    "eco": {
     "mass": 6.5,
     "upkeep": 18
+   },
+   "portrait": "icons/units/recycler.png",
+   "model": {
+    "mesh": "models/tenement.glb",
+    "albedo": "models/tenement_albedo.png",
+    "team_mask": "models/tenement_team.png",
+    "scale": 1.0,
+    "brightness": 1.0
+   }
+  },
+  {
+   "id": "recycler2_t2",
+   "name": "Scrap Recycler 2",
+   "desc": "Melts scrap and sorts the leftovers of the old world: produces mass out of nothing but a little energy. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist.",
+   "tier": 2,
+   "hp": 900,
+   "armor": "Structure",
+   "cost": {
+    "mass": 80,
+    "energy": 600,
+    "time": 250
+   },
+   "size": [
+    4.0,
+    3.0,
+    4.0
+   ],
+   "footprint": 2,
+   "convert": {
+    "group": "recycler"
+   },
+   "covert": true,
+   "transport": {
+    "capacity": 3
+   },
+   "built_by": "convert",
+   "vision": 18,
+   "icon": {
+    "shape": "structure",
+    "glyphs": [
+     "mass",
+     "ring"
+    ]
+   },
+   "wreck": true,
+   "eco": {
+    "mass": 3.0,
+    "upkeep": 9
+   },
+   "portrait": "icons/units/recycler.png",
+   "model": {
+    "mesh": "models/tenement.glb",
+    "albedo": "models/tenement_albedo.png",
+    "team_mask": "models/tenement_team.png",
+    "scale": 1.0,
+    "brightness": 1.0
+   },
+   "build": {
+    "rate": 10,
+    "range": 0,
+    "categories": [],
+    "tier": 2
+   },
+   "upgrade": "recycler2_t3"
+  },
+  {
+   "id": "recycler2_t3",
+   "name": "Scrap Recycler 3",
+   "desc": "Melts scrap and sorts the leftovers of the old world: produces mass out of nothing but a little energy. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist.",
+   "tier": 3,
+   "hp": 1300,
+   "armor": "Structure",
+   "cost": {
+    "mass": 180,
+    "energy": 1400,
+    "time": 500
+   },
+   "size": [
+    4.0,
+    3.0,
+    4.0
+   ],
+   "footprint": 2,
+   "convert": {
+    "group": "recycler"
+   },
+   "covert": true,
+   "transport": {
+    "capacity": 3
+   },
+   "built_by": "convert",
+   "vision": 18,
+   "icon": {
+    "shape": "structure",
+    "glyphs": [
+     "mass",
+     "ring"
+    ]
+   },
+   "wreck": true,
+   "eco": {
+    "mass": 6.0,
+    "upkeep": 18
+   },
+   "portrait": "icons/units/recycler.png",
+   "model": {
+    "mesh": "models/tenement.glb",
+    "albedo": "models/tenement_albedo.png",
+    "team_mask": "models/tenement_team.png",
+    "scale": 1.0,
+    "brightness": 1.0
+   },
+   "upgrade": "recycler2_t2"
+  },
+  {
+   "id": "recycler4_t3",
+   "name": "Scrap Recycler 3",
+   "desc": "Melts scrap and sorts the leftovers of the old world: produces mass out of nothing but a little energy. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist.",
+   "tier": 3,
+   "hp": 2200,
+   "armor": "Structure",
+   "cost": {
+    "mass": 140,
+    "energy": 1100,
+    "time": 400
+   },
+   "size": [
+    8.0,
+    3.0,
+    8.0
+   ],
+   "footprint": 4,
+   "convert": {
+    "group": "recycler"
+   },
+   "covert": true,
+   "transport": {
+    "capacity": 6
+   },
+   "built_by": "convert",
+   "vision": 18,
+   "icon": {
+    "shape": "structure",
+    "glyphs": [
+     "mass",
+     "frame"
+    ]
+   },
+   "wreck": true,
+   "eco": {
+    "mass": 7.5,
+    "upkeep": 20
    },
    "portrait": "icons/units/recycler.png",
    "model": {
