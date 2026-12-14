@@ -6,7 +6,7 @@ Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 ## v0.21.4
 
 Insurgence
-- Only regular troops remain: the RPG Fighter, Marksman, MANPADS Gunner and Mortar Crew are gone (rocket cars, nests and the drone pilots cover their jobs). Militiamen and Machine Gunners now carry **binoculars** like the Coalition's troopers.
+- The Machine Gunner is cut; the Militiaman is the regular trooper, and now carries **binoculars** like the Coalition's troopers.
 - Anti-air machine guns (Flak Pickup, Flak Nest) also fire at ground targets like machine guns.
 - New **Gun Truck** (tier 2): a Surf-like support vehicle with twin heavy machine guns that sweep infantry and soft cars at short range.
 - The Rocket Truck now really lobs its rockets in a high arc (like the other units with a dot icon); the Coalition's Heavy Battery too.

@@ -192,94 +192,6 @@
    "portrait": "icons/units/militia.png"
   },
   {
-   "id": "gunner",
-   "name": "Machine Gunner",
-   "desc": "Infantry with a light machine gun: long bursts that sweep infantry and cars, and bounce off armour.",
-   "stealth": 3,
-   "assault": 6,
-   "categories": [
-    "infantry"
-   ],
-   "tier": 1,
-   "hp": 90,
-   "regen": 0.8,
-   "armor": "Light",
-   "cost": {
-    "mass": 60,
-    "energy": 430,
-    "time": 150
-   },
-   "size": [
-    0.7,
-    1.0,
-    0.7
-   ],
-   "hit_box": [
-    0.5,
-    0.95,
-    0.45
-   ],
-   "icon": {
-    "shape": "bot",
-    "glyphs": [
-     "plus",
-     "bar"
-    ]
-   },
-   "built_by": "land",
-   "move": {
-    "kind": "land",
-    "reverse": 2.0,
-    "accel": 5.0,
-    "turn": 150,
-    "speed": 4.4
-   },
-   "vision": 40,
-   "spot_time": 9,
-   "spot_time_moving": 1.5,
-   "weapons": [
-    {
-     "name": "Light Machine Gun",
-     "prefer": "infantry",
-     "damage": 2.4,
-     "range": 21,
-     "reload": 0.55,
-     "speed": 60,
-     "kind": "direct",
-     "damage_type": "SmallArms",
-     "salvo": 4,
-     "salvo_delay": 0.06,
-     "spread": 0.9,
-     "turret": {
-      "yaw_speed": 180,
-      "pitch_speed": 180,
-      "yaw_bone": "Torso",
-      "pitch_bone": "Arm",
-      "muzzle_bone": "Muzzle"
-     }
-    }
-   ],
-   "seize_factories": true,
-   "wreck": false,
-   "binoculars": {
-    "range": 140,
-    "angle": 20,
-    "turn": 40,
-    "scan": 60
-   },
-   "model": {
-    "mesh": "models/gunner_hd.glb",
-    "albedo": "models/gunner_hd_albedo.png",
-    "team_mask": "models/gunner_hd_team.png",
-    "scale": 1.0,
-    "brightness": 1.0,
-    "mesh_low": "models/gunner.glb",
-    "albedo_low": "models/gunner_albedo.png",
-    "team_mask_low": "models/gunner_team.png"
-   },
-   "portrait": "icons/units/gunner.png"
-  },
-  {
    "id": "organizer",
    "name": "Organizer",
    "desc": "Local organizer: fits out neutral and own buildings for the cause (workshops, generators, hangars), builds slums, barricades and nests. Slow, but a house converted costs a fraction of a house built. Like every engineer of the movement, brings wrecks back to life fast and cheap (right-click a wreck, or J and drag a circle).",
@@ -563,6 +475,338 @@
     "team_mask_low": "models/organizer_team.png"
    },
    "portrait": "icons/units/master_builder.png"
+  },
+  {
+   "id": "rpg",
+   "name": "RPG Fighter",
+   "desc": "Infantry with a rocket-propelled grenade. One strong shot at armour, then a long reload; best from a window.",
+   "stealth": 3,
+   "assault": 6,
+   "categories": [
+    "infantry"
+   ],
+   "tier": 2,
+   "hp": 100,
+   "regen": 0.8,
+   "armor": "Light",
+   "cost": {
+    "mass": 110,
+    "energy": 800,
+    "time": 350
+   },
+   "size": [
+    0.7,
+    1.0,
+    0.7
+   ],
+   "hit_box": [
+    0.5,
+    0.95,
+    0.45
+   ],
+   "icon": {
+    "shape": "bot",
+    "glyphs": [
+     "line"
+    ]
+   },
+   "built_by": "land",
+   "move": {
+    "kind": "land",
+    "reverse": 2.0,
+    "accel": 5.0,
+    "turn": 150,
+    "speed": 4.4
+   },
+   "vision": 40,
+   "spot_time": 9,
+   "spot_time_moving": 1.5,
+   "weapons": [
+    {
+     "name": "RPG",
+     "prefer": "armored",
+     "damage": 150,
+     "range": 45,
+     "reload": 9.0,
+     "speed": 26,
+     "kind": "direct",
+     "damage_type": "AP",
+     "radius": 1.5,
+     "spread": 0.5,
+     "aim_time": 1.5,
+     "turret": {
+      "yaw_speed": 180,
+      "pitch_speed": 180,
+      "yaw_bone": "Torso",
+      "pitch_bone": "Arm",
+      "muzzle_bone": "Muzzle"
+     }
+    }
+   ],
+   "seize_factories": true,
+   "wreck": false,
+   "model": {
+    "mesh": "models/rpg_hd.glb",
+    "albedo": "models/rpg_hd_albedo.png",
+    "team_mask": "models/rpg_hd_team.png",
+    "scale": 1.0,
+    "brightness": 1.0,
+    "mesh_low": "models/rpg.glb",
+    "albedo_low": "models/rpg_albedo.png",
+    "team_mask_low": "models/rpg_team.png"
+   },
+   "portrait": "icons/units/rpg.png"
+  },
+  {
+   "id": "marksman",
+   "name": "Marksman",
+   "desc": "Patient shooter with a scoped rifle: picks off infantry from far away, and shrugs off the wait for a clear shot.",
+   "stealth": 3,
+   "assault": 6,
+   "categories": [
+    "infantry"
+   ],
+   "tier": 2,
+   "hp": 70,
+   "regen": 0.8,
+   "armor": "Light",
+   "cost": {
+    "mass": 90,
+    "energy": 900,
+    "time": 400
+   },
+   "size": [
+    0.7,
+    1.0,
+    0.7
+   ],
+   "hit_box": [
+    0.5,
+    0.95,
+    0.45
+   ],
+   "icon": {
+    "shape": "bot",
+    "glyphs": [
+     "scope"
+    ]
+   },
+   "built_by": "land",
+   "move": {
+    "kind": "land",
+    "reverse": 2.0,
+    "accel": 5.0,
+    "turn": 150,
+    "speed": 4.4
+   },
+   "vision": 40,
+   "spot_time": 9,
+   "spot_time_moving": 1.5,
+   "weapons": [
+    {
+     "name": "Scoped Rifle",
+     "prefer": "infantry",
+     "damage": 48,
+     "range": 115,
+     "reload": 5.5,
+     "speed": 150,
+     "kind": "direct",
+     "damage_type": "SmallArms",
+     "spread": 0.2,
+     "aim_time": 1.4,
+     "snipe": true,
+     "turret": {
+      "yaw_speed": 180,
+      "pitch_speed": 180,
+      "yaw_bone": "Torso",
+      "pitch_bone": "Arm",
+      "muzzle_bone": "Muzzle"
+     }
+    }
+   ],
+   "seize_factories": true,
+   "wreck": false,
+   "model": {
+    "mesh": "models/marksman_hd.glb",
+    "albedo": "models/marksman_hd_albedo.png",
+    "team_mask": "models/marksman_hd_team.png",
+    "scale": 1.0,
+    "brightness": 1.0,
+    "mesh_low": "models/marksman.glb",
+    "albedo_low": "models/marksman_albedo.png",
+    "team_mask_low": "models/marksman_team.png"
+   },
+   "portrait": "icons/units/marksman.png"
+  },
+  {
+   "id": "manpads",
+   "name": "MANPADS Gunner",
+   "desc": "Infantry with a shoulder-fired anti-air missile. Six rounds; spent rounds come back for mass.",
+   "stealth": 3,
+   "assault": 6,
+   "categories": [
+    "infantry",
+    "anti_air"
+   ],
+   "tier": 2,
+   "hp": 85,
+   "regen": 0.8,
+   "armor": "Light",
+   "cost": {
+    "mass": 100,
+    "energy": 900,
+    "time": 380
+   },
+   "size": [
+    0.7,
+    1.0,
+    0.7
+   ],
+   "hit_box": [
+    0.5,
+    0.95,
+    0.45
+   ],
+   "icon": {
+    "shape": "bot",
+    "glyphs": [
+     "arc",
+     "chevron"
+    ]
+   },
+   "built_by": "land",
+   "move": {
+    "kind": "land",
+    "reverse": 2.0,
+    "accel": 5.0,
+    "turn": 150,
+    "speed": 4.4
+   },
+   "vision": 40,
+   "spot_time": 9,
+   "spot_time_moving": 1.5,
+   "weapons": [
+    {
+     "name": "Homing AA Missile",
+     "ammo": 6,
+     "rearm": 60,
+     "rearm_mass": 18,
+     "damage": 105,
+     "range": 78,
+     "reload": 6.5,
+     "speed": 38,
+     "kind": "missile",
+     "damage_type": "AP",
+     "turn_rate": 140,
+     "aim_time": 0.6,
+     "turret": {
+      "yaw_speed": 180,
+      "pitch_speed": 180,
+      "yaw_bone": "Torso",
+      "pitch_bone": "Arm",
+      "muzzle_bone": "Muzzle"
+     },
+     "targets": [
+      "air"
+     ]
+    }
+   ],
+   "seize_factories": true,
+   "wreck": false,
+   "model": {
+    "mesh": "models/manpads_hd.glb",
+    "albedo": "models/manpads_hd_albedo.png",
+    "team_mask": "models/manpads_hd_team.png",
+    "scale": 1.0,
+    "brightness": 1.0,
+    "mesh_low": "models/manpads.glb",
+    "albedo_low": "models/manpads_albedo.png",
+    "team_mask_low": "models/manpads_team.png"
+   },
+   "portrait": "icons/units/manpads.png"
+  },
+  {
+   "id": "mortar_team",
+   "name": "Mortar Crew",
+   "desc": "Two men and a mortar: lobs shells over walls and hills at what the scouts see. Cannot fire up close; fires only when still.",
+   "stealth": 3,
+   "assault": 6,
+   "categories": [
+    "infantry",
+    "artillery"
+   ],
+   "tier": 2,
+   "hp": 90,
+   "regen": 0.8,
+   "armor": "Light",
+   "cost": {
+    "mass": 95,
+    "energy": 700,
+    "time": 380
+   },
+   "size": [
+    0.9,
+    0.9,
+    0.9
+   ],
+   "hit_box": [
+    0.5,
+    0.95,
+    0.45
+   ],
+   "icon": {
+    "shape": "bot",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "built_by": "land",
+   "move": {
+    "kind": "land",
+    "reverse": 2.0,
+    "accel": 5.0,
+    "turn": 150,
+    "speed": 3.8
+   },
+   "vision": 40,
+   "spot_time": 9,
+   "spot_time_moving": 1.5,
+   "weapons": [
+    {
+     "name": "Mortar",
+     "damage": 48,
+     "range": 105,
+     "reload": 3.8,
+     "speed": 50,
+     "kind": "high_arc",
+     "damage_type": "Explosive",
+     "radius": 4.0,
+     "min_range": 25,
+     "spread": 7.0,
+     "aim_time": 0.5,
+     "hold": 3.0,
+     "turret": {
+      "yaw_speed": 180,
+      "pitch_speed": 180,
+      "yaw_bone": "Torso",
+      "pitch_bone": "Arm",
+      "muzzle_bone": "Muzzle"
+     }
+    }
+   ],
+   "seize_factories": true,
+   "wreck": false,
+   "model": {
+    "mesh": "models/mortar_team_hd.glb",
+    "albedo": "models/mortar_team_hd_albedo.png",
+    "team_mask": "models/mortar_team_hd_team.png",
+    "scale": 1.0,
+    "brightness": 1.0,
+    "mesh_low": "models/mortar_team.glb",
+    "albedo_low": "models/mortar_team_albedo.png",
+    "team_mask_low": "models/mortar_team_team.png"
+   },
+   "portrait": "icons/units/mortar_team.png"
   },
   {
    "id": "quad_pilot",

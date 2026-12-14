@@ -10,7 +10,7 @@ import json, os, re
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 UNITS = []   # unit dicts in order
 TEXT = {}    # id -> (name_en, name_uk, desc_en, desc_uk)
-REMOVED = ["rpg", "marksman", "manpads", "mortar_team"]  # roster cuts: their texts are deleted
+REMOVED = ["gunner"]  # roster cuts: their texts are deleted
 WEAPON_UK = {}  # weapon name -> Ukrainian name
 
 
@@ -19,7 +19,7 @@ def slug(s):
 
 
 # People with a high-detail model (art/people_hd.py, `<name>_hd`): shown at high building detail, the blocky one below it.
-HD_PEOPLE = {"leader", "militia", "gunner", "organizer", "quad_pilot", "fpv_pilot"}
+HD_PEOPLE = {"leader", "militia", "organizer", "rpg", "marksman", "manpads", "mortar_team", "quad_pilot", "fpv_pilot"}
 
 
 def mdl(id, scale=1.0, mesh=None, **extra):
@@ -92,10 +92,6 @@ infantry("militia", ("Militiaman", "Ополченець", "Volunteer with an as
                      "Доброволець зі штурмовою гвинтівкою. Дешевший і витриваліший за будь-якого машинного солдата, і їх завжди більше. Ховається в будівлях і окопах."),
          1, 85, (38, 280, 90), 4.8, icon=("bot", ["plus"]), binoculars=TROOPER_BINOCULARS,
          weapons=[weapon("Assault Rifle", "Штурмова гвинтівка", prefer="infantry", damage=3.4, range=16.5, reload=0.3, speed=40, kind="direct", damage_type="SmallArms", spread=0.5, turret=rifle_turret())])
-infantry("gunner", ("Machine Gunner", "Кулеметник", "Infantry with a light machine gun: long bursts that sweep infantry and cars, and bounce off armour.",
-                    "Піхотинець із ручним кулеметом: довгі черги косять піхоту й машини та відскакують від броні."),
-         1, 90, (60, 430, 150), 4.4, icon=("bot", ["plus", "bar"]), binoculars=TROOPER_BINOCULARS,
-         weapons=[weapon("Light Machine Gun", "Ручний кулемет", prefer="infantry", damage=2.4, range=21, reload=0.55, speed=60, kind="direct", damage_type="SmallArms", salvo=4, salvo_delay=0.06, spread=0.9, turret=rifle_turret())])
 infantry("organizer", ("Organizer", "Організатор", "Local organizer: fits out neutral and own buildings for the cause (workshops, generators, hangars), builds slums, barricades and nests. Slow, but a house converted costs a fraction of a house built. Like every engineer of the movement, brings wrecks back to life fast and cheap (right-click a wreck, or J and drag a circle).",
                        "Місцевий організатор: облаштовує нейтральні й свої будівлі під потреби руху (майстерні, генератори, ангари), зводить халупи, барикади й гнізда. Повільний, але переобладнати будинок набагато дешевше, ніж звести новий. Як і кожен інженер руху, швидко й дешево оживляє уламки (ПКМ по уламку або J і коло)."),
          1, 90, (50, 250, 240), 4.2, icon=("bot", ["eng"]), regen=0.6, assault=3,
@@ -111,6 +107,22 @@ infantry("master_builder", ("Master Builder", "Майстер-будівельн
          3, 130, (220, 1500, 800), 4.2, icon=("bot", ["eng"]), regen=0.6, assault=3, model=mdl("organizer", 1.0, "organizer"),
          eco={"store_mass": 30}, build={"rate": 24, "range": 7, "categories": ["structure", "convert", "fortification"], "tier": 3, "revive": True, "revive_speed": 4.0, "revive_bonus": 0.5},
          weapons=[weapon("Pistol", "Пістолет", prefer="infantry", damage=2, range=10, reload=0.5, speed=30, kind="direct", damage_type="SmallArms", spread=0.8, turret=rifle_turret())])
+infantry("rpg", ("RPG Fighter", "Гранатометник", "Infantry with a rocket-propelled grenade. One strong shot at armour, then a long reload; best from a window.",
+                 "Піхотинець із реактивним гранатометом. Один сильний постріл по броні, потім довга перезарядка; найкраще з вікна."),
+         2, 100, (110, 800, 350), 4.4, icon=("bot", ["line"]),
+         weapons=[weapon("RPG", "РПГ", prefer="armored", damage=150, range=45, reload=9.0, speed=26, kind="direct", damage_type="AP", radius=1.5, spread=0.5, aim_time=1.5, turret=rifle_turret())])
+infantry("marksman", ("Marksman", "Снайпер", "Patient shooter with a scoped rifle: picks off infantry from far away, and shrugs off the wait for a clear shot.",
+                      "Терплячий стрілець з оптичною гвинтівкою: вибиває піхоту здалеку."),
+         2, 70, (90, 900, 400), 4.4, icon=("bot", ["scope"]),
+         weapons=[weapon("Scoped Rifle", "Снайперська гвинтівка", prefer="infantry", damage=48, range=115, reload=5.5, speed=150, kind="direct", damage_type="SmallArms", spread=0.2, aim_time=1.4, snipe=True, turret=rifle_turret())])
+infantry("manpads", ("MANPADS Gunner", "Зенітник ПЗРК", "Infantry with a shoulder-fired anti-air missile. Six rounds; spent rounds come back for mass.",
+                     "Піхотинець із переносним зенітним комплексом. Шість ракет; витрачені повертаються за масу."),
+         2, 85, (100, 900, 380), 4.4, icon=("bot", ["arc", "chevron"]), cats=["anti_air"],
+         weapons=[weapon("Homing AA Missile", "Зенітна ракета", ammo=6, rearm=60, rearm_mass=18, damage=105, range=78, reload=6.5, speed=38, kind="missile", damage_type="AP", turn_rate=140, aim_time=0.6, turret=rifle_turret(), targets=["air"])])
+infantry("mortar_team", ("Mortar Crew", "Мінометний розрахунок", "Two men and a mortar: lobs shells over walls and hills at what the scouts see. Cannot fire up close; fires only when still.",
+                         "Двоє людей і міномет: закидає міни за стіни й пагорби туди, що бачать розвідники. Не б'є зблизька; стріляє лише стоячи."),
+         2, 90, (95, 700, 380), 3.8, icon=("bot", ["dot"]), size=(0.9, 0.9, 0.9), cats=["artillery"],
+         weapons=[weapon("Mortar", "Міномет", damage=48, range=105, reload=3.8, speed=50, kind="high_arc", damage_type="Explosive", radius=4.0, min_range=25, spread=7.0, aim_time=0.5, hold=3.0, turret=rifle_turret())])
 infantry("quad_pilot", ("Quadcopter Pilot", "Пілот квадрокоптера", "Hobbyist with a scout quadcopter that flies ahead and locks its camera on enemies. A lost quadcopter is replaced after 20 s. Armed only with a pistol.",
                         "Аматор зі розвідувальним квадрокоптером, що летить уперед і стежить камерою за ворогами. Втрачений квадрокоптер замінюється за 20 с. Озброєний лише пістолетом."),
          3, 80, (170, 1800, 700), 4.2, icon=("bot", ["ring"]), drone={"unit": "quadcopter", "cooldown": 20, "leash": 75}, assault=3,
@@ -407,7 +419,7 @@ def merge_lang(code, idx):
     d = json.load(open(path, encoding="utf-8"))
     for id in REMOVED:
         d["units"].pop(id, None)
-    for key in ("rpg", "scoped_rifle"):  # weapons of the removed units that nobody else uses
+    for key in ("light_machine_gun",):  # weapons of the removed units that nobody else uses
         d["weapons"].pop(key, None)
     for id, t in TEXT.items():
         d["units"][id] = {"name": t[idx], "desc": t[idx + 2]}

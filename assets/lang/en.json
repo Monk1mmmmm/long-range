@@ -1177,10 +1177,6 @@
       "name": "Militiaman",
       "desc": "Volunteer with an assault rifle. Cheaper and tougher than any machine soldier, and there are always more of them. Takes cover in buildings and fields."
     },
-    "gunner": {
-      "name": "Machine Gunner",
-      "desc": "Infantry with a light machine gun: long bursts that sweep infantry and cars, and bounce off armour."
-    },
     "organizer": {
       "name": "Organizer",
       "desc": "Local organizer: fits out neutral and own buildings for the cause (workshops, generators, hangars), builds slums, barricades and nests. Slow, but a house converted costs a fraction of a house built. Like every engineer of the movement, brings wrecks back to life fast and cheap (right-click a wreck, or J and drag a circle)."
@@ -1456,6 +1452,22 @@
     "gun_truck": {
       "name": "Gun Truck",
       "desc": "Support vehicle on a welded truck chassis, like the Coalition's Surf: twin heavy machine guns with explosive rounds that sweep infantry and soft cars at short range. Thin armour, weak against tanks."
+    },
+    "rpg": {
+      "name": "RPG Fighter",
+      "desc": "Infantry with a rocket-propelled grenade. One strong shot at armour, then a long reload; best from a window."
+    },
+    "marksman": {
+      "name": "Marksman",
+      "desc": "Patient shooter with a scoped rifle: picks off infantry from far away, and shrugs off the wait for a clear shot."
+    },
+    "manpads": {
+      "name": "MANPADS Gunner",
+      "desc": "Infantry with a shoulder-fired anti-air missile. Six rounds; spent rounds come back for mass."
+    },
+    "mortar_team": {
+      "name": "Mortar Crew",
+      "desc": "Two men and a mortar: lobs shells over walls and hills at what the scouts see. Cannot fire up close; fires only when still."
     }
   },
   "weapons": {
@@ -1498,7 +1510,6 @@
     "cruise_warhead": "Cruise Warhead",
     "leader_s_carbine": "Leader's Carbine",
     "assault_rifle": "Assault Rifle",
-    "light_machine_gun": "Light Machine Gun",
     "improvised_charge": "Improvised Charge",
     "pickup_machine_gun": "Pickup Machine Gun",
     "guided_missile_launcher": "Guided Missile Launcher",
@@ -1516,7 +1527,9 @@
     "heavy_rpg": "Heavy RPG",
     "pit_mortar": "Pit Mortar",
     "truck_bomb": "Truck Bomb",
-    "heavy_machine_guns": "Heavy Machine Guns"
+    "heavy_machine_guns": "Heavy Machine Guns",
+    "rpg": "RPG",
+    "scoped_rifle": "Scoped Rifle"
   },
   "terrain": {
     "grass": "Grass",
