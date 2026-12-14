@@ -173,6 +173,12 @@
    ],
    "seize_factories": true,
    "wreck": false,
+   "binoculars": {
+    "range": 140,
+    "angle": 20,
+    "turn": 40,
+    "scan": 60
+   },
    "model": {
     "mesh": "models/militia_hd.glb",
     "albedo": "models/militia_hd_albedo.png",
@@ -184,88 +190,6 @@
     "team_mask_low": "models/militia_team.png"
    },
    "portrait": "icons/units/militia.png"
-  },
-  {
-   "id": "gunner",
-   "name": "Machine Gunner",
-   "desc": "Infantry with a light machine gun: long bursts that sweep infantry and cars, and bounce off armour.",
-   "stealth": 3,
-   "assault": 6,
-   "categories": [
-    "infantry"
-   ],
-   "tier": 1,
-   "hp": 90,
-   "regen": 0.8,
-   "armor": "Light",
-   "cost": {
-    "mass": 60,
-    "energy": 430,
-    "time": 150
-   },
-   "size": [
-    0.7,
-    1.0,
-    0.7
-   ],
-   "hit_box": [
-    0.5,
-    0.95,
-    0.45
-   ],
-   "icon": {
-    "shape": "bot",
-    "glyphs": [
-     "plus",
-     "bar"
-    ]
-   },
-   "built_by": "land",
-   "move": {
-    "kind": "land",
-    "reverse": 2.0,
-    "accel": 5.0,
-    "turn": 150,
-    "speed": 4.4
-   },
-   "vision": 40,
-   "spot_time": 9,
-   "spot_time_moving": 1.5,
-   "weapons": [
-    {
-     "name": "Light Machine Gun",
-     "prefer": "infantry",
-     "damage": 2.4,
-     "range": 21,
-     "reload": 0.55,
-     "speed": 60,
-     "kind": "direct",
-     "damage_type": "SmallArms",
-     "salvo": 4,
-     "salvo_delay": 0.06,
-     "spread": 0.9,
-     "turret": {
-      "yaw_speed": 180,
-      "pitch_speed": 180,
-      "yaw_bone": "Torso",
-      "pitch_bone": "Arm",
-      "muzzle_bone": "Muzzle"
-     }
-    }
-   ],
-   "seize_factories": true,
-   "wreck": false,
-   "model": {
-    "mesh": "models/gunner_hd.glb",
-    "albedo": "models/gunner_hd_albedo.png",
-    "team_mask": "models/gunner_hd_team.png",
-    "scale": 1.0,
-    "brightness": 1.0,
-    "mesh_low": "models/gunner.glb",
-    "albedo_low": "models/gunner_albedo.png",
-    "team_mask_low": "models/gunner_team.png"
-   },
-   "portrait": "icons/units/gunner.png"
   },
   {
    "id": "organizer",
@@ -1519,7 +1443,7 @@
   {
    "id": "flak_pickup",
    "name": "Flak Pickup",
-   "desc": "Pickup carrying a quad of old anti-aircraft machine guns. Air only.",
+   "desc": "Pickup carrying a quad of old anti-aircraft machine guns. Shoots at aircraft, and at the ground like a machine gun.",
    "armor": "LightTank",
    "built_by": "land",
    "select_sound": "select_vehicle",
@@ -1576,7 +1500,8 @@
       "muzzle_bone": "Turret_Muzzle"
      },
      "targets": [
-      "air"
+      "air",
+      "land"
      ]
     }
    ],
@@ -1770,6 +1695,86 @@
    "portrait": "icons/units/tractor_cannon.png"
   },
   {
+   "id": "gun_truck",
+   "name": "Gun Truck",
+   "desc": "Support vehicle on a welded truck chassis, like the Coalition's Surf: twin heavy machine guns with explosive rounds that sweep infantry and soft cars at short range. Thin armour, weak against tanks.",
+   "armor": "LightTank",
+   "built_by": "land",
+   "select_sound": "select_vehicle",
+   "spot_time": 3,
+   "spot_time_moving": 1.0,
+   "tier": 2,
+   "hp": 300,
+   "cost": {
+    "mass": 170,
+    "energy": 1200,
+    "time": 520
+   },
+   "size": [
+    1.8,
+    1.6,
+    3.7
+   ],
+   "hit_box": [
+    1.8,
+    1.6,
+    3.7
+   ],
+   "icon": {
+    "shape": "land",
+    "glyphs": [
+     "plus",
+     "frame"
+    ]
+   },
+   "move": {
+    "kind": "land",
+    "speed": 5.2,
+    "reverse": 3.0,
+    "accel": 2.4,
+    "turn": 80
+   },
+   "vision": 26,
+   "weapons": [
+    {
+     "name": "Heavy Machine Guns",
+     "prefer": "infantry",
+     "damage": 5,
+     "range": 40,
+     "reload": 1.4,
+     "speed": 75,
+     "kind": "direct",
+     "damage_type": "Autocannon",
+     "radius": 2.0,
+     "splash": 0.6,
+     "salvo": 6,
+     "salvo_delay": 0.08,
+     "spread": 0.9,
+     "turret": {
+      "yaw_speed": 120,
+      "pitch_speed": 90,
+      "yaw_bone": "Turret",
+      "pitch_bone": "Turret_Barrel",
+      "muzzle_bone": "Turret_Muzzle"
+     },
+     "targets": [
+      "land"
+     ]
+    }
+   ],
+   "categories": [
+    "armored"
+   ],
+   "portrait": "icons/units/technical.png",
+   "model": {
+    "mesh": "models/technical.glb",
+    "albedo": "models/technical_albedo.png",
+    "team_mask": "models/technical_team.png",
+    "scale": 1.0,
+    "brightness": 1.0
+   }
+  },
+  {
    "id": "rocket_truck",
    "name": "Rocket Truck",
    "desc": "A flatbed truck with a battery of rocket tubes. Very long range, big blasts, painfully slow reload; needs scouts.",
@@ -1817,7 +1822,7 @@
      "range": 210,
      "reload": 20.0,
      "speed": 70,
-     "kind": "arc",
+     "kind": "high_arc",
      "damage_type": "Explosive",
      "radius": 5.5,
      "min_range": 50,
@@ -1964,8 +1969,14 @@
     "turn": 50,
     "altitude": 12
    },
-   "vision": 55,
+   "vision": 75,
    "weapons": [],
+   "binoculars": {
+    "range": 200,
+    "angle": 24,
+    "turn": 50,
+    "scan": 90
+   },
    "model": {
     "mesh": "models/deltaplane.glb",
     "albedo": "models/deltaplane_albedo.png",
@@ -3146,7 +3157,7 @@
   {
    "id": "aa_nest",
    "name": "Flak Nest",
-   "desc": "Four old machine guns pointing at the sky. Air only.",
+   "desc": "Four old machine guns pointing at the sky. They also rake the ground like a machine gun nest.",
    "tier": 1,
    "hp": 800,
    "armor": "Structure",
@@ -3187,7 +3198,8 @@
      "salvo_delay": 0.06,
      "spread": 0.7,
      "targets": [
-      "air"
+      "air",
+      "land"
      ],
      "turret": {
       "yaw_speed": 150,

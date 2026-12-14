@@ -10,6 +10,7 @@ import json, os, re
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 UNITS = []   # unit dicts in order
 TEXT = {}    # id -> (name_en, name_uk, desc_en, desc_uk)
+REMOVED = ["gunner"]  # roster cuts: their texts are deleted
 WEAPON_UK = {}  # weapon name -> Ukrainian name
 
 
@@ -18,7 +19,7 @@ def slug(s):
 
 
 # People with a high-detail model (art/people_hd.py, `<name>_hd`): shown at high building detail, the blocky one below it.
-HD_PEOPLE = {"leader", "militia", "gunner", "organizer", "rpg", "marksman", "manpads", "mortar_team", "quad_pilot", "fpv_pilot"}
+HD_PEOPLE = {"leader", "militia", "organizer", "rpg", "marksman", "manpads", "mortar_team", "quad_pilot", "fpv_pilot"}
 
 
 def mdl(id, scale=1.0, mesh=None, **extra):
@@ -68,6 +69,9 @@ def infantry(id, texts, tier, hp, cost, speed, weapons=(), icon=("bot", []), siz
     return add(id, texts, **f)
 
 
+TROOPER_BINOCULARS = {"range": 140, "angle": 20, "turn": 40, "scan": 60}
+
+
 def rifle_turret():
     return dict(INF_TURRET)
 
@@ -86,12 +90,8 @@ add("leader", ("Resistance Leader", "Лідер опору",
 
 infantry("militia", ("Militiaman", "Ополченець", "Volunteer with an assault rifle. Cheaper and tougher than any machine soldier, and there are always more of them. Takes cover in buildings and fields.",
                      "Доброволець зі штурмовою гвинтівкою. Дешевший і витриваліший за будь-якого машинного солдата, і їх завжди більше. Ховається в будівлях і окопах."),
-         1, 85, (38, 280, 90), 4.8, icon=("bot", ["plus"]),
+         1, 85, (38, 280, 90), 4.8, icon=("bot", ["plus"]), binoculars=TROOPER_BINOCULARS,
          weapons=[weapon("Assault Rifle", "Штурмова гвинтівка", prefer="infantry", damage=3.4, range=16.5, reload=0.3, speed=40, kind="direct", damage_type="SmallArms", spread=0.5, turret=rifle_turret())])
-infantry("gunner", ("Machine Gunner", "Кулеметник", "Infantry with a light machine gun: long bursts that sweep infantry and cars, and bounce off armour.",
-                    "Піхотинець із ручним кулеметом: довгі черги косять піхоту й машини та відскакують від броні."),
-         1, 90, (60, 430, 150), 4.4, icon=("bot", ["plus", "bar"]),
-         weapons=[weapon("Light Machine Gun", "Ручний кулемет", prefer="infantry", damage=2.4, range=21, reload=0.55, speed=60, kind="direct", damage_type="SmallArms", salvo=4, salvo_delay=0.06, spread=0.9, turret=rifle_turret())])
 infantry("organizer", ("Organizer", "Організатор", "Local organizer: fits out neutral and own buildings for the cause (workshops, generators, hangars), builds slums, barricades and nests. Slow, but a house converted costs a fraction of a house built. Like every engineer of the movement, brings wrecks back to life fast and cheap (right-click a wreck, or J and drag a circle).",
                        "Місцевий організатор: облаштовує нейтральні й свої будівлі під потреби руху (майстерні, генератори, ангари), зводить халупи, барикади й гнізда. Повільний, але переобладнати будинок набагато дешевше, ніж звести новий. Як і кожен інженер руху, швидко й дешево оживляє уламки (ПКМ по уламку або J і коло)."),
          1, 90, (50, 250, 240), 4.2, icon=("bot", ["eng"]), regen=0.6, assault=3,
@@ -173,9 +173,9 @@ car("atgm_jeep", ("Rocket Jeep", "Джип з ПТРК", "Old jeep with a guided
                   "Старий джип із кріпленням керованої протитанкової ракети. Один сильний керований постріл, довге очікування наступного."),
     2, 130, (190, 1500, 700), (1.7, 1.5, 3.3), {"kind": "land", "speed": 6.0, "reverse": 3.5, "accel": 2.8, "turn": 100}, ["line"], armor="LightTank", categories=["armored"],
     weapons=[weapon("Guided Missile Launcher", "Установка керованих ракет", prefer="armored", damage=650, range=85, reload=26.0, speed=24, kind="missile", damage_type="AP", turn_rate=70, aim_time=1.0, turret=VEH_TURRET(60, 20))])
-car("flak_pickup", ("Flak Pickup", "Пікап із зенітками", "Pickup carrying a quad of old anti-aircraft machine guns. Air only.", "Пікап зі счетвіркою старих зенітних кулеметів. Лише по повітрю."),
+car("flak_pickup", ("Flak Pickup", "Пікап із зенітками", "Pickup carrying a quad of old anti-aircraft machine guns. Shoots at aircraft, and at the ground like a machine gun.", "Пікап зі счетвіркою старих зенітних кулеметів. Б'є по літаках, а по землі - як кулемет."),
     2, 150, (140, 900, 420), (1.8, 1.7, 3.7), {"kind": "land", "speed": 5.8, "reverse": 3.0, "accel": 2.6, "turn": 90}, ["arc"], armor="LightTank", categories=["armored", "anti_air"],
-    weapons=[weapon("Quad Machine Gun (Air)", "Счетверений кулемет (по повітрю)", damage=3, range=75, reload=0.7, speed=110, kind="direct", damage_type="Autocannon", salvo=5, salvo_delay=0.06, spread=0.8, turret=VEH_TURRET(120, 180), targets=["air"])])
+    weapons=[weapon("Quad Machine Gun (Air)", "Счетверений кулемет (по повітрю)", damage=3, range=75, reload=0.7, speed=110, kind="direct", damage_type="Autocannon", salvo=5, salvo_delay=0.06, spread=0.8, turret=VEH_TURRET(120, 180), targets=["air", "land"])])
 car("rocket_pickup", ("Rocket Pickup", "Пікап з ракетами", "Pickup with a rack of unguided rockets: a ripple of blasts over a wide patch, long range and little accuracy.",
                       "Пікап зі стійкою некерованих ракет: серія вибухів на широкій ділянці, далеко й неточно."),
     2, 120, (150, 1100, 520), (1.8, 1.7, 3.7), {"kind": "land", "speed": 5.6, "reverse": 3.0, "accel": 2.4, "turn": 75}, ["dot"], armor="LightTank", categories=["armored", "artillery"],
@@ -185,10 +185,15 @@ car("tractor_cannon", ("Tractor Cannon", "Трактор-гармата", "Farm 
     2, 340, (210, 850, 600), (2.0, 1.8, 3.2), {"kind": "land", "speed": 3.2, "reverse": 1.8, "accel": 1.1, "turn": 55}, ["plus", "bar"], armor="MediumTank", categories=["armored"],
     weapons=[weapon("Field Gun", "Польова гармата", prefer="armored", damage=130, range=68, reload=3.6, speed=55, kind="direct", damage_type="AP", radius=1.25, spread=0.35, aim_time=0.8, turret=VEH_TURRET(30, 50)),
              weapon("Hull Machine Gun", "Корпусний кулемет", prefer="infantry", damage=1, damage_type="SmallArms", range=24, reload=1.2, speed=90, kind="direct", salvo=3, salvo_delay=0.08, spread=0.7, turret=VEH_TURRET(120, 90), targets=["land"])])
+car("gun_truck", ("Gun Truck", "Гарматна вантажівка", "Support vehicle on a welded truck chassis, like the Coalition's Surf: twin heavy machine guns with explosive rounds that sweep infantry and soft cars at short range. Thin armour, weak against tanks.",
+                  "Машина підтримки на зварному шасі вантажівки, подібна до «Прибою» Коаліції: здвоєні великокаліберні кулемети з вибуховими кулями косять піхоту й легку техніку зблизька. Тонка броня, слабка проти танків."),
+    2, 300, (170, 1200, 520), (1.8, 1.6, 3.7), {"kind": "land", "speed": 5.2, "reverse": 3.0, "accel": 2.4, "turn": 80}, ["plus", "frame"], armor="LightTank", categories=["armored"],
+    model=mdl("gun_truck", 1.0, "technical"), portrait="icons/units/technical.png",
+    weapons=[weapon("Heavy Machine Guns", "Великокаліберні кулемети", prefer="infantry", damage=5, range=40, reload=1.4, speed=75, kind="direct", damage_type="Autocannon", radius=2.0, splash=0.6, salvo=6, salvo_delay=0.08, spread=0.9, turret=VEH_TURRET(120, 90), targets=["land"])])
 car("rocket_truck", ("Rocket Truck", "Вантажівка-залпівник", "A flatbed truck with a battery of rocket tubes. Very long range, big blasts, painfully slow reload; needs scouts.",
                      "Вантажівка з батареєю ракетних труб. Дуже далеко, великі вибухи, болісно довге перезаряджання; потрібні розвідники."),
     3, 260, (520, 4200, 1500), (2.2, 2.1, 5.2), {"kind": "land", "speed": 3.8, "reverse": 2.6, "accel": 1.4, "turn": 55}, ["dot", "bar"], armor="LightTank", categories=["armored", "artillery"], vision=22,
-    weapons=[weapon("Rocket Battery", "Ракетна батарея", damage=45, range=210, reload=20.0, speed=70, kind="arc", damage_type="Explosive", radius=5.5, min_range=50, salvo=8, salvo_delay=0.3, spread=10.0, aim_time=1.5, hold=5.0, turret=VEH_TURRET(14, 35))])
+    weapons=[weapon("Rocket Battery", "Ракетна батарея", damage=45, range=210, reload=20.0, speed=70, kind="high_arc", damage_type="Explosive", radius=5.5, min_range=50, salvo=8, salvo_delay=0.3, spread=10.0, aim_time=1.5, hold=5.0, turret=VEH_TURRET(14, 35))])
 
 car("bomb_truck", ("Bomb Truck", "Вантажівка-бомба", "A remote-controlled delivery van packed with explosives and driven by wire from afar. Give it a ground target (an Attack order): it races there and blows itself up with a huge blast. Fast, fragile, one use; a long way from Coalition's missiles, but just as final.",
                    "Дистанційно кероване фургонне авто, набите вибухівкою, яким рулять здалеку. Дайте йому наземну ціль (наказ атаки): воно мчить туди й підриває себе величезним вибухом. Швидке, крихке, одноразове; далеко не ракета Коаліції, але так само остаточне."),
@@ -207,7 +212,7 @@ def aircraft(id, texts, tier, hp, cost, size, move, icon, weapons=(), vision=30,
 
 
 aircraft("deltaplane", ("Hang Glider", "Дельтаплан", "A motorised hang glider. Silent, slow, sees far; unarmed.", "Моторний дельтаплан. Тихий, повільний, далеко бачить; без зброї."),
-         1, 70, (70, 900, 420), (1.4, 0.4, 1.6), {"kind": "plane", "speed": 8.5, "turn": 50, "altitude": 12}, ["ring"], vision=55, hit_box=[1.4, 0.9, 1.4],
+         1, 70, (70, 900, 420), (1.4, 0.4, 1.6), {"kind": "plane", "speed": 8.5, "turn": 50, "altitude": 12}, ["ring"], vision=75, hit_box=[1.4, 0.9, 1.4], binoculars={"range": 200, "angle": 24, "turn": 50, "scan": 90},
          model=mdl("deltaplane", 1.0, spin=[{"bone": "Prop", "axis": [0, 0, 1], "speed": 1500}]))
 aircraft("ultralight", ("Ultralight", "Мотодельтаплан", "A light plane with a machine gun on the strut: strafes infantry and cars, falls to any anti-air.",
                         "Легкий літак із кулеметом на стійці: обстрілює піхоту й машини, падає від будь-якої ППО."),
@@ -291,9 +296,9 @@ structure("mg_nest", ("Machine Gun Nest", "Кулеметне гніздо", "Sa
                       "Кулемет у мішках з піском на піддоні. Косить піхоту й машини, відскакує від броні. Дешеве й швидке."),
           1, 900, (90, 700, 200), 1, ("structure", ["plus"]), vision=26, height=1.4,
           weapons=[weapon("Nest Machine Gun", "Кулемет гнізда", prefer="infantry", damage=3, damage_type="SmallArms", range=60, reload=0.4, speed=75, kind="direct", salvo=3, salvo_delay=0.05, spread=0.5, turret={"yaw_speed": 100, "pitch_speed": 60, "yaw_bone": "Turret", "pitch_bone": "Turret_Barrel", "muzzle_bone": "Turret_Muzzle"})])
-structure("aa_nest", ("Flak Nest", "Зенітне гніздо", "Four old machine guns pointing at the sky. Air only.", "Чотири старі кулемети, спрямовані в небо. Лише по повітрю."),
+structure("aa_nest", ("Flak Nest", "Зенітне гніздо", "Four old machine guns pointing at the sky. They also rake the ground like a machine gun nest.", "Чотири старі кулемети, спрямовані в небо. Косять і по землі, як кулеметне гніздо."),
           1, 800, (120, 900, 220), 1, ("structure", ["arc"]), vision=26, height=1.6,
-          weapons=[weapon("Flak Machine Guns", "Зенітні кулемети", damage=3.5, range=80, reload=0.6, speed=110, kind="direct", damage_type="Autocannon", salvo=5, salvo_delay=0.06, spread=0.7, targets=["air"], turret={"yaw_speed": 150, "pitch_speed": 150, "yaw_bone": "Turret", "pitch_bone": "Turret_Barrel", "muzzle_bone": "Turret_Muzzle"})])
+          weapons=[weapon("Flak Machine Guns", "Зенітні кулемети", damage=3.5, range=80, reload=0.6, speed=110, kind="direct", damage_type="Autocannon", salvo=5, salvo_delay=0.06, spread=0.7, targets=["air", "land"], turret={"yaw_speed": 150, "pitch_speed": 150, "yaw_bone": "Turret", "pitch_bone": "Turret_Barrel", "muzzle_bone": "Turret_Muzzle"})])
 structure("rpg_nest", ("RPG Nest", "Гніздо РПГ", "A firing slit with a stack of rocket grenades. Strong against armour at middle range.", "Бійниця зі стосом реактивних гранат. Сильне проти броні на середній відстані."),
           2, 900, (140, 1100, 300), 1, ("structure", ["line"]), vision=26, height=1.6,
           weapons=[weapon("Heavy RPG", "Важкий РПГ", prefer="armored", damage=260, range=72, reload=6.5, speed=30, kind="direct", damage_type="AP", radius=1.5, spread=0.4, aim_time=0.8, turret={"yaw_speed": 70, "pitch_speed": 60, "yaw_bone": "Turret", "pitch_bone": "Turret_Barrel", "muzzle_bone": "Turret_Muzzle"})])
@@ -412,6 +417,10 @@ def write_json(path, obj, indent):
 def merge_lang(code, idx):
     path = os.path.join(ROOT, "assets", "lang", f"{code}.json")
     d = json.load(open(path, encoding="utf-8"))
+    for id in REMOVED:
+        d["units"].pop(id, None)
+    for key in ("light_machine_gun",):  # weapons of the removed units that nobody else uses
+        d["weapons"].pop(key, None)
     for id, t in TEXT.items():
         d["units"][id] = {"name": t[idx], "desc": t[idx + 2]}
     for name, uk in WEAPON_UK.items():

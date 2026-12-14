@@ -929,9 +929,10 @@ impl Frame<'_> {
         self.selected(view).into_iter().filter(|u| self.d(u.def).is_engineer() && self.d(u.def).builds.contains(&d)).collect()
     }
 
-    /// A building a conversion may go on: visible, neutral or ours, a garrison (ours) or any neutral building, not a field work.
+    /// A building a conversion may go on: seen or remembered (the builder walks up to it, however far; the sim checks it
+    /// when it gets there), neutral or ours, a garrison (ours) or any neutral building, not a field work.
     fn fit_ok(&self, t: &Seen, me: u8) -> bool {
-        t.contact == Contact::Visible
+        matches!(t.contact, Contact::Visible | Contact::Stale)
             && (t.owner == NEUTRAL || t.owner == me)
             && t.def.is_some_and(|x| {
                 let d = self.d(x);
@@ -978,7 +979,8 @@ impl Frame<'_> {
         }
         let mut best: Option<(f32, usize)> = None;
         for (k, s) in self.seen.iter().enumerate() {
-            if !s.on_screen {
+            // Our own drones cannot be clicked: they only get in the way of their keepers.
+            if !s.on_screen || (s.mine && s.def.is_some_and(|d| self.d(d).is_drone())) {
                 continue;
             }
             let d = s.sp.distance(self.mouse);
@@ -1426,7 +1428,7 @@ pub fn ui_system(mut p: UiParams) -> Result {
         );
     }
     // Units inside a transport cannot be selected until they are set down.
-    view.sel.retain(|id| infos.get(id).map_or(false, |u| u.owner == me && !defs.get(u.def).decoy && (u.host == 0 || u.built.is_some())));
+    view.sel.retain(|id| infos.get(id).map_or(false, |u| u.owner == me && !defs.get(u.def).decoy && !defs.get(u.def).is_drone() && (u.host == 0 || u.built.is_some())));
     // (id, position, mass, piece size: 0 = a whole wreck). Falling debris cannot be clicked yet.
     let wrecks: Vec<(u32, V2, f32, f32)> = p.wrecks.iter().filter(|w| !w.falling).map(|w| (w.id, w.pos, w.mass, w.piece)).collect();
 
@@ -2363,6 +2365,13 @@ pub fn ui_system(mut p: UiParams) -> Result {
             }
         }
     }
+    // The area a drone keeper's drone can work in (its leash), around every own keeper in sight; brighter when selected.
+    for u in infos.values().filter(|u| u.owner == me && u.host == 0 && u.built.is_none()) {
+        if let Some(dr) = fr.d(u.def).drone.as_ref() {
+            let on = view.sel.contains(&u.id);
+            ring(g, map, u.pos, dr.leash, if on { Color::srgba(0.5, 0.85, 1.0, 0.7) } else { Color::srgba(0.5, 0.85, 1.0, 0.22) });
+        }
+    }
     // Order queues: of the selection, or (shift held, as in SupCom) of every own unit.
     let queued: Vec<&Info> = if shift {
         infos.values().filter(|u| u.owner == me && u.host == 0 && (!u.orders.is_empty() || u.factory.as_ref().is_some_and(|f| !f.rally.is_empty()))).collect()
@@ -2768,6 +2777,9 @@ pub fn ui_system(mut p: UiParams) -> Result {
             continue;
         }
         let (Some(d), Some(u)) = (d, infos.get(&s.id)) else { continue };
+        if d.is_drone() {
+            continue;
+        }
         // Bars above the unit.
         let w = (s.rpx * 2.2).clamp(22.0, 70.0);
         let (bx, mut by) = (s.sp.x - w * 0.5, s.sp.y - s.rpx.max(9.0) - 9.0);

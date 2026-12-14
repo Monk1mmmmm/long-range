@@ -2594,7 +2594,8 @@
     "turn": 55,
     "altitude": 12
    },
-   "vision": 60
+   "vision": 80,
+   "binoculars": { "range": 200, "angle": 24, "turn": 50, "scan": 90 }
   },
   {
    "id": "interceptor",
@@ -4715,7 +4716,7 @@
      "range": 200,
      "reload": 10.0,
      "speed": 52,
-     "kind": "arc",
+     "kind": "high_arc",
      "damage_type": "Explosive",
      "radius": 6.25,
      "min_range": 40,

@@ -1177,10 +1177,6 @@
       "name": "Militiaman",
       "desc": "Volunteer with an assault rifle. Cheaper and tougher than any machine soldier, and there are always more of them. Takes cover in buildings and fields."
     },
-    "gunner": {
-      "name": "Machine Gunner",
-      "desc": "Infantry with a light machine gun: long bursts that sweep infantry and cars, and bounce off armour."
-    },
     "organizer": {
       "name": "Organizer",
       "desc": "Local organizer: fits out neutral and own buildings for the cause (workshops, generators, hangars), builds slums, barricades and nests. Slow, but a house converted costs a fraction of a house built. Like every engineer of the movement, brings wrecks back to life fast and cheap (right-click a wreck, or J and drag a circle)."
@@ -1192,22 +1188,6 @@
     "master_builder": {
       "name": "Master Builder",
       "desc": "The best organizer the movement has: the fastest builder, and the only one who can fit out the biggest buildings (tier 3 conversions)."
-    },
-    "rpg": {
-      "name": "RPG Fighter",
-      "desc": "Infantry with a rocket-propelled grenade. One strong shot at armour, then a long reload; best from a window."
-    },
-    "marksman": {
-      "name": "Marksman",
-      "desc": "Patient shooter with a scoped rifle: picks off infantry from far away, and shrugs off the wait for a clear shot."
-    },
-    "manpads": {
-      "name": "MANPADS Gunner",
-      "desc": "Infantry with a shoulder-fired anti-air missile. Six rounds; spent rounds come back for mass."
-    },
-    "mortar_team": {
-      "name": "Mortar Crew",
-      "desc": "Two men and a mortar: lobs shells over walls and hills at what the scouts see. Cannot fire up close; fires only when still."
     },
     "quad_pilot": {
       "name": "Quadcopter Pilot",
@@ -1243,7 +1223,7 @@
     },
     "flak_pickup": {
       "name": "Flak Pickup",
-      "desc": "Pickup carrying a quad of old anti-aircraft machine guns. Air only."
+      "desc": "Pickup carrying a quad of old anti-aircraft machine guns. Shoots at aircraft, and at the ground like a machine gun."
     },
     "rocket_pickup": {
       "name": "Rocket Pickup",
@@ -1335,7 +1315,7 @@
     },
     "aa_nest": {
       "name": "Flak Nest",
-      "desc": "Four old machine guns pointing at the sky. Air only."
+      "desc": "Four old machine guns pointing at the sky. They also rake the ground like a machine gun nest."
     },
     "rpg_nest": {
       "name": "RPG Nest",
@@ -1468,6 +1448,26 @@
     "recycler4_t3": {
       "name": "Scrap Recycler 3",
       "desc": "Melts scrap and sorts the leftovers of the old world: produces mass out of nothing but a little energy. Fitted into a neutral or own building: it keeps looking like the building (to everyone else it is just another occupied neutral building) and is never shot at by itself. Size of the building decides the version. Infantry can garrison it like any building, but engineers never walk in by accident: a right-click on it means assist."
+    },
+    "gun_truck": {
+      "name": "Gun Truck",
+      "desc": "Support vehicle on a welded truck chassis, like the Coalition's Surf: twin heavy machine guns with explosive rounds that sweep infantry and soft cars at short range. Thin armour, weak against tanks."
+    },
+    "rpg": {
+      "name": "RPG Fighter",
+      "desc": "Infantry with a rocket-propelled grenade. One strong shot at armour, then a long reload; best from a window."
+    },
+    "marksman": {
+      "name": "Marksman",
+      "desc": "Patient shooter with a scoped rifle: picks off infantry from far away, and shrugs off the wait for a clear shot."
+    },
+    "manpads": {
+      "name": "MANPADS Gunner",
+      "desc": "Infantry with a shoulder-fired anti-air missile. Six rounds; spent rounds come back for mass."
+    },
+    "mortar_team": {
+      "name": "Mortar Crew",
+      "desc": "Two men and a mortar: lobs shells over walls and hills at what the scouts see. Cannot fire up close; fires only when still."
     }
   },
   "weapons": {
@@ -1510,9 +1510,6 @@
     "cruise_warhead": "Cruise Warhead",
     "leader_s_carbine": "Leader's Carbine",
     "assault_rifle": "Assault Rifle",
-    "light_machine_gun": "Light Machine Gun",
-    "rpg": "RPG",
-    "scoped_rifle": "Scoped Rifle",
     "improvised_charge": "Improvised Charge",
     "pickup_machine_gun": "Pickup Machine Gun",
     "guided_missile_launcher": "Guided Missile Launcher",
@@ -1529,7 +1526,10 @@
     "flak_machine_guns": "Flak Machine Guns",
     "heavy_rpg": "Heavy RPG",
     "pit_mortar": "Pit Mortar",
-    "truck_bomb": "Truck Bomb"
+    "truck_bomb": "Truck Bomb",
+    "heavy_machine_guns": "Heavy Machine Guns",
+    "rpg": "RPG",
+    "scoped_rifle": "Scoped Rifle"
   },
   "terrain": {
     "grass": "Grass",

@@ -193,6 +193,10 @@ pub fn render_blip() -> Vec<u8> {
 
 /// On-screen size of a unit's icon in points.
 pub fn icon_size(d: &UnitDef) -> f32 {
+    // Drones are specks beside their keepers.
+    if d.is_drone() {
+        return 9.0;
+    }
     let base = if d.is_factory() {
         26.0
     } else if d.icon.shape == "commander" {

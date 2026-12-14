@@ -682,6 +682,7 @@ fn visibility(mut census: ResMut<Census>, game: Res<Game>, defs: Res<Defs>, map:
     let near2 = defs.rules.near_sight * defs.rules.near_sight;
     // Weather shortens vision, binoculars and radar, and makes units slower to spot.
     let wx = defs.rules.weather_of(game.weather);
+    let plan = plan_binoculars(&census, &defs, &q, &wx, game.tick);
     struct Viewer {
         pos: V2,
         eye: Vec3,
@@ -737,8 +738,7 @@ fn visibility(mut census: ResMut<Census>, game: Res<Game>, defs: Res<Defs>, map:
         let (mut bin2, mut dir, mut cos2) = (0.0, v2(1.0, 0.0), 1.0);
         if let Some(bd) = d.binoculars.as_ref().filter(|b| b.range > 0.0) {
             let range = bd.range * gain * wx.binoculars;
-            let (look, lock) = q.get(c.e).map_or((c.yaw, 0), |i| (i.look, i.lock));
-            let (look, lock) = aim_binoculars(&census, c, bd, range, look, lock, roof, game.tick);
+            let (look, lock) = plan.get(&c.id).copied().unwrap_or((c.yaw, 0));
             if let Ok(mut i) = q.get_mut(c.e) {
                 i.look = look;
                 i.lock = lock;
@@ -1042,43 +1042,145 @@ impl RadarLosCache {
 // facing at half turn rate (all round from garrison roof). Fog view: `FogGrid.cone` (`covered_cone`);
 // HUD draws cone of selected units (brighter while locked). `--combattest` checks scan, lock, tracking
 // (alone: `LR_TEST=binoculars`).
-/// Where a unit's binoculars look this tick, and what they follow. They keep following their
-/// enemy while it stays in range and known to the team; else they take the best known enemy in
-/// range (radar contacts nobody has identified first, ground before air, then the nearest);
-/// with nothing to look at they scan to and fro around the way the unit faces, all round from a
-/// building's roof. Buildings are not followed (they stay remembered once seen).
-#[allow(clippy::too_many_arguments)]
-fn aim_binoculars(census: &Census, c: &Cen, b: &crate::data::BinocularsDef, range: f32, look: f32, lock: u32, roof: bool, tick: u32) -> (f32, u32) {
-    let r2 = range * range;
-    let ok = |t: &Cen| t.hp > 0.0 && !t.hosted && !t.structure && t.done && hostile(c.team, t.team) && t.known_to(c.team) && (t.pos - c.pos).len2() <= r2;
-    let mut target = census.get(lock).filter(|t| ok(t));
-    if target.is_none() {
-        let bit = 1u16 << c.team;
+/// Units whose binoculars stand this close to each other (in a chain) scout together: one sector each.
+const SCOUT_LINK: f32 = 30.0;
+
+/// Where every unit's binoculars look this tick, and what they follow: `id -> (look, lock)`.
+/// - **Locks**: a unit keeps following its enemy while it stays in range and known to the team, else takes the best
+///   known enemy in range (radar contacts nobody has identified first, ground before air, then the nearest). No two
+///   units of a team follow the same enemy (the lower id keeps it): the rest look for another.
+/// - **Sectors**: units with nothing to follow that stand together (a squad, a line) split the arc ahead of the
+///   group (`scan` either side of its heading) between them from left to right, each sweeping only its own part, so
+///   they all look at different ground instead of covering each other.
+/// - A lone unit sweeps the whole arc to and fro around the way it faces; all round from a building's roof.
+/// Buildings are not followed (they stay remembered once seen). Everything is computed in id order from the census and
+/// last tick's `Intel`, so every machine agrees.
+fn plan_binoculars(census: &Census, defs: &Defs, q: &Query<&mut Intel>, wx: &crate::data::WeatherDef, tick: u32) -> BTreeMap<u32, (f32, u32)> {
+    struct B<'a> {
+        c: &'a Cen,
+        bd: &'a crate::data::BinocularsDef,
+        range: f32,
+        roof: bool,
+        look: f32,
+        lock: u32,
+    }
+    let mut list: Vec<B> = vec![];
+    for c in census.list.iter().filter(|c| c.done && c.hp > 0.0 && c.team != TEAM_NEUTRAL) {
+        let Some(bd) = defs.get(c.def).binoculars.as_ref().filter(|b| b.range > 0.0) else { continue };
+        let roof = c.hosted;
+        if roof && !census.get(c.host).is_some_and(|h| defs.get(h.def).is_garrison()) {
+            continue;
+        }
+        let gain = if roof { census.get(c.host).map_or(1.0, |h| defs.get(h.def).roof_vision(&defs.rules)) } else { 1.0 };
+        let (look, lock) = q.get(c.e).map_or((c.yaw, 0), |i| (i.look, i.lock));
+        list.push(B { c, bd, range: bd.range * gain * wx.binoculars, roof, look, lock });
+    }
+    list.sort_by_key(|b| b.c.id);
+    let n = list.len();
+    let mut out = BTreeMap::new();
+    if n == 0 {
+        return out;
+    }
+    // --- locks, in id order: a followed enemy belongs to the lowest id that follows it
+    let mut taken: BTreeSet<u32> = BTreeSet::new();
+    let mut locks = vec![0u32; n];
+    let ok = |b: &B, t: &Cen| t.hp > 0.0 && !t.hosted && !t.structure && t.done && hostile(b.c.team, t.team) && t.known_to(b.c.team) && (t.pos - b.c.pos).len2() <= b.range * b.range;
+    for (k, b) in list.iter().enumerate() {
+        if let Some(t) = census.get(b.lock).filter(|t| ok(b, t) && !taken.contains(&(t.id | (b.c.team as u32) << 28))) {
+            taken.insert(t.id | (b.c.team as u32) << 28);
+            locks[k] = t.id;
+        }
+    }
+    for (k, b) in list.iter().enumerate() {
+        if locks[k] != 0 {
+            continue;
+        }
+        let bit = 1u16 << b.c.team;
         let mut best: Option<(bool, bool, f32, u32)> = None;
-        census.near(c.pos, range, |t| {
-            if ok(t) {
-                let key = (t.seen & bit != 0, t.air, (t.pos - c.pos).len2(), t.id);
+        census.near(b.c.pos, b.range, |t| {
+            if ok(b, t) && !taken.contains(&(t.id | (b.c.team as u32) << 28)) {
+                let key = (t.seen & bit != 0, t.air, (t.pos - b.c.pos).len2(), t.id);
                 if best.map_or(true, |k| key < k) {
                     best = Some(key);
                 }
             }
         });
-        target = best.and_then(|k| census.get(k.3));
+        if let Some(k2) = best {
+            taken.insert(k2.3 | (b.c.team as u32) << 28);
+            locks[k] = k2.3;
+        }
     }
-    let step = b.turn.to_radians() * DT;
-    if let Some(t) = target {
-        return (turn_toward(look, (t.pos - c.pos).angle(), step), t.id);
+    // --- groups of units standing together (chains of `SCOUT_LINK`), not those on a roof
+    let mut root: Vec<usize> = (0..n).collect();
+    fn find(root: &mut Vec<usize>, mut i: usize) -> usize {
+        while root[i] != i {
+            root[i] = root[root[i]];
+            i = root[i];
+        }
+        i
     }
-    let sweep = step * 0.5;
-    if roof || b.scan >= 180.0 {
-        return (wrap(look + if c.id % 2 == 0 { sweep } else { -sweep }), 0);
+    for i in 0..n {
+        if list[i].roof {
+            continue;
+        }
+        for j in 0..i {
+            if !list[j].roof && list[j].c.team == list[i].c.team && (list[j].c.pos - list[i].c.pos).len2() <= SCOUT_LINK * SCOUT_LINK {
+                let (a, b) = (find(&mut root, i), find(&mut root, j));
+                if a != b {
+                    root[a.max(b)] = a.min(b);
+                }
+            }
+        }
     }
-    // A triangle wave between -scan and +scan at the sweep speed, a different phase per unit.
-    let scan = b.scan.max(0.0).to_radians();
-    let period = ((4.0 * scan / sweep.max(1e-4)).ceil() as u32).max(1);
-    let p = ((tick + c.id.wrapping_mul(7)) % period) as f32 / period as f32;
-    let tri = if p < 0.5 { 4.0 * p - 1.0 } else { 3.0 - 4.0 * p };
-    (turn_toward(look, wrap(c.yaw + scan * tri), step), 0)
+    // Per unit: (rank in its group from the left, group size, group heading).
+    let mut sector = vec![(0usize, 1usize, 0.0f32); n];
+    let mut members: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    for i in 0..n {
+        if !list[i].roof {
+            let r = find(&mut root, i);
+            members.entry(r).or_default().push(i);
+        }
+    }
+    for m in members.values() {
+        let mut dir = V2::default();
+        let mut mid = V2::default();
+        for &i in m {
+            dir = dir + V2::from_angle(list[i].c.yaw);
+            mid = mid + list[i].c.pos;
+        }
+        let mid = mid * (1.0 / m.len() as f32);
+        let heading = if dir.len2() > 1e-6 { dir.angle() } else { list[m[0]].c.yaw };
+        let side = V2::from_angle(heading).perp();
+        let mut order: Vec<(f32, u32, usize)> = m.iter().map(|&i| ((list[i].c.pos - mid).dot(side), list[i].c.id, i)).collect();
+        order.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        for (rank, &(_, _, i)) in order.iter().enumerate() {
+            sector[i] = (rank, m.len(), heading);
+        }
+    }
+    // --- aim
+    for (k, b) in list.iter().enumerate() {
+        let c = b.c;
+        let step = b.bd.turn.to_radians() * DT;
+        if let Some(t) = census.get(locks[k]) {
+            out.insert(c.id, (turn_toward(b.look, (t.pos - c.pos).angle(), step), t.id));
+            continue;
+        }
+        let sweep = step * 0.5;
+        if b.roof || b.bd.scan >= 180.0 {
+            out.insert(c.id, (wrap(b.look + if c.id % 2 == 0 { sweep } else { -sweep }), 0));
+            continue;
+        }
+        let (rank, size, heading) = sector[k];
+        let scan = b.bd.scan.max(0.0).to_radians();
+        // This unit's part of the arc: centre and half width, left to right.
+        let part = scan / size as f32;
+        let centre = -scan + part * (2 * rank + 1) as f32;
+        let period = ((4.0 * part / sweep.max(1e-4)).ceil() as u32).max(1);
+        let p = ((tick + c.id.wrapping_mul(7)) % period) as f32 / period as f32;
+        let tri = if p < 0.5 { 4.0 * p - 1.0 } else { 3.0 - 4.0 * p };
+        out.insert(c.id, (turn_toward(b.look, wrap(heading + centre + part * tri), step), 0));
+    }
+    out
 }
 
 fn income(census: Res<Census>, mut game: ResMut<Game>, defs: Res<Defs>) {
@@ -5651,6 +5753,10 @@ fn drones(
         }
     }
     let mut spawns: Vec<(DefId, u8, V2, f32, u32)> = vec![];
+    // Strike drones split targets (damage already sent at each enemy this tick) and recon drones split ground
+    // (where each is heading), both settled in id order so every machine agrees.
+    let mut strike_load: BTreeMap<u32, f32> = BTreeMap::new();
+    let mut recon_goals: Vec<(u8, V2)> = vec![];
     for (u, body, _, _, bay, _, _, ws) in q.iter_mut().sort_by_key::<&Unit, _>(|u| u.id) {
         if let Some(ws) = ws.filter(|w| w.focus != 0) {
             focus.push((u.id, ws.focus));
@@ -5734,6 +5840,12 @@ fn drones(
             }
             continue;
         };
+        // The keeper rides in a transport: its drone has nowhere to fly and is taken in (a new one launches later).
+        if keeper.hosted && !census.get(keeper.host).is_some_and(|h| h.structure) {
+            effects.damage.push((u.id, 1.0e9, 0, NOBODY));
+            effects.reclaimed.push(u.id);
+            continue;
+        }
         let Some(mut m) = mover else { continue };
         let kd = defs.get(keeper.def);
         if let Some(dc) = kd.decoys.as_ref().filter(|_| d.decoy) {
@@ -5802,7 +5914,25 @@ fn drones(
             // A strike drone: the keeper's ordered target, else the nearest known enemy within the
             // leash, armour first; with nothing to hit it waits beside its keeper.
             let ordered = focus.iter().find(|f| f.0 == keeper.id).and_then(|f| census.get(f.1)).filter(|c| census.valid_target(c, me.team, true, false) && c.pos.dist(home) <= leash);
-            let target = ordered.or_else(|| census.pick_enemy(home, me.team, leash, 0.0, true, false, |c| defs.get(c.def).is_armored()).filter(|c| !c.structure || c.engineer));
+            let charge = d.weapons.iter().map(|w| w.damage).fold(0.0, f32::max).max(1.0);
+            let target = match ordered {
+                Some(c) => Some(c),
+                None => {
+                    // Armour first, then the nearest, but never an enemy the drones already on their way would
+                    // destroy: the rest go for the next one (and hold back when everything is covered).
+                    let mut cands: Vec<(bool, bool, f32, u32)> = vec![];
+                    census.near(home, leash, |c| {
+                        if census.valid_target(c, me.team, true, false) && c.pos.dist(home) <= leash && (!c.structure || c.engineer) {
+                            cands.push((!defs.get(c.def).is_armored(), c.structure, (c.pos - body.pos).len2(), c.id));
+                        }
+                    });
+                    cands.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)).then(a.2.total_cmp(&b.2)).then(a.3.cmp(&b.3)));
+                    cands.iter().filter_map(|k| census.get(k.3)).find(|c| strike_load.get(&c.id).copied().unwrap_or(0.0) < c.hp * 1.15)
+                }
+            };
+            if let Some(c) = target {
+                *strike_load.entry(c.id).or_insert(0.0) += charge;
+            }
             match target {
                 Some(c) => {
                     goal = c.pos;
@@ -5818,15 +5948,42 @@ fn drones(
                 }
             }
         } else {
-            // A recon drone hovers well ahead of its keeper, short of known anti-air.
-            goal = home;
-            for share in [0.6, 0.4, 0.2] {
-                let p = home + keeper.face * (leash * share);
-                if threat(p).is_none() {
-                    goal = p;
-                    break;
+            // A recon drone looks where the enemy is, not where its neighbours already look: it takes the sector
+            // toward the nearest known enemy building (else straight ahead) that the other recon drones leave
+            // free, as far out as known anti-air allows.
+            let mut interest: Option<(f32, u32, V2)> = None;
+            census.near(home, leash * 5.0, |c| {
+                if c.hp > 0.0 && !c.hosted && !c.decoy && !c.fieldwork && !c.mine && !c.covert && hostile(me.team, c.team) && c.known_to(me.team) && c.team != TEAM_NEUTRAL {
+                    let key = (c.pos.dist(home) * if c.structure { 0.6 } else { 1.0 }, c.id, c.pos);
+                    if interest.map_or(true, |i| (key.0, key.1) < (i.0, i.1)) {
+                        interest = Some(key);
+                    }
+                }
+            });
+            let base = interest.map_or(keeper.face.angle(), |i| (i.2 - home).angle());
+            let mut best: Option<(f32, V2)> = None;
+            for off in [0.0f32, -30.0, 30.0, -60.0, 60.0, -90.0, 90.0, -150.0, 150.0, 180.0] {
+                for share in [0.9f32, 0.6, 0.35] {
+                    let p = home + V2::from_angle(base + off.to_radians()) * (leash * share);
+                    let mut score = share - off.abs() / 90.0 * 0.5;
+                    if threat(p).is_some() {
+                        score -= 3.0;
+                    }
+                    for (tm, g) in &recon_goals {
+                        if *tm == me.team && g.dist(p) < 40.0 {
+                            score -= 2.0;
+                        }
+                    }
+                    if m.goal.is_some_and(|g| g.dist(p) < 8.0) {
+                        score += 0.3;
+                    }
+                    if best.map_or(true, |b| score > b.0) {
+                        best = Some((score, p));
+                    }
                 }
             }
+            goal = best.map_or(home, |b| b.1);
+            recon_goals.push((me.team, goal));
             if let Some(a) = threat(body.pos) {
                 // Already within reach of anti-air: back off, away from it.
                 goal = body.pos + (body.pos - a).norm() * 25.0;
