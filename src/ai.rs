@@ -17,7 +17,7 @@ pub enum AiKind {
     #[default]
     Simple,
     /// M27 style: switches between grand strategies as the balance of forces changes.
-    Overseer,
+    Adaptive,
     /// M28 style: digs in, holds the map zone by zone, helps its allies.
     Turtle,
     /// RNG style: expands fast, raids, strikes early, builds what counters the enemy.
@@ -34,7 +34,7 @@ pub enum AiKind {
 pub const INSURGENT_KINDS: [AiKind; 3] = [AiKind::Cells, AiKind::Partisans, AiKind::Saboteurs];
 
 /// In the order the lobby cycles through them.
-pub const AI_KINDS: [AiKind; 4] = [AiKind::Turtle, AiKind::Rusher, AiKind::Overseer, AiKind::Simple];
+pub const AI_KINDS: [AiKind; 4] = [AiKind::Turtle, AiKind::Rusher, AiKind::Adaptive, AiKind::Simple];
 
 impl AiKind {
     pub fn id(self) -> u8 {
@@ -47,7 +47,7 @@ impl AiKind {
     pub fn name(self) -> &'static str {
         match self {
             AiKind::Simple => "Simple",
-            AiKind::Overseer => "Overseer",
+            AiKind::Adaptive => "Adaptive",
             AiKind::Rusher => "Rusher",
             AiKind::Turtle => "Turtle",
             AiKind::Cells => "Cells",
@@ -58,7 +58,7 @@ impl AiKind {
     pub fn desc(self) -> &'static str {
         match self {
             AiKind::Simple => "the old AI: builds up at home and attacks in growing waves",
-            AiKind::Overseer => "switches plan as the game goes: opening rush, eco and tech, air, dig in when behind, hunt your commander (after M27)",
+            AiKind::Adaptive => "switches plan as the game goes: opening rush, eco and tech, air, dig in when behind, hunt your commander (after M27)",
             AiKind::Rusher => "expands fast and strikes early: raiders and small task forces on every weak outpost, attacks with a modest army, builds hard counters to what it sees (after RNG)",
             AiKind::Turtle => "digs in: turrets, radar and infantry in every zone it holds, long range guns, creeps outward one zone at a time, attacks only with a clear edge, defends allies (after M28)",
             AiKind::Cells => "Insurgence only: a net of small cells fitted into the town, hunts enemy engineers and tech close to home, revives what falls",
@@ -67,6 +67,10 @@ impl AiKind {
         }
     }
     pub fn parse(s: &str) -> Option<AiKind> {
+        // Old name of Adaptive (saved settings, scripts, LR_AI).
+        if s.trim().eq_ignore_ascii_case("overseer") {
+            return Some(AiKind::Adaptive);
+        }
         AI_KINDS.iter().chain(INSURGENT_KINDS.iter()).copied().find(|k| k.name().eq_ignore_ascii_case(s.trim()))
     }
     /// One of the Insurgence AIs (`insurgent.rs`).

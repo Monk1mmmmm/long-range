@@ -1571,8 +1571,8 @@
   "ai": {
     "simple": "Simple",
     "simple_desc": "the old AI: builds up at home and attacks in growing waves",
-    "overseer": "Overseer",
-    "overseer_desc": "switches plan as the game goes: opening rush, eco and tech, air, dig in when behind, hunt your commander (after M27)",
+    "adaptive": "Adaptive",
+    "adaptive_desc": "switches plan as the game goes: opening rush, eco and tech, air, dig in when behind, hunt your commander (after M27)",
     "rusher": "Rusher",
     "rusher_desc": "expands fast and strikes early: raiders and small task forces on every weak outpost, attacks with a modest army, builds hard counters to what it sees (after RNG)",
     "turtle": "Turtle",
