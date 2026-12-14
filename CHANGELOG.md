@@ -3,6 +3,21 @@
 Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 (`scripts/release.sh` / `scripts/release.ps1` pick it up automatically).
 
+## v0.21.4
+
+Insurgence
+- Only regular troops remain: the RPG Fighter, Marksman, MANPADS Gunner and Mortar Crew are gone (rocket cars, nests and the drone pilots cover their jobs). Militiamen and Machine Gunners now carry **binoculars** like the Coalition's troopers.
+- Anti-air machine guns (Flak Pickup, Flak Nest) also fire at ground targets like machine guns.
+- New **Gun Truck** (tier 2): a Surf-like support vehicle with twin heavy machine guns that sweep infantry and soft cars at short range.
+- The Rocket Truck now really lobs its rockets in a high arc (like the other units with a dot icon); the Coalition's Heavy Battery too.
+- Drone pilots: their drones can no longer be selected or clicked, their icons are much smaller, and a circle around each pilot shows how far its drone may go. A drone is taken in when its pilot boards a transport.
+- Fitting-out circles (conversion orders) include every known building in the circle, in sight or not: builders walk up to the far ones themselves.
+- Hang Glider and the Coalition's Air Scout (tier 1 air scouts): binoculars and a larger sight radius.
+
+Scouting
+- Binoculars of units standing together (a squad, a line) split the arc ahead between them from left to right, so they look at different ground instead of covering each other, and no two units follow the same enemy.
+- Scout drones head for the nearest known enemy building and take sectors the other scouts leave free, short of known anti-air. Strike drones split their targets so that they do not overkill one enemy and hold back when everything is already covered.
+
 ## v0.21.3
 
 Coalition AI
