@@ -4,7 +4,7 @@
 //! - **M28** (land zones): the map is cut into zones around groups of deposits; every zone keeps
 //!   what both sides have there, when it was last seen and what it is worth. Units are handed to
 //!   zones by need, armies travel zone by zone and fall back to a rally zone when outmatched.
-//! - **M27** (overseer): one grand strategy at a time (rush, main, eco and tech, air, turtle,
+//! - **M27** (adaptive): one grand strategy at a time (rush, main, eco and tech, air, turtle,
 //!   commander kill) picked from the threat balance, initial raiders, kiting with the longer gun,
 //!   upgrade manager for extractors.
 //! - **RNG** (intel manager): scouts keep every zone's intel fresh, production follows what the
@@ -158,7 +158,7 @@ pub(super) fn info(defs: &Defs, d: &UnitDef, commander: bool) -> Info {
 
 // ---------------------------------------------------------------------------- profiles
 
-/// The grand strategy of the moment (M27). Only the Overseer type changes it during a game.
+/// The grand strategy of the moment (M27). Only the Adaptive type changes it during a game.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum Strategy {
     #[default]
@@ -284,7 +284,7 @@ pub fn profile(kind: AiKind, s: Strategy) -> Profile {
         // Opportunist: grabs the whole map early, many engineers and scavengers, raiders and small task forces on
         // every weak outpost, strikes with a modest force, and picks units that hard-counter what it has seen.
         AiKind::Rusher => Profile { fac_first: true, scav: 3, expand: 0.72, eng: 3.0, eng_max: 12.0, raiders: 4, air: 0.3, attack: 0.95, min_force: 320.0, muster: 0.32, harass: 0.8, landing: 0.7, tasks: 3, adapt: true, counter: 2.0, ..BASE },
-        AiKind::Overseer => match s {
+        AiKind::Adaptive => match s {
             Strategy::Rush => RUSH,
             Strategy::Main => Profile { raiders: 2, expand: 0.65, harass: 0.6, ..BASE },
             Strategy::Eco => Profile { tech: 0.6, eng: 3.0, raiders: 2, attack: 1.6, min_force: 900.0, harass: 0.4, ..BASE },
@@ -400,9 +400,9 @@ enum Phase {
 }
 
 // **AI types** (`ai::AiKind`, picked per lobby slot; ideas taken from FA AI mods M27, M28 and RNG, no code):
-// Simple (old one), Overseer (M27: switches strategy - rush, main, eco and tech, air, turtle, commander
-// kill - from balance of forces), Zones (M28: zone by zone, scouts everything, defends allies), Adaptive
-// (RNG: wide expansion, raiders, production counters what enemy fields), Rusher, Turtle. All but Simple
+// Simple (old one), Adaptive (M27: switches strategy - rush, main, eco and tech, air, turtle, commander
+// kill - from balance of forces), Rusher (RNG: wide expansion, raiders, production counters what enemy
+// fields), Turtle (M28: zone by zone, scouts everything, defends allies). All but Simple
 // share `brain.rs` and differ by `Profile`. How engine works:
 // - map is cut into zones (starts, control points, deposit groups, filler); each keeps both sides'
 // strength, its worth, when last seen. Armies gather at rally zone (our safe zone nearest the
@@ -416,7 +416,7 @@ enum Phase {
 // reinforcements on the way count half; zone defence never takes body or joiners (only home defence may); a
 // stand-off or a cleared zone sends body on to next target from where it stands (`next_target`, falling
 // back on nearest enemy base it can hold) instead of home; known enemy commander's zone is worth +1500
-// (`Zone::boss`), and every brain type (not only Overseer) goes all out for commander in sight and hurt or
+// (`Zone::boss`), and every brain type (not only Adaptive) goes all out for commander in sight and hurt or
 // caught by our army (`spot_kill`, kept while remembered; army then counts as attacking that zone). Local fight (`enemy_near`) counts turrets only within the
 // radius looked at, not every battery whose range reaches (heavy battery covers half map: attacks used to
 // turn back at rally point for hours). Units far from rally standing still without firing get plain
@@ -474,7 +474,7 @@ enum Phase {
 // - shelter: infantry outnumbered 1.5:1 near it, hurt with enemies about, or in reach of known enemy artillery walks
 // into nearest garrisonable building within 25 (`Brain::held` keeps it there at least 60 s; building is never
 // emptied while enemies or enemy guns are near it);
-// - landings (`Profile.landing`, Rusher 1.0, Adaptive 0.7, Zones 0.6, Overseer 0.4 / air 0.8, Turtle 0.15): party of
+// - landings (`Profile.landing`, Rusher 1.0, old Adaptive 0.7, Zones 0.6, Adaptive (ex-Overseer) 0.4 / air 0.8, Turtle 0.15): party of
 // infantry (`Brain::party`, as many as transports lift, up to ~12) waits at rally point; idle air transports or
 // land carriers (amphibious ones count zones reachable through shallow water, `Zone::acomp/areach`) take it to group of
 // neutral or own buildings near enemy or ahead of attack (scored by enemy buildings near, front, attack
@@ -518,7 +518,7 @@ enum Phase {
 // army 1.4-2.5x the enemy's (its seen peak, at least 0.2 x ticks up to 15 min), waves go at up to 0.4x the
 // usual minimum and 0.2 of the army at the rally point, ask up to 35 % less superiority, fall back at up
 // to 30 % worse odds and only after twice the doubt, reinforcements leave sooner; more factories (up to
-// +2) and more overspending; Overseer no longer turns to Eco when ahead;
+// +2) and more overspending; Adaptive no longer turns to Eco when ahead;
 // - plans (`Plan`, `Brain::pick_plan`, kept 90 s unless the edge drops under 0.9; shown after the strategy):
 // from 4 min with the edge at 1.1 or more: Siege when enemy turrets outweigh 0.8 x its army + 300
 // (artillery at least 45 %, sieges with one gun), Storm at edge 1.5 (enemy bases worth 2.5x as
@@ -546,7 +546,7 @@ enum Phase {
 // come home when met by more than 1.2x their strength (that zone is then left 2 min). Zone defence and the
 // main army leave them alone; the main army skips prizes under 1/20 of its force (not bases, commanders,
 // control points) while there is a bigger one (`pick_target_of`);
-// - harass (`Profile.harass`, 0 passive to 1 most aggressive: Rusher 1.0, Adaptive 0.8, Overseer
+// - harass (`Profile.harass`, 0 passive to 1 most aggressive: Rusher 1.0, old Adaptive 0.8, Adaptive (ex-Overseer)
 // Air 0.7, Zones/Main 0.6, Eco 0.4, Turtle 0.2-0.25, Kill 0): scales the raiding above at all
 // times, not only under the Starve plan - task forces may start sooner and more often, in
 // smaller groups, production leans towards fast tanks, an air factory keeps a few bombers for
@@ -577,7 +577,7 @@ enum Phase {
 // - `LR_AIOFF=landing,tries,...` (also infantry, works, carrier, crescent, focus, bounds, outgunned, outposts,
 // spread, lanes, walk, hop, engcap, hold, battery, siege, bypass, soft, tasks, press, plan, pile, harass, snipe,
 // uplink, flex) switches parts off for tests;
-// - Overseer strategy is held a minute at least (`strategy_since`), Turtle not before 8 min and left only below
+// - Adaptive strategy is held a minute at least (`strategy_since`), Turtle not before 8 min and left only below
 // 1.2x (entered at 1.6x), Eco only at 2x + 500 ahead; past 4 engineers factories make more only while the
 // land army is worth 80 mass per engineer (`army_ok`);
 // - `LR_AIDEBUG=n` traces player n's attacking body, its gathering main force and zone defence needs.
@@ -632,7 +632,7 @@ pub struct Brain {
     /// fall-back no new attack starts before `calm`.
     lost: (usize, u32),
     calm: u32,
-    /// When the Overseer took up its current strategy.
+    /// When the Adaptive took up its current strategy.
     strategy_since: u32,
     /// The zone the march heads for next (target zone, that zone, since): kept until reached or
     /// for a minute, so a route that changes with every update does not swing the army to and fro.
@@ -1473,7 +1473,7 @@ impl Brain {
         path
     }
 
-    /// M27's strategic overseer: one grand strategy from the balance of forces.
+    /// M27's strategic adaptive: one grand strategy from the balance of forces.
     fn pick_strategy(&mut self, cx: &Ctx, me: u8, team: u8, mine: &[Mine]) {
         let tick = cx.game.tick;
         if tick < self.strategy_tick {
@@ -1567,7 +1567,7 @@ pub fn run(b: &mut Brain, rng: &mut Rng, kind: AiKind, reclaim: bool, me: u8, cx
     b.set_front(cx, me);
     b.refresh(cx, me, team);
     b.spot_kill(cx);
-    if kind == AiKind::Overseer {
+    if kind == AiKind::Adaptive {
         b.pick_strategy(cx, me, team, mine);
     }
     let mut pf = profile(kind, b.strategy);
@@ -2451,7 +2451,7 @@ fn factories(b: &mut Brain, rng: &mut Rng, pf: &Profile, e: &Eco, out: &mut Vec<
             let eng = opts.iter().filter(|d| d.is_engineer()).max_by_key(|d| d.tier).copied();
             let scouts = of(Role::Scout);
             let radar = of(Role::Radar);
-            // Past a few builders the army has to keep pace (an Overseer once had a dozen
+            // Past a few builders the army has to keep pace (an Adaptive once had a dozen
             // engineers and no army at all at six minutes).
             let army_ok = eng_count < 4 || land_mass + queued[Role::Tank as usize] + queued[Role::Arty as usize] >= 80.0 * eng_count as f32;
             if want_uplink && eng.is_some_and(|e| e.tier >= 3) && !mine.iter().any(|x| defs.get(x.def).is_engineer() && defs.get(x.def).tier >= 3) {
@@ -4802,7 +4802,7 @@ fn micro<'a>(b: &mut Brain, w: &War<'a>, orders: &mut BTreeMap<u32, Order>, then
 
 
 /// Aircraft: fighters go where enemy aircraft were seen, strike aircraft hit the richest
-/// zone with the least anti-air in groups and come home (M27's air overseer, much reduced)
+/// zone with the least anti-air in groups and come home (M27's air adaptive, much reduced)
 fn aircraft<'a>(b: &mut Brain, pf: &Profile, w: &War<'a>, orders: &mut BTreeMap<u32, Order>, then: &mut Vec<(u32, Order)>, commander_seen: Option<(u32, Seen)>, centre: V2) {
     let cx = w.cx;
     let (defs, census) = (cx.defs, cx.census);

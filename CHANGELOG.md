@@ -3,6 +3,12 @@
 Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 (`scripts/release.sh` / `scripts/release.ps1` pick it up automatically).
 
+## v0.21.3
+
+Coalition AI
+- The skirmish AI list is now Simple, Rusher, Adaptive and Turtle. The zone-by-zone holder is now **Turtle** (it replaces the old Turtle), the early-strike opportunist that counters what it sees is now **Rusher** (it replaces the old Rusher), and the plan-switching **Overseer** is renamed **Adaptive**. Lobby descriptions are clearer.
+- Saved settings, replays and games in progress keep working: AI types are stored by number, and `LR_AI=overseer` still works.
+
 ## v0.21.2
 
 Insurgence AI

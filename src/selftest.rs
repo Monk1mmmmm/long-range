@@ -39,7 +39,7 @@ pub(super) fn selftest() {
     };
     println!("map: {} ({}x{} cells), {} trees and rocks, {} props", map.name, map.nx, map.ny, map.features.len(), map.props.len());
     let faction = defs.playable_factions()[0] as u8;
-    // LR_AI=turtle,overseer,simple,... picks the AI of every player in turn (default: one of each type).
+    // LR_AI=turtle,adaptive,simple,... picks the AI of every player in turn (default: one of each type).
     let kinds: Vec<AiKind> = std::env::var("LR_AI").ok().map(|s| s.split(',').filter_map(AiKind::parse).collect()).filter(|v: &Vec<AiKind>| !v.is_empty()).unwrap_or(AI_KINDS.to_vec());
     let kind = |i: usize| kinds[i % kinds.len()];
     // LR_TEAMS=2 puts the players into that many teams (player i in team i % n).
@@ -3471,7 +3471,7 @@ pub(super) fn nettest() {
     let replay_map = map.clone();
     let hw = happ.world_mut();
     setup_game(hw, map, &setup);
-    // LR_AI=turtle,overseer,... picks the three AIs in turn (default: Simple, as before).
+    // LR_AI=turtle,adaptive,... picks the three AIs in turn (default: Simple, as before).
     let kinds: Vec<AiKind> = std::env::var("LR_AI").ok().map(|s| s.split(',').filter_map(AiKind::parse).collect()).filter(|v: &Vec<AiKind>| !v.is_empty()).unwrap_or(vec![AiKind::Simple]);
     let ais: Vec<Ai> = (0..players as u8).filter(|p| *p != 1).collect::<Vec<u8>>().iter().enumerate().map(|(k, &p)| Ai::with_kind(p, 7, kinds[k % kinds.len()])).collect();
     for ai in &ais {

@@ -41,9 +41,7 @@ You can fill any slot with an AI. Hover an AI entry in the lobby to read its des
 | AI | What it does |
 |---|---|
 | Simple | The old AI: builds up at home and attacks in growing waves |
-| Overseer | Changes strategy with the situation: rush, eco and tech, air, turtle, commander kill |
-| Zones | Takes and holds the map zone by zone, scouts everything, helps allies |
-| Adaptive | Expands wide, raids extractors, builds what counters your army |
+| Adaptive | Changes strategy with the situation: rush, eco and tech, air, turtle, commander kill |
 | Rusher | Many factories, cheap units, early and constant attacks |
 | Turtle | Turrets, radar and long range guns; techs up and attacks late |
 
