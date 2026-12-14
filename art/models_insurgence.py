@@ -8,8 +8,9 @@ import math
 
 import numpy as np
 
-from kit import Kit, along, model, rgb, tiles, tile_plain, tile_corrugated, tile_wood, tile_dirt, tile_steel
+from kit import HD, Kit, along, model, rgb, tiles, tile_plain, tile_corrugated, tile_wood, tile_dirt, tile_steel
 import models_air as air
+import people_hd
 
 # ---------------------------------------------------------------- extra tiles for this faction
 _T = tiles()
@@ -28,6 +29,7 @@ _T.update({
     "tarp_blue": tile_plain(rgb(66, 110, 168), 1.2, 0.2, seed=103), "tarp_green": tile_plain(rgb(74, 112, 74), 1.2, 0.2, seed=104),
     "tarp_orange": tile_plain(rgb(204, 120, 40), 1.2, 0.2, seed=105), "plate": tile_steel(rgb(96, 98, 92), 1.2, (0.7, 0.5), seed=106),
     "plate_rust": tile_dirt(rgb(128, 82, 52), 1.2, seed=107), "earth": tile_dirt(rgb(112, 92, 66), 2.0, seed=108),
+    "leather": tile_plain(rgb(74, 52, 38), 1.0, 0.18, seed=110),
 })
 # ---- worn, patched surfaces for the vehicles: sun-faded paint over rust, scratches, dents, panel seams, dust
 from kit import Tile, fbm
@@ -205,6 +207,9 @@ def head(k, z, hat=None, face="skin", goggles=False, hair=True, r=0.1):
 def person(name, shirt="cloth_olive", trousers="jeans", hat=None, goggles=False, weapon="rifle", pack=None, scarf=True, height=1.0, bulk=1.0, hair=True, extra=None):
     """A man standing, turned to the front (-y), with a Torso part that aims (yaw), an Arm part (pitch) and a Muzzle."""
     k = Kit(name)
+    if HD:
+        torso = k.part("Torso", (0, 0, 0.5))
+        return people_hd.person(k, torso, shirt=shirt, trousers=trousers, hat=hat, goggles=goggles, pack=pack, scarf=scarf, bulk=bulk, hair=hair, extra=extra)
     legs(k, trousers=trousers)
     torso = k.part("Torso", (0, 0, 0.5))
     with k.into(torso):
@@ -235,6 +240,8 @@ def person(name, shirt="cloth_olive", trousers="jeans", hat=None, goggles=False,
 
 def finish_person(k, torso, kind):
     """Adds the arms and the weapon as Arm (pitch) and Muzzle parts, per kind."""
+    if HD:
+        return people_hd.finish_person(k, torso, kind)
     sh, hip = (0.17, -0.02, 0.76), None
     arm = k.part("Arm", sh, torso)
     with k.into(arm):
@@ -302,7 +309,8 @@ def militia():
 def gunner():
     k, t = person("gunner", shirt="cloth_brown", trousers="cloth_olive", hat="bandana", bulk=1.15, pack="bag")
     with k.into(t):
-        k.box((0.34, 0.2, 0.04), (0, -0.09, 0.7), "yellow")  # belts of rounds
+        if not HD:
+            k.box((0.34, 0.2, 0.04), (0, -0.09, 0.7), "yellow")  # belts of rounds
     return finish_person(k, t, "mg")
 
 
@@ -335,6 +343,22 @@ def mortar_team():
     k, t = person("mortar_team", shirt="cloth_olive", trousers="jeans", hat="helmet", pack="bag")
     # a second man crouches behind with a shell
     with k.into(t):
+        if HD:
+            # crouching loader: bent legs, round torso, head with a cap, shell in the hands
+            for sx in (-0.05, 0.05):
+                along(k, (0.36 + sx, 0.28, 0.3), (0.36 + sx, 0.16, 0.2), 0.045, "jeans", seg=8, r2=0.04)
+                along(k, (0.36 + sx, 0.16, 0.2), (0.36 + sx, 0.2, 0.04), 0.038, "jeans", seg=8, r2=0.032)
+                k.box((0.08, 0.17, 0.05), (0.36 + sx, 0.15, 0.03), "black", bevel=0.012)
+            k.sphere(0.13, (0.36, 0.29, 0.44), "cloth_grey", seg=12, rings=7, scale=(1.0, 0.75, 1.1))
+            k.sphere(0.07, (0.36, 0.27, 0.65), "skin", seg=10, rings=6, scale=(0.9, 1, 1.1))
+            k.sphere(0.075, (0.36, 0.28, 0.69), "cloth_brown", seg=10, rings=5, scale=(1, 1, 0.55))
+            k.box((0.1, 0.07, 0.012), (0.36, 0.2, 0.68), "cloth_brown", rot=(-14, 0, 0))
+            along(k, (0.3, 0.26, 0.46), (0.28, 0.16, 0.3), 0.032, "cloth_grey", seg=8)
+            along(k, (0.42, 0.26, 0.46), (0.3, 0.16, 0.28), 0.032, "cloth_grey", seg=8)
+            k.cyl(0.04, 0.22, (0.28, 0.2, 0.28), "olive", seg=10, r2=0.034)
+            k.sphere(0.04, (0.28, 0.2, 0.5), "gun", seg=8, rings=5, scale=(1, 1, 1.3))
+            k.box((0.08, 0.1, 0.06), (0.36, 0.2, 0.55), TEAM, bevel=0.01)
+            return finish_person(k, t, "mortar")
         for sx in (-0.05, 0.05):
             k.box((0.09, 0.12, 0.24), (0.36 + sx, 0.28, 0.14), "jeans")
         k.box((0.26, 0.16, 0.26), (0.36, 0.28, 0.4), "cloth_grey")
@@ -362,6 +386,14 @@ def fpv_pilot():
 @model
 def leader():
     k, t = person("leader", shirt="cloth_brown", trousers="cloth_black", hat="beret", pack="radio", bulk=1.15, height=1.05)
+    if HD:
+        with k.into(t):
+            for sx in (-1, 1):                                                                                  # long coat skirt: two flaring halves
+                k.box((0.15, 0.17, 0.3), (sx * 0.078, 0.0, 0.38), "cloth_brown", bevel=0.03, taper=(0.82, 0.85), rot=(0, 180, 0))
+            k.box((0.05, 0.012, 0.3), (0, -0.088, 0.64), "cloth_black")                                         # coat's front seam
+            k.box((0.32, 0.03, 0.04), (0, -0.075, 0.78), TEAM, bevel=0.008)
+            k.box((0.03, 0.03, 0.16), (0.13, -0.078, 0.62), "plank_d", bevel=0.006)                              # holster strap
+        return finish_person(k, t, "rifle")
     with k.into(t):
         k.box((0.36, 0.2, 0.34), (0, 0, 0.62), "cloth_brown")  # long coat
         k.box((0.34, 0.2, 0.2), (0, 0, 0.36), "cloth_brown")
