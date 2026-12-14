@@ -233,6 +233,8 @@ pub struct Profile {
     team: bool,
     /// Production follows what the enemy fields.
     adapt: bool,
+    /// How hard unit choice leans on what counters the enemy's army (1 = the usual lean, 2 = hard counters, 0.5 = hardly at all).
+    counter: f32,
 }
 
 const BASE: Profile = Profile {
@@ -267,16 +269,22 @@ const BASE: Profile = Profile {
     tasks: 2,
     team: false,
     adapt: false,
+    counter: 1.0,
 };
 
-const RUSH: Profile = Profile { fac_first: true, fac_income: 4.0, max_facs: 6, air_at: 99, air: 0.0, eng: 1.0, eng_max: 5.0, tech: 2.5, mex_up_at: 8, scouts: 1, raiders: 3, defense: 0, arty: 0.15, tier_pow: 1.0, attack: 0.6, retreat: 0.45, min_force: 150.0, muster: 0.25, spend: 2.5, scav: 0, garrison: 3, infantry: 0.15, works: 0, harass: 1.0, landing: 1.0, tasks: 3, ..BASE };
+const RUSH: Profile = Profile { fac_first: true, fac_income: 4.0, max_facs: 6, air_at: 99, air: 0.0, eng: 1.0, eng_max: 5.0, tech: 2.5, mex_up_at: 8, scouts: 1, raiders: 3, defense: 0, arty: 0.15, tier_pow: 1.0, attack: 0.6, retreat: 0.45, min_force: 150.0, muster: 0.25, spend: 2.5, scav: 0, garrison: 3, infantry: 0.15, works: 0, harass: 1.0, landing: 1.0, tasks: 3, counter: 0.5, ..BASE };
 const TURTLE: Profile = Profile { expand: 0.45, tech: 0.65, scouts: 1, defense: 3, radar_forward: true, arty: 0.6, air: 0.25, attack: 2.0, retreat: 1.0, min_force: 1500.0, scav: 2, garrison: 8, infantry: 0.2, works: 12, harass: 0.2, landing: 0.15, tasks: 1, ..BASE };
 
 pub fn profile(kind: AiKind, s: Strategy) -> Profile {
     match kind {
         AiKind::Simple | AiKind::Cells | AiKind::Partisans | AiKind::Saboteurs => BASE,
-        AiKind::Zones => Profile { garrison: 6, infantry: 0.16, works: 8, scouts: 3, raiders: 2, radar_forward: true, attack: 1.4, retreat: 0.8, harass: 0.6, landing: 0.6, team: true, ..BASE },
-        AiKind::Adaptive => Profile { scav: 3, expand: 0.72, eng: 3.0, eng_max: 12.0, raiders: 4, air: 0.3, attack: 0.95, min_force: 320.0, muster: 0.32, harass: 0.8, landing: 0.7, tasks: 3, adapt: true, ..BASE },
+        // Holder: a solid front that creeps outwards one zone at a time. Turrets and radar in every zone it holds, a
+        // big infantry and trench screen, waits for a clear edge before attacking, covers its allies' zones, and
+        // (unlike Adaptive) leaves raiding and landings alone.
+        AiKind::Zones => Profile { garrison: 6, infantry: 0.16, works: 8, scouts: 3, defense: 2, radar_forward: true, expand: 0.45, arty: 0.4, attack: 1.4, retreat: 0.8, muster: 0.5, harass: 0.25, landing: 0.2, tasks: 1, team: true, ..BASE },
+        // Opportunist: grabs the whole map early, many engineers and scavengers, raiders and small task forces on
+        // every weak outpost, strikes with a modest force, and picks units that hard-counter what it has seen.
+        AiKind::Adaptive => Profile { scav: 3, expand: 0.72, eng: 3.0, eng_max: 12.0, raiders: 4, air: 0.3, attack: 0.95, min_force: 320.0, muster: 0.32, harass: 0.8, landing: 0.7, tasks: 3, adapt: true, counter: 2.0, ..BASE },
         AiKind::Rusher => RUSH,
         AiKind::Turtle => TURTLE,
         AiKind::Overseer => match s {
@@ -1231,7 +1239,7 @@ impl Brain {
     /// any other): its damage against the enemy's armor classes (small arms do next to nothing
     /// to tanks), how much of the enemy's damage its own armor takes, and reactive armor while
     /// the enemy fights with missiles.
-    fn counter(&self, defs: &Defs, d: &UnitDef) -> f32 {
+    fn counter(&self, defs: &Defs, d: &UnitDef, lean: f32) -> f32 {
         let inf = self.info[d.idx as usize];
         let total: f32 = self.mix.iter().sum();
         let hit = if total > 0.0 && inf.dps > 0.0 {
@@ -1245,7 +1253,7 @@ impl Brain {
         if off("counter") {
             return 1.0;
         }
-        fm::powf(hit.clamp(0.05, 2.0), 1.5) / (0.4 + 0.6 * taken.clamp(0.1, 2.0)) * era
+        fm::powf(hit.clamp(0.05, 2.0), 1.5 * lean) / fm::powf(0.4 + 0.6 * taken.clamp(0.1, 2.0), lean) * era
     }
 
     /// Where the army gathers and falls back to: our safe zone closest to the enemy, and the
@@ -2410,7 +2418,7 @@ fn factories(b: &mut Brain, rng: &mut Rng, pf: &Profile, e: &Eco, out: &mut Vec<
             let exp = 0.5 * harass + if b.plan == Plan::Starve { 0.5 } else { 0.0 };
             fm::powf((d.mv.speed / 4.0).clamp(0.6, 1.8), exp)
         };
-        let tiered = |d: &UnitDef| fm::powf(d.tier as f32, pf.tier_pow) * (b.info[d.idx as usize].range / 40.0).clamp(0.5, 2.0) * b.counter(defs, d) * fast(d) * fm::powf((d.cost.mass / 150.0).clamp(0.2, 5.0), econ_bias);
+        let tiered = |d: &UnitDef| fm::powf(d.tier as f32, pf.tier_pow) * (b.info[d.idx as usize].range / 40.0).clamp(0.5, 2.0) * b.counter(defs, d, pf.counter) * fast(d) * fm::powf((d.cost.mass / 150.0).clamp(0.2, 5.0), econ_bias);
         let mut pick: Option<&UnitDef> = None;
         if is_fac(df, true) {
             let scouts = of(Role::Scout);
@@ -2498,7 +2506,7 @@ fn factories(b: &mut Brain, rng: &mut Rng, pf: &Profile, e: &Eco, out: &mut Vec<
                 let foot: Vec<&UnitDef> = opts.iter().filter(|d| b.info[d.idx as usize].infantry && matches!(b.info[d.idx as usize].role, Role::Tank | Role::Arty | Role::Aa) && d.cost.mass <= budget).copied().collect();
                 // As much less of it as it answers the enemy worse than the rest of the army does
                 // (rifles do next to nothing to tanks).
-                let mean = |v: &[&UnitDef]| v.iter().map(|d| b.counter(defs, d)).sum::<f32>() / v.len().max(1) as f32;
+                let mean = |v: &[&UnitDef]| v.iter().map(|d| b.counter(defs, d, pf.counter)).sum::<f32>() / v.len().max(1) as f32;
                 let land_pool: Vec<&UnitDef> = opts.iter().filter(|d| matches!(b.info[d.idx as usize].role, Role::Tank | Role::Arty) && !b.info[d.idx as usize].infantry).copied().collect();
                 let fit = if land_pool.is_empty() { 1.0 } else { (mean(&foot) / mean(&land_pool).max(0.01)).clamp(0.2, 1.5) };
                 if !foot.is_empty() && foot_mass < pf.infantry * fit * all {

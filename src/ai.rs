@@ -62,9 +62,9 @@ impl AiKind {
     pub fn desc(self) -> &'static str {
         match self {
             AiKind::Simple => "the old AI: builds up at home and attacks in growing waves",
-            AiKind::Overseer => "changes its strategy with the situation: rush, eco and tech, air, turtle, commander kill (after M27)",
-            AiKind::Zones => "takes and holds the map zone by zone, scouts everything, helps allies (after M28)",
-            AiKind::Adaptive => "expands wide, raids extractors, builds what counters your army (after RNG)",
+            AiKind::Overseer => "switches plan as the game goes: opening rush, eco and tech, air, dig in when behind, hunt your commander (after M27)",
+            AiKind::Zones => "the holder: creeps across the map one zone at a time with turrets, radar and infantry in each, attacks only with a clear edge, no raids, defends allies (after M28)",
+            AiKind::Adaptive => "the opportunist: grabs the map fast, raids extractors with small task forces, strikes early with a modest army, builds hard counters to what it sees (after RNG)",
             AiKind::Rusher => "many factories, cheap units, early and constant attacks",
             AiKind::Turtle => "turrets, radar and long range guns; techs up and attacks late",
             AiKind::Cells => "Insurgence only: a net of small cells fitted into the town, hunts enemy engineers and tech close to home, revives what falls",
