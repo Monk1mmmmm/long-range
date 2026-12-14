@@ -95,11 +95,14 @@
    ],
    "wreck": false,
    "model": {
-    "mesh": "models/leader.glb",
-    "albedo": "models/leader_albedo.png",
-    "team_mask": "models/leader_team.png",
+    "mesh": "models/leader_hd.glb",
+    "albedo": "models/leader_hd_albedo.png",
+    "team_mask": "models/leader_hd_team.png",
     "scale": 1.0,
-    "brightness": 1.0
+    "brightness": 1.0,
+    "mesh_low": "models/leader.glb",
+    "albedo_low": "models/leader_albedo.png",
+    "team_mask_low": "models/leader_team.png"
    },
    "portrait": "icons/units/leader.png"
   },
@@ -171,11 +174,14 @@
    "seize_factories": true,
    "wreck": false,
    "model": {
-    "mesh": "models/militia.glb",
-    "albedo": "models/militia_albedo.png",
-    "team_mask": "models/militia_team.png",
+    "mesh": "models/militia_hd.glb",
+    "albedo": "models/militia_hd_albedo.png",
+    "team_mask": "models/militia_hd_team.png",
     "scale": 1.0,
-    "brightness": 1.0
+    "brightness": 1.0,
+    "mesh_low": "models/militia.glb",
+    "albedo_low": "models/militia_albedo.png",
+    "team_mask_low": "models/militia_team.png"
    },
    "portrait": "icons/units/militia.png"
   },
@@ -250,11 +256,14 @@
    "seize_factories": true,
    "wreck": false,
    "model": {
-    "mesh": "models/gunner.glb",
-    "albedo": "models/gunner_albedo.png",
-    "team_mask": "models/gunner_team.png",
+    "mesh": "models/gunner_hd.glb",
+    "albedo": "models/gunner_hd_albedo.png",
+    "team_mask": "models/gunner_hd_team.png",
     "scale": 1.0,
-    "brightness": 1.0
+    "brightness": 1.0,
+    "mesh_low": "models/gunner.glb",
+    "albedo_low": "models/gunner_albedo.png",
+    "team_mask_low": "models/gunner_team.png"
    },
    "portrait": "icons/units/gunner.png"
   },
@@ -342,11 +351,14 @@
     "revive_bonus": 0.5
    },
    "model": {
-    "mesh": "models/organizer.glb",
-    "albedo": "models/organizer_albedo.png",
-    "team_mask": "models/organizer_team.png",
+    "mesh": "models/organizer_hd.glb",
+    "albedo": "models/organizer_hd_albedo.png",
+    "team_mask": "models/organizer_hd_team.png",
     "scale": 1.0,
-    "brightness": 1.0
+    "brightness": 1.0,
+    "mesh_low": "models/organizer.glb",
+    "albedo_low": "models/organizer_albedo.png",
+    "team_mask_low": "models/organizer_team.png"
    },
    "portrait": "icons/units/organizer.png"
   },
@@ -434,11 +446,14 @@
     "revive_bonus": 0.5
    },
    "model": {
-    "mesh": "models/organizer.glb",
-    "albedo": "models/organizer_albedo.png",
-    "team_mask": "models/organizer_team.png",
+    "mesh": "models/organizer_hd.glb",
+    "albedo": "models/organizer_hd_albedo.png",
+    "team_mask": "models/organizer_hd_team.png",
     "scale": 1.0,
-    "brightness": 1.0
+    "brightness": 1.0,
+    "mesh_low": "models/organizer.glb",
+    "albedo_low": "models/organizer_albedo.png",
+    "team_mask_low": "models/organizer_team.png"
    },
    "portrait": "icons/units/foreman.png"
   },
@@ -526,11 +541,14 @@
     "revive_bonus": 0.5
    },
    "model": {
-    "mesh": "models/organizer.glb",
-    "albedo": "models/organizer_albedo.png",
-    "team_mask": "models/organizer_team.png",
+    "mesh": "models/organizer_hd.glb",
+    "albedo": "models/organizer_hd_albedo.png",
+    "team_mask": "models/organizer_hd_team.png",
     "scale": 1.0,
-    "brightness": 1.0
+    "brightness": 1.0,
+    "mesh_low": "models/organizer.glb",
+    "albedo_low": "models/organizer_albedo.png",
+    "team_mask_low": "models/organizer_team.png"
    },
    "portrait": "icons/units/master_builder.png"
   },
@@ -604,11 +622,14 @@
    "seize_factories": true,
    "wreck": false,
    "model": {
-    "mesh": "models/rpg.glb",
-    "albedo": "models/rpg_albedo.png",
-    "team_mask": "models/rpg_team.png",
+    "mesh": "models/rpg_hd.glb",
+    "albedo": "models/rpg_hd_albedo.png",
+    "team_mask": "models/rpg_hd_team.png",
     "scale": 1.0,
-    "brightness": 1.0
+    "brightness": 1.0,
+    "mesh_low": "models/rpg.glb",
+    "albedo_low": "models/rpg_albedo.png",
+    "team_mask_low": "models/rpg_team.png"
    },
    "portrait": "icons/units/rpg.png"
   },
@@ -682,11 +703,14 @@
    "seize_factories": true,
    "wreck": false,
    "model": {
-    "mesh": "models/marksman.glb",
-    "albedo": "models/marksman_albedo.png",
-    "team_mask": "models/marksman_team.png",
+    "mesh": "models/marksman_hd.glb",
+    "albedo": "models/marksman_hd_albedo.png",
+    "team_mask": "models/marksman_hd_team.png",
     "scale": 1.0,
-    "brightness": 1.0
+    "brightness": 1.0,
+    "mesh_low": "models/marksman.glb",
+    "albedo_low": "models/marksman_albedo.png",
+    "team_mask_low": "models/marksman_team.png"
    },
    "portrait": "icons/units/marksman.png"
   },
@@ -766,11 +790,14 @@
    "seize_factories": true,
    "wreck": false,
    "model": {
-    "mesh": "models/manpads.glb",
-    "albedo": "models/manpads_albedo.png",
-    "team_mask": "models/manpads_team.png",
+    "mesh": "models/manpads_hd.glb",
+    "albedo": "models/manpads_hd_albedo.png",
+    "team_mask": "models/manpads_hd_team.png",
     "scale": 1.0,
-    "brightness": 1.0
+    "brightness": 1.0,
+    "mesh_low": "models/manpads.glb",
+    "albedo_low": "models/manpads_albedo.png",
+    "team_mask_low": "models/manpads_team.png"
    },
    "portrait": "icons/units/manpads.png"
   },
@@ -846,11 +873,14 @@
    "seize_factories": true,
    "wreck": false,
    "model": {
-    "mesh": "models/mortar_team.glb",
-    "albedo": "models/mortar_team_albedo.png",
-    "team_mask": "models/mortar_team_team.png",
+    "mesh": "models/mortar_team_hd.glb",
+    "albedo": "models/mortar_team_hd_albedo.png",
+    "team_mask": "models/mortar_team_hd_team.png",
     "scale": 1.0,
-    "brightness": 1.0
+    "brightness": 1.0,
+    "mesh_low": "models/mortar_team.glb",
+    "albedo_low": "models/mortar_team_albedo.png",
+    "team_mask_low": "models/mortar_team_team.png"
    },
    "portrait": "icons/units/mortar_team.png"
   },
@@ -927,11 +957,14 @@
     "leash": 75
    },
    "model": {
-    "mesh": "models/quad_pilot.glb",
-    "albedo": "models/quad_pilot_albedo.png",
-    "team_mask": "models/quad_pilot_team.png",
+    "mesh": "models/quad_pilot_hd.glb",
+    "albedo": "models/quad_pilot_hd_albedo.png",
+    "team_mask": "models/quad_pilot_hd_team.png",
     "scale": 1.0,
-    "brightness": 1.0
+    "brightness": 1.0,
+    "mesh_low": "models/quad_pilot.glb",
+    "albedo_low": "models/quad_pilot_albedo.png",
+    "team_mask_low": "models/quad_pilot_team.png"
    },
    "portrait": "icons/units/quad_pilot.png"
   },
@@ -1008,11 +1041,14 @@
     "leash": 75
    },
    "model": {
-    "mesh": "models/fpv_pilot.glb",
-    "albedo": "models/fpv_pilot_albedo.png",
-    "team_mask": "models/fpv_pilot_team.png",
+    "mesh": "models/fpv_pilot_hd.glb",
+    "albedo": "models/fpv_pilot_hd_albedo.png",
+    "team_mask": "models/fpv_pilot_hd_team.png",
     "scale": 1.0,
-    "brightness": 1.0
+    "brightness": 1.0,
+    "mesh_low": "models/fpv_pilot.glb",
+    "albedo_low": "models/fpv_pilot_albedo.png",
+    "team_mask_low": "models/fpv_pilot_team.png"
    },
    "portrait": "icons/units/fpv_pilot.png"
   },

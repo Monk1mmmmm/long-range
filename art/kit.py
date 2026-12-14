@@ -36,6 +36,7 @@ from mathutils import Matrix, Vector
 import os
 
 LOW = bool(os.environ.get("LR_LOW"))  # low-poly build: flat windows and doors, fewer segments, no small extras (models_themed / models_urban)
+HD = bool(os.environ.get("LR_HD"))  # high-detail build of people (models_insurgence): rounded limbs, faces, gear; file name gets `_hd`
 TEX = 512  # atlas size; the game copies the albedo once per unit type and player colour
 
 # ---------------------------------------------------------------- tiles (seamless, numpy)
@@ -459,7 +460,7 @@ class Part:
 
 class Kit:
     def __init__(self, name):
-        self.name = name + "_low" if LOW else name
+        self.name = name + "_low" if LOW else name + "_hd" if HD else name
         bpy.ops.wm.read_factory_settings(use_empty=True)
         _MATS.clear()
         TILES_USED.clear()

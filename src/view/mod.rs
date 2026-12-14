@@ -443,7 +443,7 @@ fn unit_visuals(
         let (shown, owner, uc) = shown_as(u, dis, uc);
         for c in children.iter() {
             if let Ok(r) = roots.get(c) {
-                let stale = (r.detail != cache.detail || r.low_poly != cache.low_poly) && defs.get(shown).is_structure();
+                let stale = (r.detail != cache.detail || r.low_poly != cache.low_poly) && (defs.get(shown).is_structure() || defs.get(shown).model.mesh_low.is_some());
                 if stale && rebuild == 0 {
                     continue;
                 }

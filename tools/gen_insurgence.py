@@ -17,9 +17,16 @@ def slug(s):
     return re.sub(r"_+", "_", re.sub(r"[^a-z0-9]+", "_", s.lower())).strip("_")
 
 
+# People with a high-detail model (art/people_hd.py, `<name>_hd`): shown at high building detail, the blocky one below it.
+HD_PEOPLE = {"leader", "militia", "gunner", "organizer", "rpg", "marksman", "manpads", "mortar_team", "quad_pilot", "fpv_pilot"}
+
+
 def mdl(id, scale=1.0, mesh=None, **extra):
     m = mesh or id
     d = {"mesh": f"models/{m}.glb", "albedo": f"models/{m}_albedo.png", "team_mask": f"models/{m}_team.png", "scale": scale, "brightness": 1.0}
+    if m in HD_PEOPLE:
+        d.update({"mesh": f"models/{m}_hd.glb", "albedo": f"models/{m}_hd_albedo.png", "team_mask": f"models/{m}_hd_team.png",
+                  "mesh_low": f"models/{m}.glb", "albedo_low": f"models/{m}_albedo.png", "team_mask_low": f"models/{m}_team.png"})
     d.update(extra)
     return d
 
