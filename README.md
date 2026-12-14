@@ -13,7 +13,7 @@ unwieldy tanks with long guns, slow turrets and long reloads, where scouting and
 - Fog of war, radar blocked by terrain, radar blips that fade, remembered enemy buildings
 - Command queues, attack-move, patrol, ground fire, area reclaim, area extractor placement,
   drag a line to spread units along it
-- Six skirmish AI types (zone control, strategy-switching overseer, adaptive expander, rusher, turtle, simple)
+- Four skirmish AI types (turtle, rusher, strategy-switching overseer, simple)
   and LAN multiplayer for 2-10 players (free-for-all or teams)
 - Units, weapons, factions and rules are JSON files; maps are a JSON file plus a heightmap PNG
 - Map editor (main menu "Map editor", or `longrange --editor`) with neutral and hostile pre-placed buildings
