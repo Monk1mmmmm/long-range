@@ -18,14 +18,12 @@ pub enum AiKind {
     Simple,
     /// M27 style: switches between grand strategies as the balance of forces changes.
     Overseer,
-    /// M28 style: holds and takes the map zone by zone, helps its allies' zones.
-    Zones,
-    /// RNG style: expands wide, raids, builds what counters the enemy.
-    Adaptive,
-    Rusher,
+    /// M28 style: digs in, holds the map zone by zone, helps its allies.
     Turtle,
+    /// RNG style: expands fast, raids, strikes early, builds what counters the enemy.
+    Rusher,
     /// Insurgence: a net of small cells fitted into the town, local hunting.
-    Cells,
+    Cells = 6,
     /// Insurgence: isolated hideouts, ambushes from far out, revival of what falls.
     Partisans,
     /// Insurgence: fast raiders and bomb trucks after the enemy's tech.
@@ -36,7 +34,7 @@ pub enum AiKind {
 pub const INSURGENT_KINDS: [AiKind; 3] = [AiKind::Cells, AiKind::Partisans, AiKind::Saboteurs];
 
 /// In the order the lobby cycles through them.
-pub const AI_KINDS: [AiKind; 6] = [AiKind::Zones, AiKind::Overseer, AiKind::Adaptive, AiKind::Rusher, AiKind::Turtle, AiKind::Simple];
+pub const AI_KINDS: [AiKind; 4] = [AiKind::Turtle, AiKind::Rusher, AiKind::Overseer, AiKind::Simple];
 
 impl AiKind {
     pub fn id(self) -> u8 {
@@ -50,8 +48,6 @@ impl AiKind {
         match self {
             AiKind::Simple => "Simple",
             AiKind::Overseer => "Overseer",
-            AiKind::Zones => "Zones",
-            AiKind::Adaptive => "Adaptive",
             AiKind::Rusher => "Rusher",
             AiKind::Turtle => "Turtle",
             AiKind::Cells => "Cells",
@@ -63,10 +59,8 @@ impl AiKind {
         match self {
             AiKind::Simple => "the old AI: builds up at home and attacks in growing waves",
             AiKind::Overseer => "switches plan as the game goes: opening rush, eco and tech, air, dig in when behind, hunt your commander (after M27)",
-            AiKind::Zones => "the holder: creeps across the map one zone at a time with turrets, radar and infantry in each, attacks only with a clear edge, no raids, defends allies (after M28)",
-            AiKind::Adaptive => "the opportunist: grabs the map fast, raids extractors with small task forces, strikes early with a modest army, builds hard counters to what it sees (after RNG)",
-            AiKind::Rusher => "many factories, cheap units, early and constant attacks",
-            AiKind::Turtle => "turrets, radar and long range guns; techs up and attacks late",
+            AiKind::Rusher => "expands fast and strikes early: raiders and small task forces on every weak outpost, attacks with a modest army, builds hard counters to what it sees (after RNG)",
+            AiKind::Turtle => "digs in: turrets, radar and infantry in every zone it holds, long range guns, creeps outward one zone at a time, attacks only with a clear edge, defends allies (after M28)",
             AiKind::Cells => "Insurgence only: a net of small cells fitted into the town, hunts enemy engineers and tech close to home, revives what falls",
             AiKind::Partisans => "Insurgence only: hideouts of slums in lonely corners, ambushes from far out, many revived enemy machines",
             AiKind::Saboteurs => "Insurgence only: fast raiders, bomb trucks and drones go after the enemy's factories, radars and extractors",
