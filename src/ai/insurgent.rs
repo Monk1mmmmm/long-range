@@ -158,8 +158,8 @@ pub struct State {
     hideouts: Vec<(V2, u32)>,
     /// Bomb trucks sent (truck id -> target id).
     sent: BTreeMap<u32, u32>,
-    /// Report: fit-outs ordered, raids launched, raids called off, revivals ordered, bomb trucks sent, hideouts, recon trips, operations.
-    stats: [u32; 9],
+    /// Report: fit-outs ordered, raids launched, raids called off, revivals ordered, bomb trucks sent, hideouts, recon trips, operations, economy upgrades, factories captured.
+    stats: [u32; 10],
     note: String,
     rejs: String,
     recon_next: u32,
@@ -182,7 +182,7 @@ pub struct State {
 impl State {
     pub fn debug(&self) -> String {
         format!(
-            "cells: {} squads ({} fighters), {} foes known | fit-outs {} raids {} (off {}) revivals {} trucks {} hideouts {} recon {} ops {} eco-ups {} ride {} base {:?} | {}",
+            "cells: {} squads ({} fighters), {} foes known | fit-outs {} raids {} (off {}) revivals {} trucks {} hideouts {} recon {} ops {} eco-ups {} captured {} ride {} base {:?} | {}",
             self.squads.len(),
             self.squads.iter().map(|s| s.ids.len()).sum::<usize>(),
             self.memory.len(),
@@ -195,6 +195,7 @@ impl State {
             self.stats[6],
             self.stats[7],
             self.stats[8],
+            self.stats[9],
             self.ride,
             self.base.map(|b| (b.x as i32, b.y as i32)),
             self.note
@@ -376,6 +377,13 @@ fn capturable(st: &State, w: &W, id: u32) -> bool {
         && st.memory.get(&id).is_some_and(|f| f.structure)
         && cx.census.get(id).is_some_and(|t| t.hp > 0.0 && t.done && t.structure && hostile(w.team, t.team) && cx.defs.get(t.def).is_factory() && !cx.defs.get(t.def).is_fieldwork())
         && w.mine.iter().any(|m| w.d(m.def).is_infantry() && w.d(m.def).seize_factories)
+}
+
+/// The owner's faction has no infantry that could take a factory back (`seize_factories`).
+fn cannot_retake(w: &W, id: u32) -> bool {
+    let Some(t) = w.cx.census.get(id) else { return false };
+    let f = w.cx.game.players.get(t.owner as usize).map(|p| p.faction);
+    !w.cx.defs.units.iter().any(|d| d.seize_factories && Some(d.faction) == f)
 }
 
 /// Armed enemies seen lately beside `p`: the sim stops a capture while any stand within the guard radius.
@@ -1394,6 +1402,9 @@ fn war(st: &mut State, rng: &mut Rng, w: &W, o: &mut Orders, busy: &[u32]) {
                     continue;
                 }
                 if !tgt_alive {
+                    if cx.census.get(ms.target).is_some_and(|t| t.hp > 0.0 && t.owner == w.me) {
+                        st.stats[9] += 1;
+                    }
                     // Won: the nearest known thing worth having, else cover the engineers, else home.
                     let next = best_target(st, w, c0, power * pf.ambush, 55.0, 4000.0, extent, &starts);
                     match next {
@@ -1415,13 +1426,33 @@ fn war(st: &mut State, rng: &mut Rng, w: &W, o: &mut Orders, busy: &[u32]) {
                 }
                 // An enemy factory with nobody armed beside it is taken over by the infantry (`Order::Capture`, the lobby
                 // option permitting) while the rest hold the ground; a guarded one is attacked first.
-                let take = capturable(st, w, ms.target) && !guarded(st, w, ms.tpos);
+                // Men with blast weapons would shoot the building and their own capturers: they wait at the staging point.
+                let taker = |m: &Mine| w.d(m.def).is_infantry() && w.d(m.def).seize_factories && w.d(m.def).weapons.iter().all(|x| x.radius < 0.5);
+                let cap = capturable(st, w, ms.target);
+                // Guards of a factory we mean to take are shot first (an attack-move would raze the factory too).
+                let gr = w.cx.defs.rules.infantry_capture_guard + 8.0;
+                let guard: Option<u32> = if cap {
+                    st.memory.iter().filter(|(_, f)| !f.structure && !f.air && w.tick.saturating_sub(f.tick) <= 150 && f.pos.dist(ms.tpos) <= gr && w.d(f.def).armed()).min_by(|a, b| a.1.pos.dist(c0).total_cmp(&b.1.pos.dist(c0)).then(a.0.cmp(b.0))).map(|(id, _)| *id)
+                } else {
+                    None
+                };
+                if let Some(g) = guard.filter(|g| cx.census.get(*g).is_some_and(|c| c.hp > 0.0)) {
+                    for i in &s.ids {
+                        if let Some(m) = by_id(*i) {
+                            o.give(m, Order::Attack(g));
+                        }
+                    }
+                    continue;
+                }
+                let take = cap && !guarded(st, w, ms.tpos) && s.ids.iter().filter_map(|i| by_id(*i)).any(|m| taker(m));
                 for i in &s.ids {
                     if let Some(m) = by_id(*i) {
-                        if take && w.d(m.def).is_infantry() && w.d(m.def).seize_factories {
+                        if take && taker(m) {
                             if m.order != Some(Order::Capture(ms.target)) {
                                 o.now.insert(m.id, Order::Capture(ms.target));
                             }
+                        } else if take {
+                            o.give(m, Order::Move(ms.stage));
                         } else {
                             o.give(m, Order::AttackMove(ms.tpos));
                         }
@@ -1623,7 +1654,10 @@ fn best_target(st: &State, w: &W, from: V2, power: f32, reach: f32, ttl: f32, ex
         } else if f.structure {
             let tech = d.tier.max(1) as f32;
             let mut m = 0.5;
-            if d.is_factory() || d.has_radar() || d.eco.mass > 0.0 || d.eco.energy > 0.0 || i.indirect {
+            if d.is_factory() && capturable(st, w, *id) && cannot_retake(w, *id) {
+                // Taking it is better than razing it: its owner loses the line and cannot win it back.
+                m = pf.hunt_tech * 2.2;
+            } else if d.is_factory() || d.has_radar() || d.eco.mass > 0.0 || d.eco.energy > 0.0 || i.indirect {
                 m = pf.hunt_tech * (0.8 + 0.3 * tech);
             }
             if i.threat > 0.0 && !d.is_factory() {
