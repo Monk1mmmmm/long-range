@@ -12,6 +12,8 @@
 //!   (`war`). A raid prefers what costs the enemy most: its engineers, then its tech (radar, factories, artillery,
 //!   extractors), never a fortress.
 //! - **Scouting**: squads with nothing to hit walk to the enemy's start and expansions and look (`Mode::Recon`).
+//! - **Factory capture**: a strike on an enemy factory with nobody armed beside it sends the squad's infantry to take it
+//!   over (`Order::Capture`, when the lobby allows infantry capture); the factory then builds for us (`production`).
 //! - **Bomb trucks and FPV** go for the dearest known buildings (`trucks`), as many as the building's hit points ask.
 //! - **Revival** (`salvage`): engineers walk to wrecks (the enemy's most of all: a revived tank is the enemy's tank
 //!   lost and ours gained) when nothing armed stands near, and after a won raid they come while the squad covers
@@ -21,7 +23,7 @@
 //!   against infantry, flak against aircraft, and cheap numbers over single dear units.
 //!
 //! Nothing here is simulation state; after a host migration a new `State` starts and learns the map again.
-//! `LR_AIOFF=` parts: `fit` (no fit-outs), `raids` (no strikes), `revive` (no revival), `trucks`.
+//! `LR_AIOFF=` parts: `fit` (no fit-outs), `raids` (no strikes), `revive` (no revival), `trucks`, `capture` (no factory capture).
 use super::brain::{self, Info, Role};
 use super::{find_spot_where, AiKind, Ctx, Mine};
 use crate::data::{DefId, UnitDef};
@@ -328,7 +330,7 @@ fn observe(st: &mut State, w: &W) {
     st.memory.retain(|id, f| {
         let alive = census.get(*id).is_some_and(|c| c.hp > 0.0);
         let ttl = if f.structure { 30000 } else { 3000 };
-        alive && tick.saturating_sub(f.tick) < ttl
+        alive && tick.saturating_sub(f.tick) < ttl && census.get(*id).is_some_and(|c| hostile(team, c.team))
     });
     for f in st.memory.values_mut() {
         f.known = f.tick == tick;
@@ -363,6 +365,23 @@ fn observe(st: &mut State, w: &W) {
             e / total
         })
         .collect();
+}
+
+/// Is this known enemy building a factory our infantry may take (`Game.infantry_capture`, a unit with `seize_factories`
+/// among ours, and the building not yet taken)?
+fn capturable(st: &State, w: &W, id: u32) -> bool {
+    let cx = w.cx;
+    cx.game.infantry_capture
+        && !off("capture")
+        && st.memory.get(&id).is_some_and(|f| f.structure)
+        && cx.census.get(id).is_some_and(|t| t.hp > 0.0 && t.done && t.structure && hostile(w.team, t.team) && cx.defs.get(t.def).is_factory() && !cx.defs.get(t.def).is_fieldwork())
+        && w.mine.iter().any(|m| w.d(m.def).is_infantry() && w.d(m.def).seize_factories)
+}
+
+/// Armed enemies seen lately beside `p`: the sim stops a capture while any stand within the guard radius.
+fn guarded(st: &State, w: &W, p: V2) -> bool {
+    let r = w.cx.defs.rules.infantry_capture_guard + 8.0;
+    st.memory.values().any(|f| !f.structure && w.tick.saturating_sub(f.tick) <= 150 && f.pos.dist(p) <= r && w.d(f.def).armed())
 }
 
 /// Known enemy strength within `r` of `p` (units seen in the last `ttl` ticks, and every structure).
@@ -1362,7 +1381,7 @@ fn war(st: &mut State, rng: &mut Rng, w: &W, o: &mut Orders, busy: &[u32]) {
                 };
                 // Called off: much of the squad lost, an asset hurt, or the enemy got reinforced.
                 let weak = power < s.power0 * 0.7;
-                let tgt_alive = cx.census.get(ms.target).is_some_and(|t| t.hp > 0.0);
+                let tgt_alive = cx.census.get(ms.target).is_some_and(|t| t.hp > 0.0 && hostile(w.team, t.team));
                 let dang = foes_near(st, w, c0, 45.0, 120);
                 if weak || asset_hurt || dang > power * 1.25 || tick > s.since + 1500 {
                     st.stats[2] += 1;
@@ -1394,9 +1413,18 @@ fn war(st: &mut State, rng: &mut Rng, w: &W, o: &mut Orders, busy: &[u32]) {
                     }
                     continue;
                 }
+                // An enemy factory with nobody armed beside it is taken over by the infantry (`Order::Capture`, the lobby
+                // option permitting) while the rest hold the ground; a guarded one is attacked first.
+                let take = capturable(st, w, ms.target) && !guarded(st, w, ms.tpos);
                 for i in &s.ids {
                     if let Some(m) = by_id(*i) {
-                        o.give(m, Order::AttackMove(ms.tpos));
+                        if take && w.d(m.def).is_infantry() && w.d(m.def).seize_factories {
+                            if m.order != Some(Order::Capture(ms.target)) {
+                                o.now.insert(m.id, Order::Capture(ms.target));
+                            }
+                        } else {
+                            o.give(m, Order::AttackMove(ms.tpos));
+                        }
                     }
                 }
             }
