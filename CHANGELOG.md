@@ -3,6 +3,11 @@
 Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 (`scripts/release.sh` / `scripts/release.ps1` pick it up automatically).
 
+## v0.21.5
+
+Insurgence
+- The Insurgence AIs take enemy factories (when infantry capture is on in the lobby): a squad looks at the enemy start until it knows a factory, then squads go for factories anywhere on the map, judged by the guards beside them rather than the whole base. They shoot the guards first, then their infantry capture the factory (men with blast weapons wait back so as not to hit them), and it produces for them. Factories whose owner cannot take them back are preferred. `LR_AIOFF=capture` turns it off.
+
 ## v0.21.4
 
 Insurgence

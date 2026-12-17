@@ -4171,6 +4171,35 @@ pub(super) fn insurgence_tests(defs: &Defs) {
         assert!(done.is_some() == (case == "four militia"), "factory capture: {case}");
     }
 
+    // 2e. The Cells AI itself takes an undefended enemy factory over with its infantry (instead of shooting it down).
+    for (case, kind, guard) in [("cells", AiKind::Cells, false), ("partisans", AiKind::Partisans, false), ("saboteurs", AiKind::Saboteurs, false), ("cells, guarded", AiKind::Cells, true)] {
+        let (mut app, map) = world_with(fi as u8, enemy);
+        let world = app.world_mut();
+        world.resource_mut::<Game>().infantry_capture = true;
+        world.resource_mut::<Game>().players[0].ai_kind = kind.id();
+        world.insert_resource(Ais(vec![Ai::with_kind(0, 7, kind)]));
+        spawn(world, &map, "workshop2", 0, v2(100.0, 129.0));
+        for k in 0..7 {
+            spawn(world, &map, if k % 2 == 0 { "militia" } else { "rpg" }, 0, v2(104.0 + 1.5 * k as f32, 126.0));
+        }
+        let fac = spawn(world, &map, "land_factory", 1, v2(150.0, 129.0));
+        if guard {
+            spawn(world, &map, "trooper", 1, v2(152.0, 133.0));
+        }
+        // A scout stands where it sees the factory, so the AI knows about it.
+        spawn(world, &map, "militia", 0, v2(135.0, 129.0));
+        let mut done = None;
+        for t in 0..6000u32 {
+            world.run_schedule(SimTick);
+            if info(world, fac).map_or(false, |i| i.1 == 0) {
+                done = Some(t);
+                break;
+            }
+        }
+        println!("== Insurgence AI factory capture ({case}): taken after {done:?} ticks | {}", world.resource::<Ais>().0[0].debug());
+        assert!(done.is_some(), "the {case} AI takes the undefended factory");
+    }
+
     // 3b. Last stand countdown: 20 or fewer units left (once the side was bigger or lost its leader) = two minutes to
     // defeat, cancelled by growing back; without the leader nothing hides any more.
     {
