@@ -6,7 +6,7 @@ Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 ## v0.21.4
 
 Insurgence
-- The Insurgence AIs take enemy factories: a strike on a factory with no armed defenders beside it sends the squad's infantry to capture it instead of shooting it down (only when infantry capture is on in the lobby); guarded ones are attacked first. The factory then produces for them. `LR_AIOFF=capture` turns it off.
+- The Insurgence AIs take enemy factories (when infantry capture is on in the lobby): a squad looks at the enemy start until it knows a factory, then squads go for factories anywhere on the map, judged by the guards beside them rather than the whole base. They shoot the guards first, then their infantry capture the factory (men with blast weapons wait back so as not to hit them), and it produces for them. Factories whose owner cannot take them back are preferred. `LR_AIOFF=capture` turns it off.
 - The Machine Gunner is cut; the Militiaman is the regular trooper, and now carries **binoculars** like the Coalition's troopers.
 - Anti-air machine guns (Flak Pickup, Flak Nest) also fire at ground targets like machine guns.
 - New **Gun Truck** (tier 2): a Surf-like support vehicle with twin heavy machine guns that sweep infantry and soft cars at short range.

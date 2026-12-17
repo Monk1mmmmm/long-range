@@ -1391,7 +1391,9 @@ fn war(st: &mut State, rng: &mut Rng, w: &W, o: &mut Orders, busy: &[u32]) {
                 let weak = power < s.power0 * 0.7;
                 let tgt_alive = cx.census.get(ms.target).is_some_and(|t| t.hp > 0.0 && hostile(w.team, t.team));
                 let dang = foes_near(st, w, c0, 45.0, 120);
-                if weak || asset_hurt || dang > power * 1.25 || tick > s.since + 1500 {
+                // A factory raid is judged by what all its squads bring.
+                let power_all: f32 = if capturable(st, w, ms.target) { st.squads.iter().filter(|x| x.mission == s.mission && x.mode == Mode::Strike).map(|x| my_power(st, w, &x.ids)).sum::<f32>().max(power) } else { power };
+                if weak || asset_hurt || dang > power_all * 1.25 || tick > s.since + 1500 {
                     st.stats[2] += 1;
                     if debug(w.me) {
                         eprintln!("t{tick} squad {} calls off: weak {weak} asset {asset_hurt} danger {dang:.0} power {power:.0} (was {:.0}) timeout {} at {:?} target {:?}", s.id, s.power0, tick > s.since + 1500, c0, cx.census.get(ms.target).map(|c| cx.defs.get(c.def).id.clone()));
@@ -1552,7 +1554,26 @@ fn war(st: &mut State, rng: &mut Rng, w: &W, o: &mut Orders, busy: &[u32]) {
         let power = my_power(st, w, &s.ids);
         let c0 = s.home;
         let reach = (extent * pf.reach).max(120.0);
-        let Some((tid, tpos, _)) = best_target(st, w, c0, power * pf.ambush, reach, 3000.0, extent, &starts) else {
+        // No enemy factory known yet: a squad looks at the enemy's start first, so that there is something to take.
+        let know_fac = st.memory.values().any(|f| f.structure && cx.defs.get(f.def).is_factory());
+        if !know_fac && cx.game.infantry_capture && !off("capture") && tick > 1500 && tick >= st.recon_next && !st.squads.iter().any(|x| x.mode == Mode::Recon) {
+            if let Some(pt) = recon_point(st, w, &starts, c0) {
+                let sq = &mut st.squads[k];
+                sq.mode = Mode::Recon;
+                sq.goal = pt;
+                sq.since = tick;
+                st.stats[6] += 1;
+                st.recon_next = tick + 1500;
+                continue;
+            }
+        }
+        // A factory the resting squads together can take: its guards are what stands close, not the whole base.
+        let fac = factory_raid(st, w, &ready, &used, k, reach.max(extent * 1.1), &starts);
+        let picked = match &fac {
+            Some(f) => Some((f.0, f.1, 0.0)),
+            None => best_target(st, w, c0, power * pf.ambush, reach, 3000.0, extent, &starts),
+        };
+        let Some((tid, tpos, _)) = picked else {
             // Nothing to hit: look. One scout squad at a time.
             if !st.squads.iter().any(|x| x.mode == Mode::Recon) && tick > 600 && tick >= st.recon_next {
                 if let Some(pt) = recon_point(st, w, &starts, c0) {
@@ -1581,8 +1602,11 @@ fn war(st: &mut State, rng: &mut Rng, w: &W, o: &mut Orders, busy: &[u32]) {
         }
         // Other resting squads within reach of the target join (an operation), up to the profile's number.
         let mut group = vec![k];
+        if let Some(f) = &fac {
+            group = f.2.clone();
+        }
         for &j in &ready {
-            if j != k && group.len() < pf.ops && !used.contains(&j) && st.squads[j].home.dist(tpos) < reach * 1.2 {
+            if fac.is_none() && j != k && group.len() < pf.ops && !used.contains(&j) && st.squads[j].home.dist(tpos) < reach * 1.2 {
                 let pj = my_power(st, w, &st.squads[j].ids);
                 if power + pj > 0.0 {
                     group.push(j);
@@ -1617,6 +1641,46 @@ fn war(st: &mut State, rng: &mut Rng, w: &W, o: &mut Orders, busy: &[u32]) {
         }
     }
     let _ = rng;
+}
+
+/// A known enemy factory the resting squads can take together (`capturable`, no recapture by its owner needed): the
+/// squads in reach of it must beat what stands close to it (its guards), not the whole base. Returns (id, position,
+/// squads to send, the asking squad first).
+fn factory_raid(st: &State, w: &W, ready: &[usize], used: &[usize], k: usize, reach: f32, starts: &[V2]) -> Option<(u32, V2, Vec<usize>)> {
+    let cx = w.cx;
+    if !cx.game.infantry_capture || off("capture") {
+        return None;
+    }
+    let c0 = st.squads[k].home;
+    let mut best: Option<(f32, u32, V2, Vec<usize>)> = None;
+    for (id, f) in &st.memory {
+        if !f.structure || !cx.defs.get(f.def).is_factory() || !capturable(st, w, *id) || f.pos.dist(c0) > reach || st.bad.iter().any(|b| b.0.dist(f.pos) < 8.0) {
+            continue;
+        }
+        let mut group = vec![k];
+        for &j in ready {
+            if j != k && !used.contains(&j) && group.len() < w.pf.ops + 2 && st.squads[j].home.dist(f.pos) < reach * 1.2 {
+                group.push(j);
+            }
+        }
+        // Squads with fighters that can take factories at all.
+        let takers = group.iter().filter(|j| st.squads[**j].ids.iter().filter_map(|i| w.mine.iter().find(|m| m.id == *i)).any(|m| w.d(m.def).is_infantry() && w.d(m.def).seize_factories)).count();
+        if takers == 0 {
+            continue;
+        }
+        let total: f32 = group.iter().map(|j| my_power(st, w, &st.squads[*j].ids)).sum();
+        let near_base = starts.iter().map(|q| q.dist(f.pos)).fold(f32::MAX, f32::min) < cx.map.extent() * 0.22;
+        let prior = if near_base { 40.0 } else { 15.0 };
+        let danger = foes_near(st, w, f.pos, 38.0, 250) + prior;
+        if danger * 1.3 > total || (cannot_retake(w, *id) == false && danger * 2.0 > total) {
+            continue;
+        }
+        let score = total / danger - f.pos.dist(c0) / reach;
+        if best.as_ref().map_or(true, |b| score > b.0) {
+            best = Some((score, *id, f.pos, group));
+        }
+    }
+    best.map(|b| (b.1, b.2, b.3))
 }
 
 /// The enemy thing worth the most to hit from `from` that `power` beats on the spot: (id, position, score).
