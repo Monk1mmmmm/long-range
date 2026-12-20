@@ -51,6 +51,9 @@ fn infantry_factory_secs() -> f32 {
 fn infantry_capture_reach() -> f32 {
     12.0
 }
+fn pump_share() -> f32 {
+    0.75
+}
 fn eye_height() -> f32 {
     1.5
 }
@@ -480,6 +483,15 @@ pub struct Rules {
     #[serde(default = "eye_height")]
     pub vision_los_height: f32,
     pub power_stall_pump_factor: f32,
+    /// Mass pumps with `eco.ladder` climb these levels by themselves: (mass, energy upkeep) of one pump
+    /// at level 1, 2, 3... Every pump of a player runs at the same level, the highest that
+    /// `pump_ladder_share` of the energy left over (income minus other upkeep) pays for, a few of them
+    /// one level higher with what remains. Empty = no ladder, pumps give their own `eco.mass`.
+    #[serde(default)]
+    pub pump_ladder: Vec<[f32; 2]>,
+    /// Share of the energy surplus the ladder pumps may take; the rest stays for building.
+    #[serde(default = "pump_share")]
+    pub pump_ladder_share: f32,
     /// Capturing takes the target's build time times this, at the engineer's build power.
     #[serde(default = "one")]
     pub capture_time: f32,
@@ -847,6 +859,10 @@ pub struct Eco {
     pub store_mass: f32,
     #[serde(default)]
     pub store_energy: f32,
+    /// A mass pump that follows `Rules.pump_ladder`: its own `mass` and `upkeep` only describe level 1
+    /// (for the AI and the info panel), the game picks the level from the energy there is (`systems::income`).
+    #[serde(default)]
+    pub ladder: bool,
 }
 
 #[derive(Deserialize, Clone, Debug)]

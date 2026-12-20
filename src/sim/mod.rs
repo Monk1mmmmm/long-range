@@ -527,6 +527,12 @@ pub struct Player {
     /// (a side that has only just started is not on the brink).
     #[serde(default)]
     pub armed: bool,
+    /// Ladder mass pumps (`Rules.pump_ladder`): the level of most of them (0 = off) and how many run one level higher.
+    /// View only (unit info); derived from the economy every tick.
+    #[serde(default)]
+    pub pump_level: u8,
+    #[serde(default)]
+    pub pump_extra: u32,
 }
 
 #[derive(Resource, Clone, Serialize, Deserialize, Default)]
@@ -2574,5 +2580,37 @@ mod tests {
         UnitSnap::strip(&mut world.entity_mut(e));
         assert!(UnitSnap::read(&world.entity(e).into()).is_none());
         assert_eq!(world.entity(e).archetype().component_count(), 0, "a simulation component was not stripped");
+    }
+
+    /// The mass pump ladder: levels rise with the spare energy, even out over the pumps, drop when energy goes.
+    #[test]
+    fn pump_ladder_levels() {
+        let rules: crate::data::Rules = serde_json::from_slice(&std::fs::read(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/data/presets/PumpLadder/rules.json")).unwrap()).unwrap();
+        let ladder = &rules.pump_ladder;
+        assert_eq!(ladder.len(), 6);
+        let at = |n: u32, spare: f32| systems::pump_levels(&rules, n, spare / rules.pump_ladder_share);
+        assert_eq!(at(0, 1e6), (0, 0, 0.0, 0.0));
+        assert_eq!(at(4, 0.0), (0, 0, 0.0, 0.0));
+        // 12 spare energy: two of four pumps run level 1.
+        assert_eq!(at(4, 12.0), (0, 2, 2.0 * ladder[0][0], 2.0 * ladder[0][1]));
+        // Exactly enough for every pump on level 3.
+        let (l, x, m, u) = at(4, 4.0 * ladder[2][1]);
+        assert_eq!((l, x), (3, 0));
+        assert_eq!((m, u), (4.0 * ladder[2][0], 4.0 * ladder[2][1]));
+        // Between level 3 and 4: some pumps one level up, never more energy than there is.
+        let (l, x, _, u) = at(4, 4.0 * ladder[2][1] + 400.0);
+        assert!(l == 3 && x > 0 && x < 4 && u <= 4.0 * ladder[2][1] + 400.0);
+        // Top of the ladder: surplus beyond it is not used.
+        let top = at(2, 1.0e9);
+        assert_eq!((top.0 as usize, top.1), (ladder.len(), 0));
+        // Energy lost: the level falls back.
+        assert!(at(4, 4.0 * ladder[2][1] / 2.0).2 < at(4, 4.0 * ladder[2][1]).2);
+        // More energy never gives less mass.
+        let mut last = 0.0;
+        for k in 0..2000 {
+            let m = at(5, k as f32 * 20.0).2;
+            assert!(m >= last);
+            last = m;
+        }
     }
 }

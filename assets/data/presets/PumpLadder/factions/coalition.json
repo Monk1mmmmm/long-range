@@ -1,0 +1,5345 @@
+{
+ "id": "coalition",
+ "name": "Coalition",
+ "playable": true,
+ "commander": "commander",
+ "_comment": "Roster of the Long Range Tank mod. tier gates what a factory/engineer of that tier can build; built_by is the build category.",
+ "units": [
+  {
+   "id": "commander",
+   "cargo": 4,
+   "name": "Commander",
+   "desc": "Command mech. Builds the base. Lose it and you lose the battle.",
+   "tier": 1,
+   "hp": 8000,
+   "armor": "Commander",
+   "cost": {
+    "mass": 5000,
+    "energy": 50000,
+    "time": 60000
+   },
+   "size": [
+    3.75,
+    3.5,
+    3.75
+   ],
+   "hit_box": [
+    2.4,
+    3.45,
+    2.1
+   ],
+   "icon": {
+    "shape": "commander",
+    "glyphs": []
+   },
+   "model": {
+    "mesh": "models/commander.glb",
+    "albedo": "models/commander_albedo.png",
+    "team_mask": "models/commander_team.png",
+    "normal": "models/commander_normal.png",
+    "scale": 0.475
+   },
+   "portrait": "icons/units/commander.png",
+   "move": {
+    "kind": "land",
+    "speed": 2.4,
+    "reverse": 1.6,
+    "accel": 1.8,
+    "turn": 90,
+    "turn_accel": 220
+   },
+   "vision": 35,
+   "eco": {
+    "mass": 1,
+    "energy": 20,
+    "store_mass": 650,
+    "store_energy": 4000
+   },
+   "build": {
+    "rate": 10,
+    "range": 7,
+    "categories": [
+     "structure"
+    ],
+    "tier": 1
+   },
+   "weapons": [
+    {
+     "name": "Arm Cannon",
+     "prefer": "armored",
+     "damage": 60,
+     "range": 28,
+     "reload": 0.8,
+     "speed": 55,
+     "kind": "direct",
+     "damage_type": "AP",
+     "spread": 0.4,
+     "turret": {
+      "yaw_speed": 180,
+      "pitch_speed": 180,
+      "yaw_bone": "Torso",
+      "pitch_bone": "Arm_Right_B02",
+      "muzzle_bone": "Arm_Right_Muzzle"
+     }
+    }
+   ],
+   "death": {
+    "damage": 1500,
+    "radius": 25
+   },
+   "wreck": false
+  },
+  {
+   "id": "engineer",
+   "cargo": 4,
+   "name": "Engineer",
+   "desc": "Builds tier 1 structures, assists, repairs and reclaims.",
+   "tier": 1,
+   "hp": 150,
+   "armor": "Light",
+   "cost": {
+    "mass": 52,
+    "energy": 260,
+    "time": 260
+   },
+   "size": [
+    1.1,
+    1.3,
+    0.95
+   ],
+   "hit_box": [
+    1.7,
+    1.28,
+    2.02
+   ],
+   "icon": {
+    "shape": "land",
+    "glyphs": [
+     "eng"
+    ]
+   },
+   "model": {
+    "mesh": "models/engineer.glb",
+    "albedo": "models/engineer_albedo.png",
+    "team_mask": "models/engineer_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "portrait": "icons/units/engineer.png",
+   "built_by": "land",
+   "move": {
+    "kind": "land",
+    "speed": 2.4,
+    "reverse": 1.9,
+    "accel": 2.4,
+    "turn": 120
+   },
+   "vision": 18,
+   "eco": {
+    "store_mass": 10
+   },
+   "build": {
+    "rate": 5,
+    "range": 6,
+    "categories": [
+     "structure"
+    ],
+    "tier": 1
+   }
+  },
+  {
+   "id": "scavenger",
+   "cargo": 4,
+   "name": "Scavenger",
+   "desc": "Cannot build. Reclaims wrecks, debris, trees and rocks, or revives wrecks as working units for your side (right-click a wreck, or J and drag a circle).",
+   "tier": 1,
+   "hp": 180,
+   "armor": "Light",
+   "cost": {
+    "mass": 70,
+    "energy": 400,
+    "time": 350
+   },
+   "size": [
+    0.7,
+    0.8,
+    0.6
+   ],
+   "hit_box": [
+    0.74,
+    0.57,
+    0.6
+   ],
+   "icon": {
+    "shape": "land",
+    "glyphs": [
+     "mass"
+    ]
+   },
+   "model": {
+    "mesh": "models/scavenger.glb",
+    "albedo": "models/scavenger_albedo.png",
+    "team_mask": "models/scavenger_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "portrait": "icons/units/scavenger.png",
+   "built_by": "land",
+   "move": {
+    "kind": "land",
+    "speed": 2.6,
+    "reverse": 2.0,
+    "accel": 2.6,
+    "turn": 120
+   },
+   "vision": 18,
+   "build": {
+    "rate": 6,
+    "range": 5,
+    "scavenger": true
+   }
+  },
+  {
+   "id": "apc",
+   "categories": [
+    "armored",
+    "transport"
+   ],
+   "name": "Tavria",
+   "desc": "Light armoured carrier. Fast and cheap: takes four land units under thin armour (L load, K unload), proof against rifles and machine guns but not much more. Unarmed.",
+   "tier": 1,
+   "hp": 220,
+   "armor": "LightTank",
+   "cost": {
+    "mass": 55,
+    "energy": 550,
+    "time": 280
+   },
+   "size": [
+    1.9,
+    1.45,
+    3.4
+   ],
+   "hit_box": [
+    1.9,
+    1.34,
+    3.41
+   ],
+   "icon": {
+    "shape": "land",
+    "glyphs": [
+     "cargo"
+    ]
+   },
+   "model": {
+    "mesh": "models/apc.glb",
+    "albedo": "models/apc_albedo.png",
+    "team_mask": "models/apc_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "portrait": "icons/units/apc.png",
+   "built_by": "land",
+   "select_sound": "select_vehicle",
+   "move": {
+    "kind": "land",
+    "speed": 5.8,
+    "reverse": 3.6,
+    "accel": 3.4,
+    "turn": 110
+   },
+   "vision": 20,
+   "transport": {
+    "capacity": 12
+   }
+  },
+  {
+   "id": "apc_amph",
+   "categories": [
+    "armored",
+    "transport"
+   ],
+   "name": "Slavuta",
+   "desc": "Amphibious armoured carrier. The Tavria's light hull made watertight: takes six land units (L load, K unload) and floats across rivers and lakes of any depth at full speed. Unarmed.",
+   "tier": 2,
+   "hp": 300,
+   "armor": "LightTank",
+   "cost": {
+    "mass": 130,
+    "energy": 1400,
+    "time": 650
+   },
+   "size": [
+    2.2,
+    1.6,
+    4.2
+   ],
+   "hit_box": [
+    2.27,
+    1.5,
+    4.44
+   ],
+   "icon": {
+    "shape": "land",
+    "glyphs": [
+     "cargo"
+    ]
+   },
+   "model": {
+    "mesh": "models/apc_amph.glb",
+    "albedo": "models/apc_amph_albedo.png",
+    "team_mask": "models/apc_amph_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "portrait": "icons/units/apc_amph.png",
+   "built_by": "land",
+   "select_sound": "select_vehicle",
+   "move": {
+    "kind": "land",
+    "speed": 5.2,
+    "reverse": 3.2,
+    "accel": 3.0,
+    "turn": 100,
+    "amphibious": true
+   },
+   "vision": 22,
+   "transport": {
+    "capacity": 16
+   }
+  },
+  {
+   "id": "apc_heavy",
+   "categories": [
+    "armored",
+    "transport"
+   ],
+   "name": "Zaporozhets",
+   "desc": "Infantry fighting vehicle, heavily armoured. Takes eight land units under thick armour (L load, K unload): shrugs off small arms, riot guns and much of an autocannon's fire, and takes several tank shells. A roof machine gun keeps infantry off it. Slow.",
+   "tier": 2,
+   "hp": 700,
+   "armor": "MediumTank",
+   "cost": {
+    "mass": 260,
+    "energy": 3000,
+    "time": 1300
+   },
+   "size": [
+    2.6,
+    2.0,
+    4.6
+   ],
+   "hit_box": [
+    2.72,
+    1.96,
+    4.67
+   ],
+   "icon": {
+    "shape": "land",
+    "glyphs": [
+     "cargo",
+     "frame"
+    ]
+   },
+   "model": {
+    "mesh": "models/apc_heavy.glb",
+    "albedo": "models/apc_heavy_albedo.png",
+    "team_mask": "models/apc_heavy_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "portrait": "icons/units/apc_heavy.png",
+   "built_by": "land",
+   "select_sound": "select_vehicle",
+   "weapons": [
+    {
+     "name": "Heavy Machinegun",
+     "prefer": "infantry",
+     "damage": 3,
+     "damage_type": "SmallArms",
+     "range": 30,
+     "reload": 0.8,
+     "speed": 100,
+     "kind": "direct",
+     "salvo": 3,
+     "salvo_delay": 0.08,
+     "spread": 0.6,
+     "turret": {
+      "yaw_bone": "Turret",
+      "pitch_bone": "Turret_Barrel",
+      "muzzle_bone": "Turret_Muzzle",
+      "yaw_speed": 120,
+      "pitch_speed": 90
+     },
+     "targets": [
+      "land"
+     ]
+    }
+   ],
+   "move": {
+    "kind": "land",
+    "speed": 3.4,
+    "reverse": 2.4,
+    "accel": 2.0,
+    "turn": 70
+   },
+   "vision": 22,
+   "transport": {
+    "capacity": 28
+   }
+  },
+  {
+   "id": "apc_heavy3",
+   "categories": [
+    "armored",
+    "transport"
+   ],
+   "name": "Hetman",
+   "desc": "Heavy infantry fighting vehicle, the Zaporozhets grown up. Takes ten land units under thick armour (L load, K unload), with explosive reactive armor on top: its first four missile hits (AT troopers, Robins) lose three quarters of their damage, and a full repair replaces the tiles. Twin roof machine guns.",
+   "tier": 3,
+   "hp": 750,
+   "armor": "MediumTank",
+   "reactive": {
+    "charges": 4,
+    "block": 0.75
+   },
+   "cost": {
+    "mass": 330,
+    "energy": 4000,
+    "time": 1500
+   },
+   "size": [
+    2.8,
+    2.2,
+    5.0
+   ],
+   "hit_box": [
+    3.08,
+    2.09,
+    5.07
+   ],
+   "icon": {
+    "shape": "land",
+    "glyphs": [
+     "cargo",
+     "frame"
+    ]
+   },
+   "model": {
+    "mesh": "models/apc_heavy3.glb",
+    "albedo": "models/apc_heavy3_albedo.png",
+    "team_mask": "models/apc_heavy3_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "portrait": "icons/units/apc_heavy3.png",
+   "built_by": "land",
+   "select_sound": "select_vehicle",
+   "weapons": [
+    {
+     "name": "Twin Heavy Machinegun",
+     "prefer": "infantry",
+     "damage": 3,
+     "damage_type": "SmallArms",
+     "range": 32,
+     "reload": 0.8,
+     "speed": 100,
+     "kind": "direct",
+     "salvo": 4,
+     "salvo_delay": 0.05,
+     "spread": 0.6,
+     "turret": {
+      "yaw_bone": "Turret",
+      "pitch_bone": "Turret_Barrel",
+      "muzzle_bone": "Turret_Muzzle",
+      "yaw_speed": 120,
+      "pitch_speed": 90
+     },
+     "targets": [
+      "land"
+     ]
+    }
+   ],
+   "move": {
+    "kind": "land",
+    "speed": 3.4,
+    "reverse": 2.3,
+    "accel": 2.0,
+    "turn": 65
+   },
+   "vision": 24,
+   "transport": {
+    "capacity": 28
+   }
+  },
+  {
+   "id": "patrol_boat",
+   "cargo": 0,
+   "categories": [
+    "armored",
+    "naval"
+   ],
+   "name": "Chaika",
+   "desc": "Patrol boat with twin heavy machine guns that fire at ground and air targets alike. Fast and lightly armored. Sails on deep water only.",
+   "tier": 2,
+   "hp": 1100,
+   "armor": "LightTank",
+   "cost": {
+    "mass": 650,
+    "energy": 6000,
+    "time": 1800
+   },
+   "size": [
+    2.2,
+    1.4,
+    6.0
+   ],
+   "icon": {
+    "shape": "ship",
+    "glyphs": [
+     "plus"
+    ]
+   },
+   "model": {
+    "mesh": "models/patrol_boat.glb",
+    "albedo": "models/patrol_boat_albedo.png",
+    "team_mask": "models/patrol_boat_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "portrait": "icons/units/patrol_boat.png",
+   "built_by": "naval",
+   "move": {
+    "kind": "land",
+    "naval": true,
+    "speed": 5.5,
+    "reverse": 2.0,
+    "accel": 1.6,
+    "turn": 45
+   },
+   "vision": 45,
+   "weapons": [
+    {
+     "name": "Twin Heavy Machine Gun",
+     "prefer": "infantry",
+     "damage": 4,
+     "damage_type": "SmallArms",
+     "range": 65,
+     "reload": 0.4,
+     "speed": 90,
+     "kind": "direct",
+     "salvo": 4,
+     "salvo_delay": 0.05,
+     "spread": 0.6,
+     "turret": {
+      "yaw_bone": "Turret",
+      "pitch_bone": "Turret_Barrel",
+      "muzzle_bone": "Turret_Muzzle",
+      "yaw_speed": 120,
+      "pitch_speed": 120
+     },
+     "targets": [
+      "land",
+      "air"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "gunboat",
+   "cargo": 0,
+   "categories": [
+    "armored",
+    "naval"
+   ],
+   "name": "Shtorm",
+   "desc": "Gunboat with a 30 mm autocannon firing bursts at ground and air targets, and its own radar. Well armored. Sails on deep water only.",
+   "tier": 2,
+   "hp": 1900,
+   "armor": "MediumTank",
+   "cost": {
+    "mass": 1100,
+    "energy": 9500,
+    "time": 2600
+   },
+   "size": [
+    3.0,
+    2.0,
+    8.5
+   ],
+   "icon": {
+    "shape": "ship",
+    "glyphs": [
+     "plus",
+     "bar"
+    ]
+   },
+   "model": {
+    "mesh": "models/gunboat.glb",
+    "albedo": "models/gunboat_albedo.png",
+    "team_mask": "models/gunboat_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "portrait": "icons/units/gunboat.png",
+   "built_by": "naval",
+   "move": {
+    "kind": "land",
+    "naval": true,
+    "speed": 4.4,
+    "reverse": 1.8,
+    "accel": 1.2,
+    "turn": 35
+   },
+   "vision": 45,
+   "radar": 120,
+   "weapons": [
+    {
+     "name": "30 mm Autocannon",
+     "damage": 16,
+     "damage_type": "Autocannon",
+     "radius": 1.0,
+     "range": 90,
+     "reload": 1.4,
+     "speed": 120,
+     "kind": "direct",
+     "salvo": 4,
+     "salvo_delay": 0.1,
+     "spread": 0.6,
+     "turret": {
+      "yaw_bone": "Turret",
+      "pitch_bone": "Turret_Barrel",
+      "muzzle_bone": "Turret_Muzzle",
+      "yaw_speed": 90,
+      "pitch_speed": 90
+     },
+     "targets": [
+      "land",
+      "air"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "buggy",
+   "cargo": 4,
+   "name": "Buggy",
+   "desc": "Land scout. Fast, fragile, long sight - the eyes of your guns.",
+   "tier": 1,
+   "hp": 30,
+   "armor": "Light",
+   "cost": {
+    "mass": 20,
+    "energy": 300,
+    "time": 120
+   },
+   "size": [
+    1.875,
+    1.125,
+    1.875
+   ],
+   "hit_box": [
+    1.85,
+    1.05,
+    1.85
+   ],
+   "icon": {
+    "shape": "land",
+    "glyphs": [
+     "ring"
+    ]
+   },
+   "model": {
+    "mesh": "models/buggy.glb",
+    "albedo": "models/buggy_albedo.png",
+    "team_mask": "models/buggy_team.png",
+    "scale": 0.35
+   },
+   "portrait": "icons/units/buggy.png",
+   "built_by": "land",
+   "select_sound": "select_vehicle",
+   "move": {
+    "kind": "land",
+    "speed": 6.2,
+    "reverse": 5.0,
+    "accel": 3.2,
+    "turn": 110
+   },
+   "vision": 45,
+   "weapons": [
+    {
+     "name": "Tom Cat Machinegun",
+     "prefer": "infantry",
+     "damage": 1,
+     "damage_type": "SmallArms",
+     "range": 15,
+     "reload": 1.0,
+     "speed": 75,
+     "kind": "direct",
+     "salvo": 3,
+     "salvo_delay": 0.08,
+     "spread": 0.8,
+     "turret": {
+      "yaw_speed": 360,
+      "pitch_speed": 85,
+      "yaw_bone": "Turret",
+      "pitch_bone": "Turret_Barrel",
+      "muzzle_bone": "Turret_Muzzle"
+     }
+    }
+   ]
+  },
+  {
+   "id": "trooper",
+   "stealth": 3,
+   "assault": 10,
+   "categories": [
+    "infantry"
+   ],
+   "name": "Trooper",
+   "desc": "Armored assault bot. Cheap plasma gun that also hurts armor.",
+   "tier": 1,
+   "hp": 65,
+   "regen": 0.54,
+   "armor": "Light",
+   "cost": {
+    "mass": 65,
+    "energy": 500,
+    "time": 140
+   },
+   "size": [
+    1.25,
+    1.5,
+    1.25
+   ],
+   "hit_box": [
+    0.8,
+    1.15,
+    0.7
+   ],
+   "icon": {
+    "shape": "bot",
+    "glyphs": [
+     "plus"
+    ]
+   },
+   "model": {
+    "mesh": "models/trooper.glb",
+    "albedo": "models/trooper_albedo.png",
+    "team_mask": "models/trooper_team.png",
+    "normal": "models/trooper_normal.png",
+    "scale": 0.1562
+   },
+   "portrait": "icons/units/trooper.png",
+   "built_by": "land",
+   "move": {
+    "kind": "land",
+    "speed": 4.6,
+    "reverse": 2.0,
+    "accel": 5.0,
+    "turn": 150
+   },
+   "vision": 45,
+   "spot_time": 5,
+   "spot_time_moving": 0.5,
+   "binoculars": {
+    "range": 140,
+    "angle": 20,
+    "turn": 40,
+    "scan": 60
+   },
+   "weapons": [
+    {
+     "name": "Plasma Gun",
+     "prefer": "infantry",
+     "damage": 3,
+     "range": 15,
+     "reload": 0.33,
+     "speed": 32,
+     "kind": "direct",
+     "damage_type": "SmallArms",
+     "spread": 0.5,
+     "turret": {
+      "yaw_speed": 180,
+      "pitch_speed": 180,
+      "yaw_bone": "Torso",
+      "pitch_bone": "Arm_Right_B02",
+      "muzzle_bone": "Arm_Right_Muzzle"
+     }
+    }
+   ]
+  },
+  {
+   "id": "at_trooper",
+   "stealth": 3,
+   "assault": 3,
+   "categories": [
+    "infantry"
+   ],
+   "name": "AT Trooper",
+   "desc": "Infantry with a guided anti-tank missile and six rounds of it; spent rounds come back one a minute for mass. Slow to reload; best fired from cover or from a building.",
+   "tier": 2,
+   "hp": 90,
+   "regen": 0.75,
+   "armor": "Light",
+   "cost": {
+    "mass": 170,
+    "energy": 1600,
+    "time": 700
+   },
+   "size": [
+    1.25,
+    1.5,
+    1.25
+   ],
+   "hit_box": [
+    0.8,
+    1.15,
+    0.7
+   ],
+   "icon": {
+    "shape": "bot",
+    "glyphs": [
+     "line"
+    ]
+   },
+   "model": {
+    "mesh": "models/at_trooper.glb",
+    "albedo": "models/at_trooper_albedo.png",
+    "team_mask": "models/at_trooper_team.png",
+    "normal": "models/at_trooper_normal.png",
+    "scale": 0.1562
+   },
+   "portrait": "icons/units/at_trooper.png",
+   "built_by": "land",
+   "move": {
+    "kind": "land",
+    "speed": 4.0,
+    "reverse": 2.0,
+    "accel": 5.0,
+    "turn": 150
+   },
+   "vision": 45,
+   "spot_time": 5,
+   "spot_time_moving": 0.5,
+   "weapons": [
+    {
+     "name": "Guided AT Missile",
+     "ammo": 6,
+     "rearm": 60,
+     "rearm_mass": 25,
+     "prefer": "armored",
+     "damage": 300,
+     "range": 95,
+     "reload": 18.0,
+     "speed": 20,
+     "kind": "missile",
+     "damage_type": "AP",
+     "turn_rate": 60,
+     "aim_time": 3.0,
+     "hold": 3.0,
+     "turret": {
+      "yaw_speed": 150,
+      "pitch_speed": 150,
+      "yaw_bone": "Torso",
+      "pitch_bone": "Arm_Right_B02",
+      "muzzle_bone": "Arm_Right_Muzzle"
+     }
+    }
+   ]
+  },
+  {
+   "id": "sniper_trooper",
+   "stealth": 3,
+   "assault": 2,
+   "categories": [
+    "infantry"
+   ],
+   "name": "Sniper Trooper",
+   "desc": "Marksman with a long rifle. Slow, accurate shots; also picks off infantry inside buildings from afar without harming the building.",
+   "tier": 2,
+   "hp": 55,
+   "regen": 0.46,
+   "armor": "Light",
+   "cost": {
+    "mass": 140,
+    "energy": 1400,
+    "time": 600
+   },
+   "size": [
+    1.25,
+    1.5,
+    1.25
+   ],
+   "hit_box": [
+    0.8,
+    1.15,
+    0.7
+   ],
+   "icon": {
+    "shape": "bot",
+    "glyphs": [
+     "scope"
+    ]
+   },
+   "model": {
+    "mesh": "models/sniper_trooper.glb",
+    "albedo": "models/sniper_trooper_albedo.png",
+    "team_mask": "models/sniper_trooper_team.png",
+    "normal": "models/sniper_trooper_normal.png",
+    "scale": 0.1562
+   },
+   "portrait": "icons/units/sniper_trooper.png",
+   "built_by": "land",
+   "move": {
+    "kind": "land",
+    "speed": 4.0,
+    "reverse": 2.0,
+    "accel": 5.0,
+    "turn": 150
+   },
+   "vision": 45,
+   "spot_time": 5,
+   "spot_time_moving": 0.5,
+   "binoculars": {
+    "range": 140,
+    "angle": 20,
+    "turn": 40,
+    "scan": 60
+   },
+   "weapons": [
+    {
+     "name": "Sniper Rifle",
+     "prefer": "infantry",
+     "damage": 45,
+     "range": 110,
+     "reload": 6.0,
+     "speed": 150,
+     "kind": "direct",
+     "damage_type": "SmallArms",
+     "spread": 0.2,
+     "aim_time": 1.5,
+     "snipe": true,
+     "turret": {
+      "yaw_speed": 150,
+      "pitch_speed": 150,
+      "yaw_bone": "Torso",
+      "pitch_bone": "Arm_Right_B02",
+      "muzzle_bone": "Arm_Right_Muzzle"
+     }
+    }
+   ]
+  },
+  {
+   "id": "sam_trooper",
+   "stealth": 3,
+   "assault": 2.5,
+   "categories": [
+    "infantry",
+    "anti_air"
+   ],
+   "name": "SAM Trooper",
+   "desc": "Infantry with a shoulder-fired homing anti-air missile and six rounds of it; spent rounds come back one a minute for mass. Aircraft only.",
+   "tier": 2,
+   "hp": 80,
+   "regen": 0.67,
+   "armor": "Light",
+   "cost": {
+    "mass": 150,
+    "energy": 1500,
+    "time": 600
+   },
+   "size": [
+    1.25,
+    1.5,
+    1.25
+   ],
+   "hit_box": [
+    0.8,
+    1.15,
+    0.7
+   ],
+   "icon": {
+    "shape": "bot",
+    "glyphs": [
+     "arc",
+     "chevron"
+    ]
+   },
+   "model": {
+    "mesh": "models/sam_trooper.glb",
+    "albedo": "models/sam_trooper_albedo.png",
+    "team_mask": "models/sam_trooper_team.png",
+    "normal": "models/sam_trooper_normal.png",
+    "scale": 0.1562
+   },
+   "portrait": "icons/units/sam_trooper.png",
+   "built_by": "land",
+   "move": {
+    "kind": "land",
+    "speed": 4.2,
+    "reverse": 2.0,
+    "accel": 5.0,
+    "turn": 150
+   },
+   "vision": 45,
+   "spot_time": 5,
+   "spot_time_moving": 0.5,
+   "weapons": [
+    {
+     "name": "Homing AA Missile",
+     "ammo": 6,
+     "rearm": 60,
+     "rearm_mass": 20,
+     "damage": 110,
+     "range": 80,
+     "reload": 7.0,
+     "speed": 38,
+     "kind": "missile",
+     "damage_type": "AP",
+     "turn_rate": 140,
+     "aim_time": 0.6,
+     "turret": {
+      "yaw_speed": 150,
+      "pitch_speed": 150,
+      "yaw_bone": "Torso",
+      "pitch_bone": "Arm_Right_B02",
+      "muzzle_bone": "Arm_Right_Muzzle"
+     },
+     "targets": [
+      "air"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "drone_operator",
+   "stealth": 3,
+   "assault": 3,
+   "categories": [
+    "infantry"
+   ],
+   "name": "Recon Drone Operator",
+   "desc": "Infantry with a recon quadcopter that scouts far ahead and locks its camera on enemies; a lost drone is replaced after 15 s. Armed only with a pistol.",
+   "tier": 3,
+   "hp": 70,
+   "regen": 0.6,
+   "armor": "Light",
+   "cost": {
+    "mass": 220,
+    "energy": 2200,
+    "time": 900
+   },
+   "size": [
+    1.25,
+    1.5,
+    1.25
+   ],
+   "hit_box": [
+    0.8,
+    1.15,
+    0.7
+   ],
+   "icon": {
+    "shape": "bot",
+    "glyphs": [
+     "ring"
+    ]
+   },
+   "model": {
+    "mesh": "models/drone_operator.glb",
+    "albedo": "models/drone_operator_albedo.png",
+    "team_mask": "models/drone_operator_team.png",
+    "normal": "models/drone_operator_normal.png",
+    "scale": 0.1562
+   },
+   "portrait": "icons/units/drone_operator.png",
+   "built_by": "land",
+   "move": {
+    "kind": "land",
+    "speed": 4.2,
+    "reverse": 2.0,
+    "accel": 5.0,
+    "turn": 150
+   },
+   "vision": 45,
+   "spot_time": 5,
+   "spot_time_moving": 0.5,
+   "drone": {
+    "unit": "recon_drone",
+    "cooldown": 15,
+    "leash": 80
+   },
+   "weapons": [
+    {
+     "name": "Pistol",
+     "prefer": "infantry",
+     "damage": 2,
+     "range": 10,
+     "reload": 0.5,
+     "speed": 30,
+     "kind": "direct",
+     "damage_type": "SmallArms",
+     "spread": 0.8,
+     "turret": {
+      "yaw_speed": 180,
+      "pitch_speed": 180,
+      "yaw_bone": "Torso",
+      "pitch_bone": "Arm_Right_B02",
+      "muzzle_bone": "Arm_Right_Muzzle"
+     }
+    }
+   ]
+  },
+  {
+   "id": "strike_operator",
+   "stealth": 3,
+   "assault": 3,
+   "categories": [
+    "infantry"
+   ],
+   "name": "Strike Drone Operator",
+   "desc": "Infantry with a kamikaze quadcopter as strong as an anti-tank missile that flies over obstacles to its target; a new drone is ready 15 s after the last. Armed only with a pistol.",
+   "tier": 3,
+   "hp": 70,
+   "regen": 0.6,
+   "armor": "Light",
+   "cost": {
+    "mass": 260,
+    "energy": 2600,
+    "time": 900
+   },
+   "size": [
+    1.25,
+    1.5,
+    1.25
+   ],
+   "hit_box": [
+    0.8,
+    1.15,
+    0.7
+   ],
+   "icon": {
+    "shape": "bot",
+    "glyphs": [
+     "chevron"
+    ]
+   },
+   "model": {
+    "mesh": "models/strike_operator.glb",
+    "albedo": "models/strike_operator_albedo.png",
+    "team_mask": "models/strike_operator_team.png",
+    "normal": "models/strike_operator_normal.png",
+    "scale": 0.1562
+   },
+   "portrait": "icons/units/strike_operator.png",
+   "built_by": "land",
+   "move": {
+    "kind": "land",
+    "speed": 4.2,
+    "reverse": 2.0,
+    "accel": 5.0,
+    "turn": 150
+   },
+   "vision": 45,
+   "spot_time": 5,
+   "spot_time_moving": 0.5,
+   "drone": {
+    "unit": "strike_drone",
+    "cooldown": 15,
+    "leash": 80
+   },
+   "weapons": [
+    {
+     "name": "Pistol",
+     "prefer": "infantry",
+     "damage": 2,
+     "range": 10,
+     "reload": 0.5,
+     "speed": 30,
+     "kind": "direct",
+     "damage_type": "SmallArms",
+     "spread": 0.8,
+     "turret": {
+      "yaw_speed": 180,
+      "pitch_speed": 180,
+      "yaw_bone": "Torso",
+      "pitch_bone": "Arm_Right_B02",
+      "muzzle_bone": "Arm_Right_Muzzle"
+     }
+    }
+   ]
+  },
+  {
+   "id": "recon_drone",
+   "cargo": 0,
+   "wreck": false,
+   "categories": [
+    "drone"
+   ],
+   "stealth": 1,
+   "name": "Recon Drone",
+   "desc": "A Recon Drone Operator's quadcopter. Flies ahead of its operator, its camera locks onto enemies, and it keeps clear of known anti-air. Falls when jammed.",
+   "tier": 3,
+   "hp": 60,
+   "armor": "Air",
+   "cost": {
+    "mass": 30,
+    "energy": 300,
+    "time": 100
+   },
+   "size": [
+    0.5,
+    0.2,
+    0.7
+   ],
+   "hit_box": [
+    0.3,
+    0.25,
+    0.35
+   ],
+   "icon": {
+    "shape": "air",
+    "glyphs": [
+     "ring"
+    ]
+   },
+   "model": {
+    "mesh": "models/recon_drone.glb",
+    "albedo": "models/recon_drone_albedo.png",
+    "team_mask": "models/recon_drone_team.png",
+    "scale": 0.6,
+    "brightness": 1.0,
+    "spin": [
+     {
+      "bone": "Rotor1",
+      "axis": [
+       0,
+       1,
+       0
+      ],
+      "speed": 2400
+     },
+     {
+      "bone": "Rotor2",
+      "axis": [
+       0,
+       1,
+       0
+      ],
+      "speed": -2400
+     },
+     {
+      "bone": "Rotor3",
+      "axis": [
+       0,
+       1,
+       0
+      ],
+      "speed": -2400
+     },
+     {
+      "bone": "Rotor4",
+      "axis": [
+       0,
+       1,
+       0
+      ],
+      "speed": 2400
+     }
+    ]
+   },
+   "portrait": "icons/units/recon_drone.png",
+   "move": {
+    "kind": "hover",
+    "speed": 30.0,
+    "accel": 40.0,
+    "turn": 300,
+    "altitude": 12
+   },
+   "vision": 30,
+   "spot_time": 5,
+   "spot_time_moving": 0.5,
+   "binoculars": {
+    "range": 150,
+    "angle": 20,
+    "turn": 60,
+    "scan": 180
+   }
+  },
+  {
+   "id": "strike_drone",
+   "cargo": 0,
+   "wreck": false,
+   "categories": [
+    "drone"
+   ],
+   "stealth": 1,
+   "name": "Strike Drone",
+   "desc": "A Strike Drone Operator's kamikaze quadcopter. Flies over anything in the way and dives into its target with an anti-tank charge. Falls when jammed.",
+   "tier": 3,
+   "hp": 35,
+   "armor": "Air",
+   "cost": {
+    "mass": 30,
+    "energy": 300,
+    "time": 100
+   },
+   "size": [
+    0.5,
+    0.2,
+    0.6
+   ],
+   "hit_box": [
+    0.25,
+    0.25,
+    0.3
+   ],
+   "icon": {
+    "shape": "air",
+    "glyphs": [
+     "chevron"
+    ]
+   },
+   "model": {
+    "mesh": "models/strike_drone.glb",
+    "albedo": "models/strike_drone_albedo.png",
+    "team_mask": "models/strike_drone_team.png",
+    "scale": 0.7,
+    "brightness": 1.0,
+    "spin": [
+     {
+      "bone": "Rotor1",
+      "axis": [
+       0,
+       1,
+       0
+      ],
+      "speed": 2600
+     },
+     {
+      "bone": "Rotor2",
+      "axis": [
+       0,
+       1,
+       0
+      ],
+      "speed": -2600
+     },
+     {
+      "bone": "Rotor3",
+      "axis": [
+       0,
+       1,
+       0
+      ],
+      "speed": -2600
+     },
+     {
+      "bone": "Rotor4",
+      "axis": [
+       0,
+       1,
+       0
+      ],
+      "speed": 2600
+     }
+    ]
+   },
+   "portrait": "icons/units/strike_drone.png",
+   "move": {
+    "kind": "hover",
+    "speed": 40.0,
+    "accel": 50.0,
+    "turn": 360,
+    "altitude": 8
+   },
+   "vision": 20,
+   "spot_time": 5,
+   "spot_time_moving": 0.5,
+   "weapons": [
+    {
+     "name": "Shaped Charge",
+     "damage": 300,
+     "range": 6,
+     "reload": 1.0,
+     "speed": 25,
+     "kind": "missile",
+     "damage_type": "AP",
+     "radius": 1.5,
+     "turn_rate": 400,
+     "ammo": 1,
+     "suicide": true,
+     "targets": [
+      "land"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "overtaker",
+   "cargo": 4,
+   "categories": [
+    "armored"
+   ],
+   "name": "Overtaker M1",
+   "desc": "Light tank. Quick flanker with a 75 mm gauss cannon.",
+   "tier": 2,
+   "hp": 300,
+   "armor": "LightTank",
+   "cost": {
+    "mass": 240,
+    "energy": 750,
+    "time": 340
+   },
+   "size": [
+    1.5,
+    1.25,
+    2.25
+   ],
+   "hit_box": [
+    1.3,
+    1.0,
+    2.1
+   ],
+   "icon": {
+    "shape": "land",
+    "glyphs": [
+     "plus"
+    ]
+   },
+   "model": {
+    "mesh": "models/overtaker.glb",
+    "albedo": "models/overtaker_albedo.png",
+    "team_mask": "models/overtaker_team.png",
+    "normal": "models/overtaker_normal.png",
+    "scale": 0.175
+   },
+   "portrait": "icons/units/overtaker.png",
+   "built_by": "land",
+   "move": {
+    "kind": "land",
+    "speed": 4.8,
+    "reverse": 1.6,
+    "accel": 1.3,
+    "turn": 75
+   },
+   "vision": 35,
+   "weapons": [
+    {
+     "name": "Gauss Cannon",
+     "prefer": "armored",
+     "damage": 75,
+     "range": 60,
+     "reload": 2.0,
+     "speed": 45,
+     "kind": "direct",
+     "damage_type": "AP",
+     "radius": 1.25,
+     "spread": 0.35,
+     "aim_time": 0.4,
+     "turret": {
+      "yaw_speed": 90,
+      "pitch_speed": 60,
+      "yaw_bone": "Turret",
+      "pitch_bone": "Turret_Barrel",
+      "muzzle_bone": "Turret_Muzzle"
+     }
+    },
+    {
+     "name": "Heavy Machinegun",
+     "prefer": "infantry",
+     "damage": 1,
+     "damage_type": "SmallArms",
+     "range": 30,
+     "reload": 1.2,
+     "speed": 100,
+     "kind": "direct",
+     "salvo": 3,
+     "salvo_delay": 0.08,
+     "spread": 0.6,
+     "turret": {
+      "yaw_speed": 120,
+      "pitch_speed": 90,
+      "yaw_bone": "MainGunMachineGunTurret",
+      "pitch_bone": "MainGunMachineGunBarrel",
+      "muzzle_bone": "MainGunMachineGunMuzzle"
+     },
+     "targets": [
+      "land"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "carpet",
+   "cargo": 4,
+   "categories": [
+    "armored"
+   ],
+   "name": "Carpet",
+   "desc": "Amphibious light tank, the Overtaker M1 that swims: same quick flanker with a 75 mm gauss cannon, floats over deep water.",
+   "tier": 3,
+   "hp": 300,
+   "armor": "LightTank",
+   "cost": {
+    "mass": 270,
+    "energy": 900,
+    "time": 400
+   },
+   "size": [
+    1.7,
+    1.25,
+    2.25
+   ],
+   "hit_box": [
+    1.6,
+    1.0,
+    2.1
+   ],
+   "icon": {
+    "shape": "land",
+    "glyphs": [
+     "plus"
+    ]
+   },
+   "model": {
+    "mesh": "models/carpet.glb",
+    "albedo": "models/carpet_albedo.png",
+    "team_mask": "models/carpet_team.png",
+    "normal": "models/carpet_normal.png",
+    "scale": 0.175
+   },
+   "portrait": "icons/units/carpet.png",
+   "built_by": "land",
+   "move": {
+    "kind": "land",
+    "speed": 4.8,
+    "reverse": 1.6,
+    "accel": 1.3,
+    "turn": 75,
+    "amphibious": true
+   },
+   "vision": 35,
+   "weapons": [
+    {
+     "name": "Gauss Cannon",
+     "prefer": "armored",
+     "damage": 75,
+     "range": 60,
+     "reload": 2.0,
+     "speed": 45,
+     "kind": "direct",
+     "damage_type": "AP",
+     "radius": 1.25,
+     "spread": 0.35,
+     "aim_time": 0.4,
+     "turret": {
+      "yaw_speed": 90,
+      "pitch_speed": 60,
+      "yaw_bone": "Turret",
+      "pitch_bone": "Turret_Barrel",
+      "muzzle_bone": "Turret_Muzzle"
+     }
+    },
+    {
+     "name": "Heavy Machinegun",
+     "prefer": "infantry",
+     "damage": 1,
+     "damage_type": "SmallArms",
+     "range": 30,
+     "reload": 1.2,
+     "speed": 100,
+     "kind": "direct",
+     "salvo": 3,
+     "salvo_delay": 0.08,
+     "spread": 0.6,
+     "turret": {
+      "yaw_speed": 120,
+      "pitch_speed": 90,
+      "yaw_bone": "MainGunMachineGunTurret",
+      "pitch_bone": "MainGunMachineGunBarrel",
+      "muzzle_bone": "MainGunMachineGunMuzzle"
+     },
+     "targets": [
+      "land"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "pike",
+   "cargo": 4,
+   "categories": [
+    "armored",
+    "artillery"
+   ],
+   "name": "Pike Mortar",
+   "desc": "Mobile mortar. High-arc fire over hills, range 25-100. Slow traverse. Fires only standing and stays put 3 s after each shot.",
+   "tier": 1,
+   "hp": 220,
+   "armor": "LightTank",
+   "cost": {
+    "mass": 300,
+    "energy": 1500,
+    "time": 1200
+   },
+   "size": [
+    1.5,
+    1.0,
+    2.0
+   ],
+   "hit_box": [
+    1.2,
+    0.65,
+    1.85
+   ],
+   "icon": {
+    "shape": "land",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/pike.glb",
+    "albedo": "models/pike_albedo.png",
+    "team_mask": "models/pike_team.png",
+    "normal": "models/pike_normal.png",
+    "scale": 0.175
+   },
+   "portrait": "icons/units/pike.png",
+   "built_by": "land",
+   "move": {
+    "kind": "land",
+    "speed": 3.6,
+    "reverse": 3.0,
+    "accel": 1.3,
+    "turn": 70
+   },
+   "vision": 30,
+   "weapons": [
+    {
+     "name": "Mortar",
+     "damage": 50,
+     "range": 100,
+     "reload": 3.5,
+     "speed": 50,
+     "kind": "high_arc",
+     "damage_type": "Explosive",
+     "radius": 4.0,
+     "min_range": 25,
+     "spread": 8.0,
+     "aim_time": 0.5,
+     "hold": 3.0,
+     "turret": {
+      "yaw_speed": 15,
+      "pitch_speed": 50,
+      "yaw_bone": "Turret",
+      "pitch_bone": "Turret_Barrel",
+      "muzzle_bone": "Turret_Muzzle"
+     }
+    }
+   ]
+  },
+  {
+   "id": "mbfag",
+   "cargo": 4,
+   "categories": [
+    "armored",
+    "anti_air"
+   ],
+   "name": "MBFAG-113",
+   "desc": "Mobile anti-air system. Rotary cannon bursts, long reach against aircraft.",
+   "tier": 1,
+   "hp": 250,
+   "armor": "LightTank",
+   "cost": {
+    "mass": 200,
+    "energy": 600,
+    "time": 500
+   },
+   "size": [
+    1.25,
+    1.125,
+    1.75
+   ],
+   "hit_box": [
+    0.9,
+    1.1,
+    1.45
+   ],
+   "icon": {
+    "shape": "land",
+    "glyphs": [
+     "arc"
+    ]
+   },
+   "model": {
+    "mesh": "models/mbfag.glb",
+    "albedo": "models/mbfag_albedo.png",
+    "team_mask": "models/mbfag_team.png",
+    "normal": "models/mbfag_normal.png",
+    "scale": 0.175
+   },
+   "portrait": "icons/units/mbfag.png",
+   "built_by": "land",
+   "move": {
+    "kind": "land",
+    "speed": 2.6,
+    "reverse": 2.4,
+    "accel": 1.2,
+    "turn": 50
+   },
+   "vision": 30,
+   "weapons": [
+    {
+     "name": "Rotary Cannon (Air)",
+     "damage": 3,
+     "range": 90,
+     "reload": 0.8,
+     "speed": 110,
+     "kind": "direct",
+     "damage_type": "Autocannon",
+     "salvo": 5,
+     "salvo_delay": 0.06,
+     "spread": 0.7,
+     "turret": {
+      "yaw_speed": 120,
+      "pitch_speed": 180,
+      "yaw_bone": "Turret",
+      "pitch_bone": "Turret_Barrel",
+      "muzzle_bone": "Turret_Muzzle"
+     },
+     "targets": [
+      "air"
+     ]
+    },
+    {
+     "name": "Rotary Cannon (Ground)",
+     "prefer": "infantry",
+     "damage": 3,
+     "range": 25,
+     "reload": 0.8,
+     "speed": 60,
+     "kind": "direct",
+     "damage_type": "Autocannon",
+     "salvo": 5,
+     "salvo_delay": 0.06,
+     "spread": 1.2,
+     "turret": {
+      "yaw_speed": 120,
+      "pitch_speed": 180,
+      "yaw_bone": "Turret",
+      "pitch_bone": "Turret_Barrel",
+      "muzzle_bone": "Turret_Muzzle"
+     },
+     "targets": [
+      "land"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "surf",
+   "cargo": 4,
+   "categories": [
+    "armored"
+   ],
+   "name": "Surf",
+   "desc": "Support tank on the MBFAG chassis. Short-range autocannon with high-explosive shells that splash infantry; thin armor, weak against tanks.",
+   "tier": 1,
+   "hp": 260,
+   "armor": "LightTank",
+   "cost": {
+    "mass": 180,
+    "energy": 600,
+    "time": 450
+   },
+   "size": [
+    1.25,
+    1.125,
+    1.75
+   ],
+   "hit_box": [
+    0.9,
+    1.1,
+    1.45
+   ],
+   "icon": {
+    "shape": "land",
+    "glyphs": [
+     "plus"
+    ]
+   },
+   "model": {
+    "mesh": "models/surf.glb",
+    "albedo": "models/surf_albedo.png",
+    "team_mask": "models/surf_team.png",
+    "normal": "models/surf_normal.png",
+    "scale": 0.175
+   },
+   "portrait": "icons/units/surf.png",
+   "built_by": "land",
+   "move": {
+    "kind": "land",
+    "speed": 4.8,
+    "reverse": 2.4,
+    "accel": 1.4,
+    "turn": 60
+   },
+   "vision": 35,
+   "weapons": [
+    {
+     "name": "HE Autocannon",
+     "prefer": "infantry",
+     "damage": 7,
+     "range": 35,
+     "reload": 1.5,
+     "speed": 60,
+     "kind": "direct",
+     "damage_type": "Autocannon",
+     "radius": 2.5,
+     "splash": 0.7,
+     "salvo": 4,
+     "salvo_delay": 0.12,
+     "spread": 0.9,
+     "turret": {
+      "yaw_speed": 120,
+      "pitch_speed": 90,
+      "yaw_bone": "Turret",
+      "pitch_bone": "Turret_Barrel",
+      "muzzle_bone": "Turret_Muzzle"
+     },
+     "targets": [
+      "land"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "flak_carrier",
+   "cargo": 4,
+   "categories": [
+    "armored",
+    "anti_air"
+   ],
+   "name": "Hailstorm",
+   "desc": "Mobile flak on the Dragoon chassis. Bursts of airburst shells out to 100 at aircraft, ground units and infantry. Fast-slewing guns.",
+   "tier": 2,
+   "hp": 380,
+   "armor": "LightTank",
+   "cost": {
+    "mass": 420,
+    "energy": 2600,
+    "time": 1100
+   },
+   "size": [
+    1.125,
+    1.375,
+    2.375
+   ],
+   "hit_box": [
+    1.05,
+    1.45,
+    2.1
+   ],
+   "icon": {
+    "shape": "land",
+    "glyphs": [
+     "arc"
+    ]
+   },
+   "model": {
+    "mesh": "models/flak_carrier.glb",
+    "albedo": "models/flak_carrier_albedo.png",
+    "team_mask": "models/flak_carrier_team.png",
+    "normal": "models/flak_carrier_normal.png",
+    "scale": 0.175
+   },
+   "portrait": "icons/units/flak_carrier.png",
+   "built_by": "land",
+   "move": {
+    "kind": "land",
+    "speed": 3.4,
+    "reverse": 2.6,
+    "accel": 1.6,
+    "turn": 50
+   },
+   "vision": 32,
+   "weapons": [
+    {
+     "name": "Twin Flak Cannon",
+     "damage": 16,
+     "range": 100,
+     "reload": 1.5,
+     "speed": 120,
+     "kind": "direct",
+     "damage_type": "Autocannon",
+     "radius": 2.0,
+     "salvo": 4,
+     "salvo_delay": 0.1,
+     "spread": 0.8,
+     "turret": {
+      "yaw_speed": 180,
+      "pitch_speed": 180,
+      "yaw_bone": "Turret",
+      "pitch_bone": "Turret_Barrel",
+      "muzzle_bone": "Turret_Muzzle"
+     },
+     "targets": [
+      "air",
+      "land"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "mobile_sam",
+   "cargo": 4,
+   "categories": [
+    "armored",
+    "anti_air"
+   ],
+   "name": "Skylance",
+   "desc": "Mobile SAM on the Robin chassis. Its own T2 search radar (needs energy; finds stealth 1 aircraft) guides a heavy homing missile at aircraft out to 130, then it reloads for 10 s.",
+   "tier": 3,
+   "hp": 600,
+   "armor": "LightTank",
+   "cost": {
+    "mass": 1100,
+    "energy": 11000,
+    "time": 2600
+   },
+   "size": [
+    1.25,
+    1.125,
+    1.875
+   ],
+   "hit_box": [
+    1.2,
+    1.0,
+    1.85
+   ],
+   "icon": {
+    "shape": "land",
+    "glyphs": [
+     "arc",
+     "chevron"
+    ]
+   },
+   "model": {
+    "mesh": "models/mobile_sam.glb",
+    "albedo": "models/mobile_sam_albedo.png",
+    "team_mask": "models/mobile_sam_team.png",
+    "normal": "models/mobile_sam_normal.png",
+    "scale": 0.175
+   },
+   "portrait": "icons/units/mobile_sam.png",
+   "built_by": "land",
+   "move": {
+    "kind": "land",
+    "speed": 3.2,
+    "reverse": 2.8,
+    "accel": 1.3,
+    "turn": 60
+   },
+   "vision": 30,
+   "radar": 110,
+   "radar2": 110,
+   "eco": {
+    "upkeep": 15
+   },
+   "weapons": [
+    {
+     "name": "Skylance Missile",
+     "sound": "missile",
+     "damage": 450,
+     "damage_type": "AP",
+     "range": 130,
+     "reload": 10.0,
+     "speed": 50,
+     "kind": "missile",
+     "turn_rate": 160,
+     "launch_pitch": 70,
+     "aim_time": 0.8,
+     "spread": 0,
+     "turret": {
+      "yaw_speed": 90,
+      "pitch_speed": 60,
+      "yaw_bone": "Turret",
+      "pitch_bone": "Turret_Barrel",
+      "muzzle_bone": "Turret_Muzzle"
+     },
+     "targets": [
+      "air"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "radar_car",
+   "cargo": 4,
+   "name": "UC-01R Radar",
+   "desc": "Mobile T1 radar: finds unstealthed units within 120. Hills block it. Needs energy.",
+   "tier": 1,
+   "hp": 75,
+   "armor": "Light",
+   "cost": {
+    "mass": 115,
+    "energy": 2500,
+    "time": 600
+   },
+   "size": [
+    0.875,
+    1.0,
+    1.0
+   ],
+   "hit_box": [
+    0.7,
+    0.95,
+    0.9
+   ],
+   "icon": {
+    "shape": "land",
+    "glyphs": [
+     "wave"
+    ]
+   },
+   "model": {
+    "mesh": "models/radar_car.glb",
+    "albedo": "models/radar_car_albedo.png",
+    "team_mask": "models/radar_car_team.png",
+    "normal": "models/radar_car_normal.png",
+    "scale": 0.3125
+   },
+   "portrait": "icons/units/radar_car.png",
+   "built_by": "land",
+   "move": {
+    "kind": "land",
+    "speed": 2.6,
+    "reverse": 2.4,
+    "accel": 2.4,
+    "turn": 90
+   },
+   "vision": 20,
+   "radar": 120,
+   "eco": {
+    "upkeep": 40
+   }
+  },
+  {
+   "id": "radar_car2",
+   "cargo": 4,
+   "name": "UC-02R Radar",
+   "desc": "Mobile T2 radar: finds unstealthed units within 180 and stealth 1 units (T2 aircraft) within 110. Hills block it. Costly to run.",
+   "tier": 2,
+   "hp": 180,
+   "armor": "Light",
+   "cost": {
+    "mass": 400,
+    "energy": 9000,
+    "time": 1400
+   },
+   "size": [
+    1.05,
+    1.2,
+    1.2
+   ],
+   "hit_box": [
+    0.85,
+    1.7,
+    1.1
+   ],
+   "icon": {
+    "shape": "land",
+    "glyphs": [
+     "wave"
+    ]
+   },
+   "model": {
+    "mesh": "models/radar_car2.glb",
+    "albedo": "models/radar_car2_albedo.png",
+    "team_mask": "models/radar_car2_team.png",
+    "normal": "models/radar_car2_normal.png",
+    "scale": 0.375
+   },
+   "portrait": "icons/units/radar_car2.png",
+   "built_by": "land",
+   "move": {
+    "kind": "land",
+    "speed": 2.6,
+    "reverse": 2.4,
+    "accel": 2.2,
+    "turn": 80
+   },
+   "vision": 22,
+   "radar": 180,
+   "radar2": 110,
+   "eco": {
+    "upkeep": 110
+   }
+  },
+  {
+   "id": "radar_car3",
+   "cargo": 4,
+   "name": "UC-03R Radar",
+   "desc": "Mobile T3 radar: finds unstealthed units within 260, stealth 1 units within 180 and stealth 2 units (T3 aircraft) within 100. Infantry never show on radar. Hills block it. Very costly to run.",
+   "tier": 3,
+   "hp": 450,
+   "armor": "Light",
+   "cost": {
+    "mass": 1500,
+    "energy": 32000,
+    "time": 3500
+   },
+   "size": [
+    1.2,
+    1.4,
+    1.4
+   ],
+   "hit_box": [
+    0.95,
+    2.35,
+    1.35
+   ],
+   "icon": {
+    "shape": "land",
+    "glyphs": [
+     "wave"
+    ]
+   },
+   "model": {
+    "mesh": "models/radar_car3.glb",
+    "albedo": "models/radar_car3_albedo.png",
+    "team_mask": "models/radar_car3_team.png",
+    "normal": "models/radar_car3_normal.png",
+    "scale": 0.4375
+   },
+   "portrait": "icons/units/radar_car3.png",
+   "built_by": "land",
+   "move": {
+    "kind": "land",
+    "speed": 2.6,
+    "reverse": 2.4,
+    "accel": 2.2,
+    "turn": 80
+   },
+   "vision": 22,
+   "radar": 260,
+   "radar2": 180,
+   "radar3": 100,
+   "eco": {
+    "upkeep": 300
+   }
+  },
+  {
+   "id": "crony",
+   "cargo": 4,
+   "categories": [
+    "armored"
+   ],
+   "name": "Crony M1",
+   "desc": "Main battle tank. Slow turret, heavy armor, 200 damage at range 80.",
+   "tier": 1,
+   "hp": 530,
+   "armor": "MediumTank",
+   "cost": {
+    "mass": 560,
+    "energy": 1500,
+    "time": 600
+   },
+   "size": [
+    1.875,
+    1.25,
+    3.0
+   ],
+   "hit_box": [
+    1.85,
+    1.35,
+    2.65
+   ],
+   "icon": {
+    "shape": "land",
+    "glyphs": [
+     "plus",
+     "bar"
+    ]
+   },
+   "model": {
+    "mesh": "models/crony.glb",
+    "albedo": "models/crony_albedo.png",
+    "team_mask": "models/crony_team.png",
+    "normal": "models/crony_normal.png",
+    "scale": 0.175
+   },
+   "portrait": "icons/units/crony.png",
+   "built_by": "land",
+   "move": {
+    "kind": "land",
+    "speed": 2.6,
+    "reverse": 2.4,
+    "accel": 0.9,
+    "turn": 45
+   },
+   "vision": 30,
+   "weapons": [
+    {
+     "name": "Gauss Cannon",
+     "prefer": "armored",
+     "damage": 200,
+     "range": 80,
+     "reload": 3.5,
+     "speed": 60,
+     "kind": "direct",
+     "damage_type": "AP",
+     "radius": 1.25,
+     "spread": 0.25,
+     "aim_time": 0.8,
+     "turret": {
+      "yaw_speed": 22,
+      "pitch_speed": 60,
+      "yaw_bone": "Turret",
+      "pitch_bone": "Turret_Barrel",
+      "muzzle_bone": "Turret_Muzzle"
+     }
+    },
+    {
+     "name": "Heavy Machinegun",
+     "prefer": "infantry",
+     "damage": 1,
+     "damage_type": "SmallArms",
+     "range": 30,
+     "reload": 1.2,
+     "speed": 100,
+     "kind": "direct",
+     "salvo": 3,
+     "salvo_delay": 0.08,
+     "spread": 0.6,
+     "turret": {
+      "yaw_speed": 120,
+      "pitch_speed": 90,
+      "yaw_bone": "MachineGunTurret",
+      "pitch_bone": "MachineGunBarrel",
+      "muzzle_bone": "MachineGunMuzzle"
+     },
+     "targets": [
+      "land",
+      "air"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "dragoon",
+   "cargo": 4,
+   "categories": [
+    "armored"
+   ],
+   "name": "Dragoon ARV",
+   "desc": "Armored recon vehicle. Very fast, long sight, 7-round autocannon bursts.",
+   "tier": 2,
+   "hp": 320,
+   "armor": "LightTank",
+   "cost": {
+    "mass": 375,
+    "energy": 1200,
+    "time": 900
+   },
+   "size": [
+    1.125,
+    1.375,
+    2.375
+   ],
+   "hit_box": [
+    1.05,
+    1.45,
+    2.1
+   ],
+   "icon": {
+    "shape": "land",
+    "glyphs": [
+     "ring",
+     "plus"
+    ]
+   },
+   "model": {
+    "mesh": "models/dragoon.glb",
+    "albedo": "models/dragoon_albedo.png",
+    "team_mask": "models/dragoon_team.png",
+    "normal": "models/dragoon_normal.png",
+    "scale": 0.175
+   },
+   "portrait": "icons/units/dragoon.png",
+   "built_by": "land",
+   "move": {
+    "kind": "land",
+    "speed": 7.5,
+    "reverse": 2.5,
+    "accel": 3.5,
+    "turn": 45
+   },
+   "vision": 45,
+   "weapons": [
+    {
+     "name": "Autocannon",
+     "prefer": "armored",
+     "damage": 30,
+     "range": 45,
+     "reload": 8.0,
+     "speed": 70,
+     "kind": "direct",
+     "damage_type": "AP",
+     "salvo": 7,
+     "salvo_delay": 0.15,
+     "spread": 0.4,
+     "aim_time": 0.3,
+     "turret": {
+      "yaw_speed": 60,
+      "pitch_speed": 50,
+      "yaw_bone": "Turret",
+      "pitch_bone": "Turret_Barrel",
+      "muzzle_bone": "Turret_Muzzle"
+     }
+    }
+   ]
+  },
+  {
+   "id": "robin",
+   "cargo": 4,
+   "categories": [
+    "armored"
+   ],
+   "name": "Robin",
+   "desc": "Mobile anti-tank. One guided missile every 30 seconds; it kills most tanks.",
+   "tier": 2,
+   "hp": 220,
+   "armor": "LightTank",
+   "cost": {
+    "mass": 450,
+    "energy": 3000,
+    "time": 2500
+   },
+   "size": [
+    1.25,
+    1.125,
+    1.875
+   ],
+   "hit_box": [
+    1.2,
+    1.0,
+    1.85
+   ],
+   "icon": {
+    "shape": "land",
+    "glyphs": [
+     "line"
+    ]
+   },
+   "model": {
+    "mesh": "models/robin.glb",
+    "albedo": "models/robin_albedo.png",
+    "team_mask": "models/robin_team.png",
+    "normal": "models/robin_normal.png",
+    "scale": 0.175
+   },
+   "portrait": "icons/units/robin.png",
+   "built_by": "land",
+   "move": {
+    "kind": "land",
+    "speed": 3.6,
+    "reverse": 3.0,
+    "accel": 1.3,
+    "turn": 70
+   },
+   "vision": 30,
+   "weapons": [
+    {
+     "name": "Guided Missile",
+     "prefer": "armored",
+     "damage": 900,
+     "range": 90,
+     "reload": 30.0,
+     "speed": 24,
+     "kind": "missile",
+     "damage_type": "AP",
+     "turn_rate": 70,
+     "aim_time": 1.0,
+     "turret": {
+      "yaw_speed": 60,
+      "pitch_speed": 20,
+      "yaw_bone": "Turret",
+      "pitch_bone": "Turret_Barrel",
+      "muzzle_bone": "Turret_Muzzle"
+     }
+    }
+   ]
+  },
+  {
+   "id": "engineer2",
+   "cargo": 4,
+   "name": "Engineer Mk2",
+   "desc": "Combat engineer. Builds tier 1-2 structures and field fortifications: sandbags, trenches, bunkers and watch towers. Carries a riot gun and a short-range radar.",
+   "tier": 2,
+   "hp": 730,
+   "armor": "Light",
+   "cost": {
+    "mass": 190,
+    "energy": 1000,
+    "time": 900
+   },
+   "size": [
+    1.05,
+    1.35,
+    1.35
+   ],
+   "hit_box": [
+    1.96,
+    1.18,
+    2.18
+   ],
+   "icon": {
+    "shape": "land",
+    "glyphs": [
+     "eng"
+    ]
+   },
+   "model": {
+    "mesh": "models/engineer2.glb",
+    "albedo": "models/engineer2_albedo.png",
+    "team_mask": "models/engineer2_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "portrait": "icons/units/engineer2.png",
+   "built_by": "land",
+   "move": {
+    "kind": "land",
+    "speed": 2.4,
+    "reverse": 1.8,
+    "accel": 2.4,
+    "turn": 120
+   },
+   "vision": 20,
+   "radar": 30,
+   "eco": {
+    "upkeep": 15,
+    "store_mass": 20,
+    "store_energy": 200
+   },
+   "build": {
+    "rate": 10,
+    "range": 6,
+    "categories": [
+     "structure",
+     "fortification"
+    ],
+    "tier": 2
+   },
+   "weapons": [
+    {
+     "name": "Riot Gun",
+     "prefer": "infantry",
+     "damage": 15,
+     "range": 18,
+     "reload": 0.5,
+     "speed": 30,
+     "kind": "direct",
+     "spread": 1.0,
+     "turret": {
+      "yaw_speed": 180,
+      "pitch_speed": 180
+     }
+    }
+   ]
+  },
+  {
+   "id": "bohdana",
+   "cargo": 4,
+   "categories": [
+    "armored",
+    "artillery"
+   ],
+   "name": "Bohdana",
+   "desc": "Self-propelled howitzer. Range 60-300. Slow to aim, useless without spotters. Fires only standing and stays put 5 s after each shot.",
+   "tier": 3,
+   "hp": 430,
+   "armor": "LightTank",
+   "cost": {
+    "mass": 1400,
+    "energy": 12000,
+    "time": 4000
+   },
+   "size": [
+    1.7,
+    1.4,
+    2.45
+   ],
+   "hit_box": [
+    1.62,
+    1.38,
+    2.35
+   ],
+   "icon": {
+    "shape": "land",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/bohdana.glb",
+    "albedo": "models/bohdana_albedo.png",
+    "team_mask": "models/bohdana_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "portrait": "icons/units/bohdana.png",
+   "built_by": "land",
+   "move": {
+    "kind": "land",
+    "speed": 1.8,
+    "reverse": 1.2,
+    "accel": 0.5,
+    "turn": 45
+   },
+   "vision": 30,
+   "weapons": [
+    {
+     "name": "155 mm Howitzer",
+     "prefer": "armored",
+     "damage": 400,
+     "range": 300,
+     "reload": 40.0,
+     "speed": 50,
+     "kind": "high_arc",
+     "damage_type": "Explosive",
+     "radius": 6.25,
+     "min_range": 60,
+     "spread": 1.0,
+     "aim_time": 3.0,
+     "hold": 5.0,
+     "turret": {
+      "yaw_speed": 10,
+      "pitch_speed": 50,
+      "yaw_bone": "Turret",
+      "pitch_bone": "Turret_Barrel",
+      "muzzle_bone": "Turret_Muzzle"
+     }
+    }
+   ]
+  },
+  {
+   "id": "bastion",
+   "cargo": 4,
+   "categories": [
+    "armored"
+   ],
+   "name": "Maul",
+   "desc": "Heavy tank with explosive reactive armor: its first four missile hits (AT troopers, Robins) lose three quarters of their damage, and a full repair replaces the tiles. 220 damage at range 85, slow turret.",
+   "tier": 3,
+   "hp": 680,
+   "armor": "MediumTank",
+   "radar": 120,
+   "eco": {
+    "upkeep": 40
+   },
+   "cost": {
+    "mass": 735,
+    "energy": 7000,
+    "time": 1000
+   },
+   "size": [
+    2.063,
+    1.375,
+    3.3
+   ],
+   "hit_box": [
+    2.21,
+    1.49,
+    2.9
+   ],
+   "icon": {
+    "shape": "land",
+    "glyphs": [
+     "plus",
+     "bar"
+    ]
+   },
+   "model": {
+    "mesh": "models/maul.glb",
+    "albedo": "models/maul_albedo.png",
+    "team_mask": "models/maul_team.png",
+    "scale": 0.1925,
+    "brightness": 1.4
+   },
+   "portrait": "icons/units/bastion.png",
+   "built_by": "land",
+   "move": {
+    "kind": "land",
+    "speed": 2.6,
+    "reverse": 2.4,
+    "accel": 0.9,
+    "turn": 45
+   },
+   "vision": 32,
+   "reactive": {
+    "charges": 4,
+    "block": 0.75
+   },
+   "weapons": [
+    {
+     "name": "Heavy Gauss Cannon",
+     "prefer": "armored",
+     "damage": 220,
+     "range": 85,
+     "reload": 3.5,
+     "speed": 65,
+     "kind": "direct",
+     "damage_type": "AP",
+     "radius": 1.5,
+     "spread": 0.25,
+     "aim_time": 0.8,
+     "turret": {
+      "yaw_speed": 22,
+      "pitch_speed": 50,
+      "yaw_bone": "Turret",
+      "pitch_bone": "Turret_Barrel",
+      "muzzle_bone": "Turret_Muzzle"
+     }
+    },
+    {
+     "name": "Heavy Machinegun",
+     "prefer": "infantry",
+     "damage": 1,
+     "damage_type": "SmallArms",
+     "range": 30,
+     "reload": 1.2,
+     "speed": 100,
+     "kind": "direct",
+     "salvo": 3,
+     "salvo_delay": 0.08,
+     "spread": 0.6,
+     "turret": {
+      "yaw_speed": 120,
+      "pitch_speed": 90,
+      "yaw_bone": "MachineGunTurret",
+      "pitch_bone": "MachineGunBarrel",
+      "muzzle_bone": "MachineGunMuzzle"
+     },
+     "targets": [
+      "land",
+      "air"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "engineer3",
+   "cargo": 4,
+   "name": "Engineer Mk3",
+   "desc": "Heavy combat engineer. Builds every structure and fortification. Armed like the Mk2, with twice the armor.",
+   "tier": 3,
+   "hp": 1500,
+   "armor": "Light",
+   "cost": {
+    "mass": 490,
+    "energy": 3150,
+    "time": 2100
+   },
+   "size": [
+    1.05,
+    1.1,
+    1.6
+   ],
+   "hit_box": [
+    2.27,
+    1.9,
+    2.99
+   ],
+   "icon": {
+    "shape": "land",
+    "glyphs": [
+     "eng"
+    ]
+   },
+   "model": {
+    "mesh": "models/engineer3.glb",
+    "albedo": "models/engineer3_albedo.png",
+    "team_mask": "models/engineer3_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "portrait": "icons/units/engineer3.png",
+   "built_by": "land",
+   "move": {
+    "kind": "land",
+    "speed": 2.4,
+    "reverse": 1.8,
+    "accel": 2.4,
+    "turn": 120
+   },
+   "vision": 26,
+   "radar": 30,
+   "eco": {
+    "upkeep": 15,
+    "store_mass": 40,
+    "store_energy": 200
+   },
+   "build": {
+    "rate": 15,
+    "range": 7,
+    "categories": [
+     "structure",
+     "fortification"
+    ],
+    "tier": 4
+   },
+   "weapons": [
+    {
+     "name": "Riot Gun",
+     "prefer": "infantry",
+     "damage": 15,
+     "range": 18,
+     "reload": 0.5,
+     "speed": 30,
+     "kind": "direct",
+     "spread": 1.0,
+     "turret": {
+      "yaw_speed": 180,
+      "pitch_speed": 180
+     }
+    }
+   ]
+  },
+  {
+   "id": "air_scout",
+   "name": "Kestrel",
+   "desc": "Air scout. Huge sight radius, unarmed.",
+   "tier": 1,
+   "hp": 120,
+   "armor": "Air",
+   "cost": {
+    "mass": 120,
+    "energy": 1600,
+    "time": 600
+   },
+   "size": [
+    0.5,
+    0.2,
+    0.8
+   ],
+   "hit_box": [
+    1.0,
+    0.6,
+    1.18
+   ],
+   "icon": {
+    "shape": "air",
+    "glyphs": [
+     "ring"
+    ]
+   },
+   "model": {
+    "mesh": "models/air_scout.glb",
+    "albedo": "models/air_scout_albedo.png",
+    "team_mask": "models/air_scout_team.png",
+    "scale": 1,
+    "brightness": 1.0,
+    "spin": [
+     {
+      "bone": "Prop",
+      "axis": [
+       0,
+       0,
+       1
+      ],
+      "speed": 1800
+     }
+    ]
+   },
+   "portrait": "icons/units/air_scout.png",
+   "built_by": "air",
+   "move": {
+    "kind": "plane",
+    "speed": 13,
+    "turn": 55,
+    "altitude": 12
+   },
+   "vision": 80,
+   "binoculars": {
+    "range": 200,
+    "angle": 24,
+    "turn": 50,
+    "scan": 90
+   }
+  },
+  {
+   "id": "interceptor",
+   "categories": [
+    "anti_air"
+   ],
+   "name": "Porter",
+   "desc": "Interceptor. Fixed forward railguns, air targets only.",
+   "tier": 1,
+   "hp": 295,
+   "armor": "Air",
+   "cost": {
+    "mass": 250,
+    "energy": 3000,
+    "time": 500
+   },
+   "size": [
+    0.9,
+    0.25,
+    1.0
+   ],
+   "hit_box": [
+    0.94,
+    0.6,
+    1.04
+   ],
+   "icon": {
+    "shape": "air",
+    "glyphs": [
+     "arc"
+    ]
+   },
+   "model": {
+    "mesh": "models/interceptor.glb",
+    "albedo": "models/interceptor_albedo.png",
+    "team_mask": "models/interceptor_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "portrait": "icons/units/interceptor.png",
+   "built_by": "air",
+   "move": {
+    "kind": "plane",
+    "speed": 18,
+    "turn": 80,
+    "altitude": 12
+   },
+   "vision": 30,
+   "weapons": [
+    {
+     "name": "Linked Railgun",
+     "damage": 22,
+     "range": 40,
+     "reload": 0.5,
+     "speed": 120,
+     "kind": "direct",
+     "spread": 0.8,
+     "targets": [
+      "air"
+     ],
+     "muzzle_bone": "Muzzle"
+    }
+   ]
+  },
+  {
+   "id": "interceptor3",
+   "categories": [
+    "anti_air"
+   ],
+   "name": "Cyclone",
+   "desc": "Heavy air superiority fighter. Railguns for aircraft only. Stealth 2, and its own T3 fire-control radar finds stealthed aircraft within 80 (needs energy).",
+   "tier": 3,
+   "hp": 900,
+   "armor": "Air",
+   "cost": {
+    "mass": 650,
+    "energy": 16000,
+    "time": 2200
+   },
+   "size": [
+    1.2,
+    0.35,
+    1.35
+   ],
+   "hit_box": [
+    1.24,
+    0.6,
+    1.4
+   ],
+   "icon": {
+    "shape": "air",
+    "glyphs": [
+     "arc"
+    ]
+   },
+   "model": {
+    "mesh": "models/interceptor3.glb",
+    "albedo": "models/interceptor3_albedo.png",
+    "team_mask": "models/interceptor3_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "portrait": "icons/units/interceptor3.png",
+   "built_by": "air",
+   "move": {
+    "kind": "plane",
+    "speed": 20,
+    "turn": 130,
+    "altitude": 13
+   },
+   "vision": 32,
+   "stealth": 2,
+   "radar": 100,
+   "radar2": 100,
+   "radar3": 80,
+   "eco": {
+    "upkeep": 30
+   },
+   "weapons": [
+    {
+     "name": "Heavy Linked Railgun",
+     "damage": 45,
+     "range": 45,
+     "reload": 0.4,
+     "speed": 140,
+     "kind": "direct",
+     "spread": 0.6,
+     "targets": [
+      "air"
+     ],
+     "muzzle_bone": "Muzzle"
+    }
+   ]
+  },
+  {
+   "id": "bomber",
+   "name": "Firebrand",
+   "desc": "Attack bomber. Runs over its target, drops a stick of five bombs across it, flies on and comes round for the next pass.",
+   "tier": 1,
+   "hp": 320,
+   "armor": "Air",
+   "cost": {
+    "mass": 250,
+    "energy": 1400,
+    "time": 400
+   },
+   "size": [
+    1.3,
+    0.3,
+    1.2
+   ],
+   "hit_box": [
+    1.38,
+    0.6,
+    1.2
+   ],
+   "icon": {
+    "shape": "air",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/bomber.glb",
+    "albedo": "models/bomber_albedo.png",
+    "team_mask": "models/bomber_team.png",
+    "scale": 1,
+    "brightness": 1.0,
+    "spin": [
+     {
+      "bone": "Prop_L",
+      "axis": [
+       0,
+       0,
+       1
+      ],
+      "speed": 1500
+     },
+     {
+      "bone": "Prop_R",
+      "axis": [
+       0,
+       0,
+       1
+      ],
+      "speed": -1500
+     }
+    ]
+   },
+   "portrait": "icons/units/bomber.png",
+   "built_by": "air",
+   "move": {
+    "kind": "plane",
+    "speed": 12.5,
+    "turn": 45,
+    "altitude": 12
+   },
+   "vision": 32,
+   "radar": 65,
+   "weapons": [
+    {
+     "name": "Bomb Stick",
+     "damage": 40,
+     "range": 40,
+     "reload": 8.0,
+     "speed": 0,
+     "kind": "bomb",
+     "damage_type": "Explosive",
+     "radius": 3.12,
+     "salvo": 5,
+     "salvo_delay": 0.15,
+     "targets": [
+      "land"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fighter_bomber",
+   "categories": [
+    "anti_air"
+   ],
+   "name": "Harrier FB",
+   "desc": "Fighter-bomber. Fast; railguns for aircraft and a pair of bombs for ground targets.",
+   "tier": 2,
+   "hp": 420,
+   "armor": "Air",
+   "cost": {
+    "mass": 360,
+    "energy": 5500,
+    "time": 1000
+   },
+   "size": [
+    1.1,
+    0.3,
+    1.2
+   ],
+   "hit_box": [
+    1.12,
+    0.6,
+    1.2
+   ],
+   "icon": {
+    "shape": "air",
+    "glyphs": [
+     "arc",
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/fighter_bomber.glb",
+    "albedo": "models/fighter_bomber_albedo.png",
+    "team_mask": "models/fighter_bomber_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "portrait": "icons/units/fighter_bomber.png",
+   "built_by": "air",
+   "move": {
+    "kind": "plane",
+    "speed": 17,
+    "turn": 70,
+    "altitude": 12
+   },
+   "vision": 30,
+   "stealth": 1,
+   "radar": 70,
+   "weapons": [
+    {
+     "name": "Linked Railgun",
+     "damage": 18,
+     "range": 35,
+     "reload": 0.6,
+     "speed": 120,
+     "kind": "direct",
+     "spread": 0.9,
+     "targets": [
+      "air"
+     ],
+     "muzzle_bone": "Muzzle"
+    },
+    {
+     "name": "Bomb Pair",
+     "damage": 80,
+     "range": 45,
+     "reload": 7.0,
+     "speed": 0,
+     "kind": "bomb",
+     "damage_type": "Explosive",
+     "radius": 3.75,
+     "salvo": 2,
+     "salvo_delay": 0.2,
+     "targets": [
+      "land"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "gunship",
+   "name": "Hornet",
+   "desc": "Gunship. Hovers and rakes ground units with riot gun bursts, infantry first.",
+   "tier": 2,
+   "hp": 450,
+   "armor": "Air",
+   "cost": {
+    "mass": 420,
+    "energy": 4800,
+    "time": 1600
+   },
+   "size": [
+    1.0,
+    0.6,
+    1.5
+   ],
+   "hit_box": [
+    0.86,
+    0.6,
+    1.6
+   ],
+   "icon": {
+    "shape": "air",
+    "glyphs": [
+     "plus"
+    ]
+   },
+   "model": {
+    "mesh": "models/gunship.glb",
+    "albedo": "models/gunship_albedo.png",
+    "team_mask": "models/gunship_team.png",
+    "scale": 1,
+    "brightness": 1.0,
+    "spin": [
+     {
+      "bone": "Rotor",
+      "axis": [
+       0,
+       1,
+       0
+      ],
+      "speed": 900
+     },
+     {
+      "bone": "TailRotor",
+      "axis": [
+       1,
+       0,
+       0
+      ],
+      "speed": 1800
+     }
+    ]
+   },
+   "portrait": "icons/units/gunship.png",
+   "built_by": "air",
+   "move": {
+    "kind": "hover",
+    "speed": 9,
+    "reverse": 4,
+    "accel": 5,
+    "turn": 120,
+    "altitude": 7
+   },
+   "vision": 30,
+   "stealth": 1,
+   "weapons": [
+    {
+     "name": "Riot Gun",
+     "prefer": "infantry",
+     "damage": 15,
+     "range": 30,
+     "reload": 3.3,
+     "speed": 45,
+     "kind": "direct",
+     "damage_type": "Autocannon",
+     "salvo": 8,
+     "salvo_delay": 0.1,
+     "spread": 1.2,
+     "targets": [
+      "land"
+     ],
+     "muzzle_bone": "Muzzle",
+     "turret": {
+      "yaw_speed": 120,
+      "pitch_speed": 120
+     }
+    }
+   ]
+  },
+  {
+   "id": "dove",
+   "name": "Dove",
+   "desc": "Suicide drone. Cheap, slow and fragile: any anti-air swats it down. Flies at its target and dives into it with a heavy mortar round.",
+   "tier": 2,
+   "hp": 40,
+   "armor": "Air",
+   "cost": {
+    "mass": 70,
+    "energy": 700,
+    "time": 250
+   },
+   "size": [
+    0.5,
+    0.2,
+    0.7
+   ],
+   "hit_box": [
+    0.6,
+    0.6,
+    0.78
+   ],
+   "icon": {
+    "shape": "air",
+    "glyphs": [
+     "chevron"
+    ]
+   },
+   "model": {
+    "mesh": "models/dove.glb",
+    "albedo": "models/dove_albedo.png",
+    "team_mask": "models/dove_team.png",
+    "scale": 1,
+    "brightness": 1.0,
+    "spin": [
+     {
+      "bone": "Prop",
+      "axis": [
+       0,
+       0,
+       1
+      ],
+      "speed": 2000
+     }
+    ]
+   },
+   "portrait": "icons/units/dove.png",
+   "built_by": "air",
+   "move": {
+    "kind": "plane",
+    "speed": 5.5,
+    "turn": 70,
+    "altitude": 6
+   },
+   "vision": 26,
+   "weapons": [
+    {
+     "name": "Mortar Warhead",
+     "damage": 180,
+     "range": 14,
+     "reload": 1.0,
+     "speed": 18,
+     "kind": "missile",
+     "damage_type": "Explosive",
+     "radius": 4.0,
+     "turn_rate": 240,
+     "ammo": 1,
+     "suicide": true,
+     "targets": [
+      "land"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "air_transport",
+   "categories": [
+    "transport"
+   ],
+   "name": "Stork",
+   "desc": "Transport aircraft. Lifts eight land units over cliffs and water (L load, K unload). Unarmed.",
+   "tier": 2,
+   "hp": 520,
+   "armor": "Air",
+   "cost": {
+    "mass": 240,
+    "energy": 3200,
+    "time": 1300
+   },
+   "size": [
+    4.5,
+    1.5,
+    5.5
+   ],
+   "hit_box": [
+    1.86,
+    2.05,
+    5.55
+   ],
+   "icon": {
+    "shape": "air",
+    "glyphs": [
+     "cargo"
+    ]
+   },
+   "model": {
+    "mesh": "models/air_transport.glb",
+    "albedo": "models/air_transport_albedo.png",
+    "team_mask": "models/air_transport_team.png",
+    "scale": 1,
+    "brightness": 1.0,
+    "spin": [
+     {
+      "bone": "Rotor_F",
+      "axis": [
+       0,
+       1,
+       0
+      ],
+      "speed": 600
+     },
+     {
+      "bone": "Rotor_B",
+      "axis": [
+       0,
+       1,
+       0
+      ],
+      "speed": -600
+     }
+    ]
+   },
+   "portrait": "icons/units/air_transport.png",
+   "built_by": "air",
+   "move": {
+    "kind": "hover",
+    "speed": 10,
+    "reverse": 4,
+    "accel": 5,
+    "turn": 110,
+    "altitude": 8
+   },
+   "vision": 26,
+   "stealth": 1,
+   "transport": {
+    "capacity": 8
+   }
+  },
+  {
+   "id": "fast_transport",
+   "categories": [
+    "transport"
+   ],
+   "name": "Swift",
+   "desc": "Fast transport plane for airdrops: twice as fast as the Stork and never stops. Unload (K) over a spot or a dragged circle: it flies straight through and the cargo falls spread over it, landing 2-3 s later (a dragged circle also sends infantry into free buildings). Carries eight land units like the Stork (L load: it scoops up units it flies over). Stealth 1: only T2+ radar finds it. Unarmed.",
+   "tier": 3,
+   "hp": 600,
+   "armor": "Air",
+   "cost": {
+    "mass": 380,
+    "energy": 7000,
+    "time": 1600
+   },
+   "size": [
+    4.5,
+    2.1,
+    5.0
+   ],
+   "hit_box": [
+    4.5,
+    2.1,
+    5.0
+   ],
+   "icon": {
+    "shape": "air",
+    "glyphs": [
+     "cargo",
+     "bar"
+    ]
+   },
+   "model": {
+    "mesh": "models/fast_transport.glb",
+    "albedo": "models/fast_transport_albedo.png",
+    "team_mask": "models/fast_transport_team.png",
+    "scale": 1,
+    "brightness": 1.0,
+    "spin": [
+     {
+      "bone": "Prop_L",
+      "axis": [
+       0,
+       0,
+       1
+      ],
+      "speed": 1500
+     },
+     {
+      "bone": "Prop_R",
+      "axis": [
+       0,
+       0,
+       1
+      ],
+      "speed": -1500
+     }
+    ]
+   },
+   "portrait": "icons/units/fast_transport.png",
+   "built_by": "air",
+   "move": {
+    "kind": "plane",
+    "speed": 20,
+    "reverse": 0,
+    "accel": 11,
+    "turn": 70,
+    "altitude": 9
+   },
+   "vision": 28,
+   "stealth": 1,
+   "transport": {
+    "capacity": 8
+   }
+  },
+  {
+   "id": "delivery_boy",
+   "categories": [
+    "armored"
+   ],
+   "name": "Delivery Boy",
+   "desc": "Prototype heavy bomber. One enormous bomb, armored airframe.",
+   "tier": 3,
+   "hp": 1000,
+   "armor": "MediumTank",
+   "cost": {
+    "mass": 2500,
+    "energy": 60000,
+    "time": 6500
+   },
+   "size": [
+    5.75,
+    1.0,
+    3.25
+   ],
+   "hit_box": [
+    5.8,
+    1.0,
+    3.25
+   ],
+   "icon": {
+    "shape": "air",
+    "glyphs": [
+     "dot",
+     "bar"
+    ]
+   },
+   "model": {
+    "mesh": "models/delivery_boy.glb",
+    "albedo": "models/delivery_boy_albedo.png",
+    "team_mask": "models/delivery_boy_team.png",
+    "normal": "models/delivery_boy_normal.png",
+    "scale": 0.0875
+   },
+   "portrait": "icons/units/delivery_boy.png",
+   "built_by": "air",
+   "move": {
+    "kind": "plane",
+    "speed": 11,
+    "turn": 40,
+    "altitude": 14
+   },
+   "vision": 16,
+   "stealth": 2,
+   "radar": 60,
+   "eco": {
+    "upkeep": 75
+   },
+   "weapons": [
+    {
+     "name": "Heavy Bomb",
+     "damage": 1200,
+     "range": 40,
+     "reload": 20.0,
+     "speed": 0,
+     "kind": "bomb",
+     "damage_type": "Explosive",
+     "radius": 11.25,
+     "targets": [
+      "land"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cruise_missile",
+   "cargo": 0,
+   "wreck": false,
+   "categories": [
+    "missile"
+   ],
+   "stealth": 1,
+   "name": "Trembita",
+   "desc": "Cruise missile: like a suicide drone, but much faster, with a far heavier warhead and a longer strike reach. Not affected by jammers. Very expensive.",
+   "tier": 3,
+   "hp": 120,
+   "armor": "Air",
+   "cost": {
+    "mass": 1200,
+    "energy": 12000,
+    "time": 3000
+   },
+   "size": [
+    0.6,
+    0.4,
+    2.0
+   ],
+   "hit_box": [
+    0.9,
+    0.6,
+    2.4
+   ],
+   "icon": {
+    "shape": "air",
+    "glyphs": [
+     "chevron",
+     "bar"
+    ]
+   },
+   "model": {
+    "mesh": "models/cruise_missile.glb",
+    "albedo": "models/cruise_missile_albedo.png",
+    "team_mask": "models/cruise_missile_team.png",
+    "scale": 0.7,
+    "brightness": 1.0
+   },
+   "portrait": "icons/units/cruise_missile.png",
+   "built_by": "air",
+   "move": {
+    "kind": "plane",
+    "speed": 24,
+    "turn": 60,
+    "altitude": 10
+   },
+   "vision": 24,
+   "weapons": [
+    {
+     "name": "Cruise Warhead",
+     "damage": 2200,
+     "range": 30,
+     "reload": 1.0,
+     "speed": 45,
+     "kind": "missile",
+     "damage_type": "Explosive",
+     "radius": 8.0,
+     "turn_rate": 240,
+     "ammo": 1,
+     "suicide": true,
+     "targets": [
+      "land"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "pump",
+   "name": "Mass Pump",
+   "desc": "Extracts mass from a deposit. Rises through levels by itself as the energy allows.",
+   "tier": 1,
+   "hp": 600,
+   "armor": "Structure",
+   "cost": {
+    "mass": 30,
+    "energy": 250,
+    "time": 60
+   },
+   "size": [
+    2.0,
+    1.4,
+    2.0
+   ],
+   "hit_box": [
+    1.9,
+    1.22,
+    1.9
+   ],
+   "icon": {
+    "shape": "structure",
+    "glyphs": [
+     "mass"
+    ]
+   },
+   "model": {
+    "mesh": "models/pump.glb",
+    "albedo": "models/pump_albedo.png",
+    "team_mask": "models/pump_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "portrait": "icons/units/pump.png",
+   "footprint": 1,
+   "built_by": "structure",
+   "eco": {
+    "mass": 1,
+    "upkeep": 5,
+    "ladder": true
+   },
+   "needs_deposit": true,
+   "build": {
+    "rate": 10,
+    "range": 0,
+    "categories": [],
+    "tier": 1
+   }
+  },
+  {
+   "id": "windmill",
+   "name": "Windmill",
+   "desc": "Cheap power: +20 energy.",
+   "tier": 1,
+   "hp": 600,
+   "armor": "Structure",
+   "cost": {
+    "mass": 75,
+    "energy": 750,
+    "time": 125
+   },
+   "size": [
+    6.0,
+    9.5,
+    6.0
+   ],
+   "hit_box": [
+    5.65,
+    9.7,
+    2.55
+   ],
+   "icon": {
+    "shape": "structure",
+    "glyphs": [
+     "bolt"
+    ]
+   },
+   "model": {
+    "mesh": "models/windmill.glb",
+    "albedo": "models/windmill_albedo.png",
+    "team_mask": "models/windmill_team.png",
+    "normal": "models/windmill_normal.png",
+    "scale": 0.1,
+    "spin": [
+     {
+      "bone": "RotorBone",
+      "axis": [
+       0,
+       0,
+       1
+      ],
+      "speed": 140
+     }
+    ]
+   },
+   "portrait": "icons/units/windmill.png",
+   "footprint": 3,
+   "built_by": "structure",
+   "eco": {
+    "energy": 20
+   }
+  },
+  {
+   "id": "power_plant",
+   "name": "Power Plant",
+   "desc": "Reliable power: +120 energy. Explodes when destroyed.",
+   "tier": 2,
+   "hp": 1600,
+   "armor": "Structure",
+   "cost": {
+    "mass": 300,
+    "energy": 2400,
+    "time": 700
+   },
+   "size": [
+    6.0,
+    1.7,
+    6.0
+   ],
+   "hit_box": [
+    5.24,
+    3.12,
+    6.0
+   ],
+   "icon": {
+    "shape": "structure",
+    "glyphs": [
+     "bolt"
+    ]
+   },
+   "model": {
+    "mesh": "models/power_plant.glb",
+    "albedo": "models/power_plant_albedo.png",
+    "team_mask": "models/power_plant_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "portrait": "icons/units/power_plant.png",
+   "footprint": 3,
+   "built_by": "structure",
+   "eco": {
+    "energy": 120
+   },
+   "death": {
+    "damage": 250,
+    "radius": 6.25
+   }
+  },
+  {
+   "id": "solar",
+   "name": "Solar Field",
+   "desc": "Massive power: +400 energy.",
+   "tier": 3,
+   "hp": 1200,
+   "armor": "Structure",
+   "cost": {
+    "mass": 800,
+    "energy": 6000,
+    "time": 1800
+   },
+   "size": [
+    12.0,
+    1.5,
+    12.0
+   ],
+   "hit_box": [
+    11.6,
+    1.4,
+    10.45
+   ],
+   "icon": {
+    "shape": "structure",
+    "glyphs": [
+     "bolt"
+    ]
+   },
+   "model": {
+    "mesh": "models/solar.glb",
+    "albedo": "models/solar_albedo.png",
+    "team_mask": "models/solar_team.png",
+    "normal": "models/solar_normal.png",
+    "scale": 0.2
+   },
+   "portrait": "icons/units/solar.png",
+   "footprint": 6,
+   "built_by": "structure",
+   "eco": {
+    "energy": 400
+   }
+  },
+  {
+   "id": "energy_storage",
+   "name": "Energy Storage",
+   "desc": "Stores 5000 energy. Explodes violently.",
+   "tier": 1,
+   "hp": 500,
+   "armor": "Structure",
+   "cost": {
+    "mass": 250,
+    "energy": 1200,
+    "time": 200
+   },
+   "size": [
+    2.0,
+    1.6,
+    2.0
+   ],
+   "hit_box": [
+    1.8,
+    1.46,
+    1.8
+   ],
+   "icon": {
+    "shape": "structure",
+    "glyphs": [
+     "store",
+     "bolt"
+    ],
+    "no_tier": true
+   },
+   "model": {
+    "mesh": "models/energy_storage.glb",
+    "albedo": "models/energy_storage_albedo.png",
+    "team_mask": "models/energy_storage_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "portrait": "icons/units/energy_storage.png",
+   "footprint": 1,
+   "built_by": "structure",
+   "eco": {
+    "store_energy": 5000
+   },
+   "death": {
+    "damage": 600,
+    "radius": 6.25
+   }
+  },
+  {
+   "id": "mass_storage",
+   "name": "Mass Storage",
+   "desc": "Stores 500 mass.",
+   "tier": 1,
+   "hp": 1600,
+   "armor": "Structure",
+   "cost": {
+    "mass": 200,
+    "energy": 1500,
+    "time": 250
+   },
+   "size": [
+    2.0,
+    1.0,
+    2.0
+   ],
+   "hit_box": [
+    1.63,
+    1.06,
+    1.5
+   ],
+   "icon": {
+    "shape": "structure",
+    "glyphs": [
+     "store",
+     "mass"
+    ],
+    "no_tier": true
+   },
+   "model": {
+    "mesh": "models/mass_storage.glb",
+    "albedo": "models/mass_storage_albedo.png",
+    "team_mask": "models/mass_storage_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "portrait": "icons/units/mass_storage.png",
+   "footprint": 1,
+   "built_by": "structure",
+   "eco": {
+    "store_mass": 500
+   }
+  },
+  {
+   "id": "land_factory",
+   "name": "Land Factory",
+   "desc": "Builds tier 1 land units. Upgrade (U) for higher tiers.",
+   "tier": 1,
+   "hp": 2500,
+   "armor": "Structure",
+   "cost": {
+    "mass": 240,
+    "energy": 2100,
+    "time": 300
+   },
+   "size": [
+    8.0,
+    3.5,
+    8.0
+   ],
+   "hit_box": [
+    7.64,
+    4.0,
+    7.64
+   ],
+   "icon": {
+    "shape": "factory",
+    "glyphs": [
+     "land"
+    ]
+   },
+   "model": {
+    "mesh": "models/land_factory.glb",
+    "albedo": "models/land_factory_albedo.png",
+    "team_mask": "models/land_factory_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "portrait": "icons/units/land_factory.png",
+   "footprint": 4,
+   "built_by": "structure",
+   "vision": 20,
+   "eco": {
+    "store_mass": 80
+   },
+   "build": {
+    "rate": 20,
+    "range": 0,
+    "categories": [
+     "land"
+    ],
+    "tier": 1
+   },
+   "upgrade": "land_factory2"
+  },
+  {
+   "id": "land_factory2",
+   "name": "Land Factory Mk2",
+   "desc": "Builds tier 1-2 land units. Right-click sets the rally point.",
+   "tier": 2,
+   "hp": 4000,
+   "armor": "Structure",
+   "cost": {
+    "mass": 800,
+    "energy": 7200,
+    "time": 1600
+   },
+   "size": [
+    8.0,
+    3.5,
+    8.0
+   ],
+   "hit_box": [
+    8.0,
+    3.6,
+    7.64
+   ],
+   "icon": {
+    "shape": "factory",
+    "glyphs": [
+     "land"
+    ]
+   },
+   "model": {
+    "mesh": "models/land_factory2.glb",
+    "albedo": "models/land_factory2_albedo.png",
+    "team_mask": "models/land_factory2_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "portrait": "icons/units/land_factory2.png",
+   "footprint": 4,
+   "built_by": "structure",
+   "vision": 20,
+   "eco": {
+    "store_mass": 160
+   },
+   "build": {
+    "rate": 40,
+    "range": 0,
+    "categories": [
+     "land"
+    ],
+    "tier": 2
+   },
+   "upgrade": "land_factory3"
+  },
+  {
+   "id": "naval_factory",
+   "name": "Naval Yard",
+   "desc": "Builds tier 2 warships. Goes on a shore, half on land and half over deep water, however steep the bank. Expensive.",
+   "tier": 2,
+   "hp": 5000,
+   "armor": "Structure",
+   "cost": {
+    "mass": 1600,
+    "energy": 14000,
+    "time": 2600
+   },
+   "size": [
+    12.0,
+    5.3,
+    12.0
+   ],
+   "hit_box": [
+    12.0,
+    5.3,
+    12.0
+   ],
+   "icon": {
+    "shape": "factory",
+    "glyphs": [
+     "ship"
+    ]
+   },
+   "model": {
+    "mesh": "models/naval_factory.glb",
+    "albedo": "models/naval_factory_albedo.png",
+    "team_mask": "models/naval_factory_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "portrait": "icons/units/naval_factory.png",
+   "footprint": 6,
+   "shore": true,
+   "built_by": "structure",
+   "vision": 22,
+   "eco": {
+    "store_mass": 160
+   },
+   "build": {
+    "rate": 40,
+    "range": 0,
+    "categories": [
+     "naval"
+    ],
+    "tier": 2
+   }
+  },
+  {
+   "id": "land_factory3",
+   "name": "Land Factory Mk3",
+   "desc": "Builds tier 1-3 land units. Right-click sets the rally point.",
+   "tier": 3,
+   "hp": 6000,
+   "armor": "Structure",
+   "cost": {
+    "mass": 2000,
+    "energy": 18000,
+    "time": 4000
+   },
+   "size": [
+    8.0,
+    3.5,
+    8.0
+   ],
+   "hit_box": [
+    8.0,
+    4.2,
+    7.84
+   ],
+   "icon": {
+    "shape": "factory",
+    "glyphs": [
+     "land"
+    ]
+   },
+   "model": {
+    "mesh": "models/land_factory3.glb",
+    "albedo": "models/land_factory3_albedo.png",
+    "team_mask": "models/land_factory3_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "portrait": "icons/units/land_factory3.png",
+   "footprint": 4,
+   "built_by": "structure",
+   "vision": 20,
+   "eco": {
+    "store_mass": 240
+   },
+   "build": {
+    "rate": 60,
+    "range": 0,
+    "categories": [
+     "land"
+    ],
+    "tier": 3
+   }
+  },
+  {
+   "id": "air_factory",
+   "name": "Air Factory",
+   "desc": "Builds tier 1 air units. Upgrade (U) for higher tiers.",
+   "tier": 1,
+   "hp": 2500,
+   "armor": "Structure",
+   "cost": {
+    "mass": 210,
+    "energy": 2400,
+    "time": 300
+   },
+   "size": [
+    8.0,
+    3.5,
+    8.0
+   ],
+   "hit_box": [
+    7.74,
+    3.27,
+    7.4
+   ],
+   "icon": {
+    "shape": "factory",
+    "glyphs": [
+     "tri"
+    ]
+   },
+   "model": {
+    "mesh": "models/air_factory.glb",
+    "albedo": "models/air_factory_albedo.png",
+    "team_mask": "models/air_factory_team.png",
+    "scale": 1,
+    "brightness": 1.0,
+    "spin": [
+     {
+      "bone": "Radar",
+      "axis": [
+       0,
+       1,
+       0
+      ],
+      "speed": 90
+     }
+    ]
+   },
+   "portrait": "icons/units/air_factory.png",
+   "footprint": 4,
+   "built_by": "structure",
+   "vision": 20,
+   "eco": {
+    "store_mass": 80
+   },
+   "build": {
+    "rate": 20,
+    "range": 0,
+    "categories": [
+     "air"
+    ],
+    "tier": 1
+   },
+   "upgrade": "air_factory2"
+  },
+  {
+   "id": "air_factory2",
+   "name": "Air Factory Mk2",
+   "desc": "Builds tier 1-2 air units. Right-click sets the rally point.",
+   "tier": 2,
+   "hp": 4000,
+   "armor": "Structure",
+   "cost": {
+    "mass": 630,
+    "energy": 11700,
+    "time": 1800
+   },
+   "size": [
+    8.0,
+    3.5,
+    8.0
+   ],
+   "hit_box": [
+    7.62,
+    4.07,
+    7.8
+   ],
+   "icon": {
+    "shape": "factory",
+    "glyphs": [
+     "tri"
+    ]
+   },
+   "model": {
+    "mesh": "models/air_factory2.glb",
+    "albedo": "models/air_factory2_albedo.png",
+    "team_mask": "models/air_factory2_team.png",
+    "scale": 1,
+    "brightness": 1.0,
+    "spin": [
+     {
+      "bone": "Radar",
+      "axis": [
+       0,
+       1,
+       0
+      ],
+      "speed": 90
+     }
+    ]
+   },
+   "portrait": "icons/units/air_factory2.png",
+   "footprint": 4,
+   "built_by": "structure",
+   "vision": 20,
+   "eco": {
+    "store_mass": 160
+   },
+   "build": {
+    "rate": 40,
+    "range": 0,
+    "categories": [
+     "air"
+    ],
+    "tier": 2
+   },
+   "upgrade": "air_factory3"
+  },
+  {
+   "id": "air_factory3",
+   "name": "Air Factory Mk3",
+   "desc": "Builds tier 1-3 air units. Right-click sets the rally point.",
+   "tier": 3,
+   "hp": 6000,
+   "armor": "Structure",
+   "cost": {
+    "mass": 1800,
+    "energy": 24000,
+    "time": 4200
+   },
+   "size": [
+    8.0,
+    3.5,
+    8.0
+   ],
+   "hit_box": [
+    8.0,
+    5.25,
+    7.8
+   ],
+   "icon": {
+    "shape": "factory",
+    "glyphs": [
+     "tri"
+    ]
+   },
+   "model": {
+    "mesh": "models/air_factory3.glb",
+    "albedo": "models/air_factory3_albedo.png",
+    "team_mask": "models/air_factory3_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "portrait": "icons/units/air_factory3.png",
+   "footprint": 4,
+   "built_by": "structure",
+   "vision": 20,
+   "eco": {
+    "store_mass": 240
+   },
+   "build": {
+    "rate": 60,
+    "range": 0,
+    "categories": [
+     "air"
+    ],
+    "tier": 3
+   }
+  },
+  {
+   "id": "hmg_turret",
+   "name": "HMG Turret",
+   "desc": "Point defense. Shreds bots and scouts, bounces off armor.",
+   "tier": 1,
+   "hp": 1300,
+   "armor": "Structure",
+   "cost": {
+    "mass": 250,
+    "energy": 2000,
+    "time": 250
+   },
+   "size": [
+    4.0,
+    1.25,
+    4.0
+   ],
+   "hit_box": [
+    2.7,
+    0.8,
+    2.7
+   ],
+   "icon": {
+    "shape": "structure",
+    "glyphs": [
+     "plus"
+    ]
+   },
+   "model": {
+    "mesh": "models/hmg_turret.glb",
+    "albedo": "models/hmg_turret_albedo.png",
+    "team_mask": "models/hmg_turret_team.png",
+    "normal": "models/hmg_turret_normal.png",
+    "scale": 0.3875
+   },
+   "portrait": "icons/units/hmg_turret.png",
+   "footprint": 2,
+   "built_by": "structure",
+   "vision": 26,
+   "weapons": [
+    {
+     "name": "Heavy Machine Gun",
+     "prefer": "infantry",
+     "damage": 3,
+     "damage_type": "SmallArms",
+     "range": 60,
+     "reload": 0.4,
+     "speed": 75,
+     "kind": "direct",
+     "salvo": 3,
+     "salvo_delay": 0.05,
+     "spread": 0.5,
+     "turret": {
+      "yaw_speed": 90,
+      "pitch_speed": 60,
+      "yaw_bone": "Turret",
+      "pitch_bone": "Turret_Barrel",
+      "muzzle_bone": "Turret_Muzzle"
+     }
+    }
+   ]
+  },
+  {
+   "id": "gauss_turret",
+   "categories": [
+    "artillery"
+   ],
+   "name": "Pike-G Gauss Turret",
+   "desc": "Anti-armor emplacement. High-arc fire, range 30-105, very slow traverse.",
+   "tier": 1,
+   "hp": 1300,
+   "armor": "Structure",
+   "cost": {
+    "mass": 450,
+    "energy": 2000,
+    "time": 500
+   },
+   "size": [
+    4.0,
+    1.25,
+    4.0
+   ],
+   "hit_box": [
+    2.7,
+    0.55,
+    2.7
+   ],
+   "icon": {
+    "shape": "structure",
+    "glyphs": [
+     "plus",
+     "bar"
+    ]
+   },
+   "model": {
+    "mesh": "models/gauss_turret.glb",
+    "albedo": "models/gauss_turret_albedo.png",
+    "team_mask": "models/gauss_turret_team.png",
+    "normal": "models/gauss_turret_normal.png",
+    "scale": 0.3875
+   },
+   "portrait": "icons/units/gauss_turret.png",
+   "footprint": 2,
+   "built_by": "structure",
+   "vision": 26,
+   "weapons": [
+    {
+     "name": "Gauss Mortar",
+     "damage": 50,
+     "range": 105,
+     "reload": 2.0,
+     "speed": 50,
+     "kind": "high_arc",
+     "damage_type": "AP",
+     "radius": 2.5,
+     "min_range": 30,
+     "spread": 0.5,
+     "aim_time": 0.5,
+     "turret": {
+      "yaw_speed": 10,
+      "pitch_speed": 50,
+      "yaw_bone": "Turret",
+      "pitch_bone": "Turret_Barrel",
+      "muzzle_bone": "Turret_Muzzle"
+     }
+    }
+   ]
+  },
+  {
+   "id": "crony_emplacement",
+   "name": "Crony Gun Emplacement",
+   "desc": "Crony M1 turret on a concrete platform. Main battle tank gun, 200 damage at range 80, slow traverse; no machine gun.",
+   "tier": 1,
+   "hp": 750,
+   "armor": "Structure",
+   "cost": {
+    "mass": 500,
+    "energy": 1500,
+    "time": 600
+   },
+   "size": [
+    3.2,
+    1.4,
+    3.2
+   ],
+   "hit_box": [
+    2.9,
+    1.3,
+    2.9
+   ],
+   "icon": {
+    "shape": "structure",
+    "glyphs": [
+     "plus",
+     "frame"
+    ]
+   },
+   "model": {
+    "mesh": "models/crony_emplacement.glb",
+    "albedo": "models/crony_emplacement_albedo.png",
+    "team_mask": "models/crony_emplacement_team.png",
+    "normal": "models/crony_emplacement_normal.png",
+    "scale": 0.175
+   },
+   "portrait": "icons/units/crony.png",
+   "footprint": 2,
+   "built_by": "structure",
+   "vision": 30,
+   "weapons": [
+    {
+     "name": "Gauss Cannon",
+     "prefer": "armored",
+     "damage": 200,
+     "range": 80,
+     "reload": 3.5,
+     "speed": 60,
+     "kind": "direct",
+     "damage_type": "AP",
+     "radius": 1.25,
+     "spread": 0.25,
+     "aim_time": 0.8,
+     "turret": {
+      "yaw_speed": 22,
+      "pitch_speed": 60,
+      "yaw_bone": "Turret",
+      "pitch_bone": "Turret_Barrel",
+      "muzzle_bone": "Turret_Muzzle"
+     }
+    }
+   ]
+  },
+  {
+   "id": "aa_turret",
+   "categories": [
+    "anti_air"
+   ],
+   "name": "Dart Railgun",
+   "desc": "Anti-air turret.",
+   "tier": 1,
+   "hp": 1200,
+   "armor": "Structure",
+   "cost": {
+    "mass": 400,
+    "energy": 4000,
+    "time": 250
+   },
+   "size": [
+    2.0,
+    1.3,
+    2.0
+   ],
+   "hit_box": [
+    1.8,
+    1.22,
+    1.8
+   ],
+   "icon": {
+    "shape": "structure",
+    "glyphs": [
+     "arc"
+    ]
+   },
+   "model": {
+    "mesh": "models/aa_turret.glb",
+    "albedo": "models/aa_turret_albedo.png",
+    "team_mask": "models/aa_turret_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "portrait": "icons/units/aa_turret.png",
+   "footprint": 1,
+   "built_by": "structure",
+   "vision": 24,
+   "weapons": [
+    {
+     "name": "Linked Railgun",
+     "damage": 30,
+     "range": 90,
+     "reload": 0.5,
+     "speed": 150,
+     "kind": "direct",
+     "spread": 0.5,
+     "targets": [
+      "air"
+     ],
+     "turret": {
+      "yaw_speed": 180,
+      "pitch_speed": 180,
+      "yaw_bone": "Turret",
+      "pitch_bone": "Turret_Barrel",
+      "muzzle_bone": "Turret_Muzzle_01"
+     }
+    }
+   ]
+  },
+  {
+   "id": "sam",
+   "categories": [
+    "anti_air"
+   ],
+   "name": "Faust SAM",
+   "desc": "Long-range SAM site. Its own T2 search radar (needs energy; finds stealth 1 aircraft) guides one heavy homing missile at an aircraft, then it reloads for 12 s.",
+   "tier": 2,
+   "hp": 1100,
+   "armor": "Structure",
+   "cost": {
+    "mass": 900,
+    "energy": 9000,
+    "time": 1500
+   },
+   "size": [
+    3.6,
+    3.3,
+    3.6
+   ],
+   "hit_box": [
+    3.4,
+    2.22,
+    3.5
+   ],
+   "icon": {
+    "shape": "structure",
+    "glyphs": [
+     "arc",
+     "chevron"
+    ]
+   },
+   "model": {
+    "mesh": "models/sam.glb",
+    "albedo": "models/sam_albedo.png",
+    "team_mask": "models/sam_team.png",
+    "scale": 1,
+    "brightness": 1.0,
+    "spin": [
+     {
+      "bone": "Radar",
+      "axis": [
+       0,
+       1,
+       0
+      ],
+      "speed": 60
+     }
+    ]
+   },
+   "portrait": "icons/units/sam.png",
+   "footprint": 2,
+   "built_by": "structure",
+   "vision": 24,
+   "radar": 130,
+   "radar2": 130,
+   "eco": {
+    "upkeep": 20
+   },
+   "weapons": [
+    {
+     "name": "SAM Missile",
+     "sound": "missile",
+     "damage": 900,
+     "damage_type": "AP",
+     "range": 150,
+     "reload": 12.0,
+     "speed": 45,
+     "kind": "missile",
+     "turn_rate": 150,
+     "launch_pitch": 85,
+     "aim_time": 1.0,
+     "spread": 0,
+     "targets": [
+      "air"
+     ],
+     "turret": {
+      "yaw_bone": "Turret",
+      "pitch_bone": "Turret_Barrel",
+      "muzzle_bone": "Turret_Muzzle",
+      "yaw_speed": 120,
+      "pitch_speed": 120
+     }
+    }
+   ]
+  },
+  {
+   "id": "aa_turret3",
+   "categories": [
+    "anti_air"
+   ],
+   "name": "Phalanx Railgun Battery",
+   "desc": "Heavy anti-air battery: twin long railguns guided by its own T3 radar (finds stealth 2 aircraft within 120; needs energy).",
+   "tier": 3,
+   "hp": 4000,
+   "armor": "Structure",
+   "cost": {
+    "mass": 1800,
+    "energy": 18000,
+    "time": 2500
+   },
+   "size": [
+    3.2,
+    2.1,
+    3.2
+   ],
+   "hit_box": [
+    3.42,
+    2.85,
+    3.32
+   ],
+   "icon": {
+    "shape": "structure",
+    "glyphs": [
+     "arc",
+     "bar"
+    ]
+   },
+   "model": {
+    "mesh": "models/aa_turret3.glb",
+    "albedo": "models/aa_turret3_albedo.png",
+    "team_mask": "models/aa_turret3_team.png",
+    "scale": 1,
+    "brightness": 1.0,
+    "spin": [
+     {
+      "bone": "Radar",
+      "axis": [
+       0,
+       1,
+       0
+      ],
+      "speed": 120
+     }
+    ]
+   },
+   "portrait": "icons/units/aa_turret3.png",
+   "footprint": 2,
+   "built_by": "structure",
+   "vision": 26,
+   "radar": 160,
+   "radar2": 160,
+   "radar3": 120,
+   "eco": {
+    "upkeep": 60
+   },
+   "weapons": [
+    {
+     "name": "Twin Heavy Railgun",
+     "damage": 70,
+     "range": 125,
+     "reload": 0.6,
+     "speed": 170,
+     "kind": "direct",
+     "salvo": 2,
+     "salvo_delay": 0.1,
+     "spread": 0.4,
+     "targets": [
+      "air"
+     ],
+     "turret": {
+      "yaw_speed": 200,
+      "pitch_speed": 200,
+      "yaw_bone": "Turret",
+      "pitch_bone": "Turret_Barrel",
+      "muzzle_bone": "Turret_Muzzle_01"
+     }
+    }
+   ]
+  },
+  {
+   "id": "radar_tower",
+   "name": "Radar Tower",
+   "desc": "T1 radar: finds unstealthed units within 160. Blocked by terrain - build it on high ground. Needs energy. Upgradeable (U).",
+   "tier": 1,
+   "hp": 300,
+   "armor": "Structure",
+   "cost": {
+    "mass": 80,
+    "energy": 700,
+    "time": 200
+   },
+   "size": [
+    2.0,
+    4.5,
+    2.0
+   ],
+   "hit_box": [
+    1.1,
+    4.95,
+    1.18
+   ],
+   "icon": {
+    "shape": "structure",
+    "glyphs": [
+     "wave"
+    ]
+   },
+   "model": {
+    "mesh": "models/radar_tower.glb",
+    "albedo": "models/radar_tower_albedo.png",
+    "team_mask": "models/radar_tower_team.png",
+    "scale": 1,
+    "brightness": 1.0,
+    "spin": [
+     {
+      "bone": "Radar",
+      "axis": [
+       0,
+       1,
+       0
+      ],
+      "speed": 90
+     }
+    ]
+   },
+   "portrait": "icons/units/radar_tower.png",
+   "footprint": 1,
+   "built_by": "structure",
+   "vision": 20,
+   "radar": 160,
+   "upgrade": "radar_tower2",
+   "build": {
+    "rate": 10,
+    "range": 0,
+    "categories": [],
+    "tier": 1
+   },
+   "eco": {
+    "upkeep": 15
+   }
+  },
+  {
+   "id": "radar_tower2",
+   "name": "Radar Tower Mk2",
+   "desc": "T2 radar: finds unstealthed units within 250 and stealth 1 units (T2 aircraft) within 160. Blocked by terrain. Costly to run. Built by tier 2+ engineers or upgraded from a Radar Tower (U). Its jammer brings down 85 % of enemy drones within 55 after 1.5 s.",
+   "tier": 2,
+   "hp": 700,
+   "armor": "Structure",
+   "cost": {
+    "mass": 320,
+    "energy": 2800,
+    "time": 700
+   },
+   "size": [
+    2.0,
+    6.0,
+    2.0
+   ],
+   "hit_box": [
+    1.49,
+    6.5,
+    1.48
+   ],
+   "icon": {
+    "shape": "structure",
+    "glyphs": [
+     "wave"
+    ]
+   },
+   "model": {
+    "mesh": "models/radar_tower2.glb",
+    "albedo": "models/radar_tower2_albedo.png",
+    "team_mask": "models/radar_tower2_team.png",
+    "scale": 1,
+    "brightness": 1.0,
+    "spin": [
+     {
+      "bone": "Radar",
+      "axis": [
+       0,
+       1,
+       0
+      ],
+      "speed": 70
+     },
+     {
+      "bone": "Radar2",
+      "axis": [
+       0,
+       1,
+       0
+      ],
+      "speed": -110
+     }
+    ]
+   },
+   "portrait": "icons/units/radar_tower2.png",
+   "footprint": 1,
+   "built_by": "structure",
+   "vision": 22,
+   "radar": 250,
+   "radar2": 160,
+   "jammer": {
+    "radius": 55,
+    "time": 1.5,
+    "success": 0.85
+   },
+   "upgrade": "radar_tower3",
+   "build": {
+    "rate": 10,
+    "range": 0,
+    "categories": [],
+    "tier": 2
+   },
+   "eco": {
+    "upkeep": 45
+   }
+  },
+  {
+   "id": "radar_tower3",
+   "name": "Radar Tower Mk3",
+   "desc": "T3 radar: finds unstealthed units within 360, stealth 1 units within 250 and stealth 2 units (T3 aircraft) within 150. Infantry never show on radar. Blocked by terrain. Very costly to run. Built by tier 3 engineers or upgraded from a Radar Tower Mk2 (U). Its jammer brings down 90 % of enemy drones within 80 after 0.6 s, and it puts out four false radar echoes that wander around it.",
+   "tier": 3,
+   "hp": 1500,
+   "armor": "Structure",
+   "cost": {
+    "mass": 1280,
+    "energy": 11200,
+    "time": 2000
+   },
+   "size": [
+    2.0,
+    8.0,
+    2.0
+   ],
+   "hit_box": [
+    1.83,
+    8.2,
+    1.88
+   ],
+   "icon": {
+    "shape": "structure",
+    "glyphs": [
+     "wave"
+    ]
+   },
+   "model": {
+    "mesh": "models/radar_tower3.glb",
+    "albedo": "models/radar_tower3_albedo.png",
+    "team_mask": "models/radar_tower3_team.png",
+    "scale": 1,
+    "brightness": 1.0,
+    "spin": [
+     {
+      "bone": "Radar",
+      "axis": [
+       0,
+       1,
+       0
+      ],
+      "speed": 55
+     },
+     {
+      "bone": "Radar2",
+      "axis": [
+       0,
+       1,
+       0
+      ],
+      "speed": -80
+     },
+     {
+      "bone": "Radar3",
+      "axis": [
+       0,
+       1,
+       0
+      ],
+      "speed": 130
+     }
+    ]
+   },
+   "portrait": "icons/units/radar_tower3.png",
+   "footprint": 1,
+   "built_by": "structure",
+   "vision": 24,
+   "radar": 360,
+   "radar2": 250,
+   "radar3": 150,
+   "jammer": {
+    "radius": 80,
+    "time": 0.6,
+    "success": 0.9
+   },
+   "decoys": {
+    "unit": "decoy",
+    "count": 4,
+    "radius": 140,
+    "cooldown": 15
+   },
+   "build": {
+    "rate": 10,
+    "range": 0,
+    "categories": [],
+    "tier": 3
+   },
+   "eco": {
+    "upkeep": 135
+   }
+  },
+  {
+   "id": "decoy",
+   "cargo": 0,
+   "wreck": false,
+   "decoy": true,
+   "name": "Radar Decoy",
+   "desc": "A false radar echo put out by a Radar Tower Mk3. Enemy radar sees a unit; there is nothing there.",
+   "tier": 3,
+   "hp": 1,
+   "armor": "Structure",
+   "cost": {
+    "mass": 1,
+    "energy": 1,
+    "time": 1
+   },
+   "size": [
+    2.0,
+    1.5,
+    3.0
+   ],
+   "icon": {
+    "shape": "land",
+    "glyphs": [
+     "ring",
+     "wave"
+    ]
+   },
+   "model": {
+    "boxes": []
+   },
+   "move": {
+    "kind": "land",
+    "speed": 3.5,
+    "turn": 60
+   }
+  },
+  {
+   "id": "satellite_uplink",
+   "name": "Satellite Uplink",
+   "desc": "Experimental: links up with a reconnaissance satellite. Every enemy unit shows on radar wherever it is (infantry still hide) and everything around enemy commanders is in sight. Enormously expensive to build and run. Built by tier 3 engineers.",
+   "tier": 4,
+   "hp": 9000,
+   "armor": "Structure",
+   "cost": {
+    "mass": 14000,
+    "energy": 160000,
+    "time": 14000
+   },
+   "size": [
+    10.0,
+    7.6,
+    10.0
+   ],
+   "hit_box": [
+    10.0,
+    7.6,
+    10.0
+   ],
+   "icon": {
+    "shape": "structure",
+    "glyphs": [
+     "wave",
+     "ring"
+    ]
+   },
+   "model": {
+    "mesh": "models/satellite_uplink.glb",
+    "albedo": "models/satellite_uplink_albedo.png",
+    "team_mask": "models/satellite_uplink_team.png",
+    "scale": 1,
+    "brightness": 1.0,
+    "spin": [
+     {
+      "bone": "Dish",
+      "axis": [
+       0,
+       1,
+       0
+      ],
+      "speed": 6
+     }
+    ]
+   },
+   "portrait": "icons/units/satellite_uplink.png",
+   "footprint": 5,
+   "built_by": "structure",
+   "vision": 30,
+   "satellite": {
+    "vision": 45
+   },
+   "eco": {
+    "upkeep": 900
+   }
+  },
+  {
+   "id": "eng_station",
+   "name": "Engineering Station",
+   "desc": "Automatically assists every construction, upgrade and repair within its radius.",
+   "tier": 2,
+   "hp": 1000,
+   "armor": "Structure",
+   "cost": {
+    "mass": 350,
+    "energy": 2000,
+    "time": 700
+   },
+   "size": [
+    2.0,
+    2.3,
+    2.0
+   ],
+   "hit_box": [
+    1.8,
+    2.67,
+    1.6
+   ],
+   "icon": {
+    "shape": "structure",
+    "glyphs": [
+     "eng"
+    ]
+   },
+   "model": {
+    "mesh": "models/eng_station.glb",
+    "albedo": "models/eng_station_albedo.png",
+    "team_mask": "models/eng_station_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "portrait": "icons/units/eng_station.png",
+   "footprint": 1,
+   "built_by": "structure",
+   "vision": 15,
+   "build": {
+    "rate": 15,
+    "range": 14,
+    "categories": [],
+    "tier": 2,
+    "station": true
+   }
+  },
+  {
+   "id": "heavy_battery",
+   "categories": [
+    "artillery"
+   ],
+   "name": "Bertha Heavy Battery",
+   "desc": "Fortified 120 mm gun. Range 40-200, big blast, traverses at a crawl.",
+   "tier": 2,
+   "hp": 6000,
+   "armor": "Structure",
+   "cost": {
+    "mass": 2200,
+    "energy": 12000,
+    "time": 2500
+   },
+   "size": [
+    6.0,
+    2.75,
+    6.0
+   ],
+   "hit_box": [
+    4.7,
+    2.65,
+    4.7
+   ],
+   "icon": {
+    "shape": "structure",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/heavy_battery.glb",
+    "albedo": "models/heavy_battery_albedo.png",
+    "team_mask": "models/heavy_battery_team.png",
+    "normal": "models/heavy_battery_normal.png",
+    "scale": 0.5
+   },
+   "portrait": "icons/units/heavy_battery.png",
+   "footprint": 3,
+   "built_by": "structure",
+   "vision": 26,
+   "weapons": [
+    {
+     "name": "120 mm Gun",
+     "prefer": "armored",
+     "damage": 300,
+     "range": 200,
+     "reload": 10.0,
+     "speed": 52,
+     "kind": "high_arc",
+     "damage_type": "Explosive",
+     "radius": 6.25,
+     "min_range": 40,
+     "spread": 0.6,
+     "aim_time": 1.5,
+     "turret": {
+      "yaw_speed": 5,
+      "pitch_speed": 30,
+      "yaw_bone": "Turret",
+      "pitch_bone": "Turret_Barrel",
+      "muzzle_bone": "Turret_Muzzle_01"
+     }
+    }
+   ]
+  },
+  {
+   "id": "sandbags",
+   "name": "Sandbags",
+   "desc": "A stretch of sandbag wall; draw a line of any shape with the right mouse button (or drag a straight one) to build it. Shots from any side that fly through it lose half their damage to it, until it is shot or bombed to pieces. Infantry of every side take cover behind it. Units can cross it.",
+   "tier": 2,
+   "hp": 1000,
+   "armor": "Structure",
+   "cost": {
+    "mass": 8,
+    "energy": 40,
+    "time": 40
+   },
+   "size": [
+    2.0,
+    0.9,
+    2.0
+   ],
+   "hit_box": [
+    2.0,
+    0.9,
+    2.0
+   ],
+   "footprint": 1,
+   "fieldwork": {
+    "cover": 0.5
+   },
+   "wreck": false,
+   "icon": {
+    "shape": "structure",
+    "glyphs": [
+     "bar"
+    ]
+   },
+   "model": {
+    "mesh": "models/sandbags.glb",
+    "albedo": "models/sandbags_albedo.png",
+    "team_mask": "models/sandbags_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "portrait": "icons/units/sandbags.png",
+   "built_by": "fortification",
+   "vision": 0
+  },
+  {
+   "id": "trench",
+   "name": "Trench",
+   "desc": "A piece of trench; draw a line of any shape with the right mouse button (or drag a straight one) to build it. The ground is dug out and stays dug when the trench is destroyed. Infantry standing in it lose only part of every hit and blast to it - the rest goes into the trench, which gives way in time.",
+   "tier": 2,
+   "hp": 400,
+   "armor": "Structure",
+   "cost": {
+    "mass": 5,
+    "energy": 120,
+    "time": 80
+   },
+   "size": [
+    2.0,
+    1.1,
+    2.0
+   ],
+   "hit_box": [
+    2.05,
+    1.05,
+    2.05
+   ],
+   "footprint": 1,
+   "fieldwork": {
+    "cover": 0.6,
+    "dig": 0.8
+   },
+   "wreck": false,
+   "icon": {
+    "shape": "structure",
+    "glyphs": [
+     "frame"
+    ]
+   },
+   "model": {
+    "mesh": "models/trench.glb",
+    "albedo": "models/trench_albedo.png",
+    "team_mask": "models/trench_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "portrait": "icons/units/trench.png",
+   "built_by": "fortification",
+   "vision": 0
+  },
+  {
+   "id": "field_bunker",
+   "name": "Field Bunker",
+   "desc": "Concrete bunker for up to 4 infantry, who fire from it and take only a small share of the hits on it.",
+   "tier": 2,
+   "hp": 2500,
+   "armor": "Structure",
+   "cost": {
+    "mass": 180,
+    "energy": 1500,
+    "time": 500
+   },
+   "size": [
+    4.0,
+    1.9,
+    4.0
+   ],
+   "hit_box": [
+    3.98,
+    2.05,
+    3.98
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 4
+   },
+   "icon": {
+    "shape": "structure",
+    "glyphs": [
+     "cargo"
+    ]
+   },
+   "model": {
+    "mesh": "models/field_bunker.glb",
+    "albedo": "models/field_bunker_albedo.png",
+    "team_mask": "models/field_bunker_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "portrait": "icons/units/field_bunker.png",
+   "built_by": "fortification",
+   "vision": 20
+  },
+  {
+   "id": "watch_tower",
+   "name": "Watch Tower",
+   "desc": "Tall lookout for up to 2 infantry: from its platform they see and use their binoculars 1.6 times as far, over trees and low hills, and fire from up there.",
+   "tier": 2,
+   "hp": 450,
+   "armor": "Structure",
+   "cost": {
+    "mass": 90,
+    "energy": 700,
+    "time": 350
+   },
+   "size": [
+    2.0,
+    7.0,
+    2.0
+   ],
+   "hit_box": [
+    2.0,
+    7.0,
+    2.0
+   ],
+   "footprint": 1,
+   "transport": {
+    "capacity": 2,
+    "vision": 1.6
+   },
+   "icon": {
+    "shape": "structure",
+    "glyphs": [
+     "cargo",
+     "ring"
+    ]
+   },
+   "model": {
+    "mesh": "models/watch_tower.glb",
+    "albedo": "models/watch_tower_albedo.png",
+    "team_mask": "models/watch_tower_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "portrait": "icons/units/watch_tower.png",
+   "built_by": "fortification",
+   "vision": 35
+  },
+  {
+   "id": "at_mine",
+   "name": "AT Mine",
+   "desc": "Anti-tank mine, laid only in circles: click for a small field, drag for a bigger one, mouse wheel for the density. Never on radar and hard to spot; a vehicle driving onto it loses about half a Crony's hit points, an Overtaker nearly all of them. Infantry walk over it. Nothing can be built right next to a mine, so even the densest field leaves room for a careful tank. Enemy engineers and scavengers that see it defuse it.",
+   "tier": 2,
+   "hp": 80,
+   "armor": "Structure",
+   "cost": {
+    "mass": 15,
+    "energy": 120,
+    "time": 60
+   },
+   "size": [
+    0.9,
+    0.2,
+    0.9
+   ],
+   "hit_box": [
+    0.9,
+    0.2,
+    0.9
+   ],
+   "footprint": 1,
+   "stealth": 3,
+   "spot_time": 1,
+   "spot_time_moving": 1,
+   "mine": {
+    "damage": 260,
+    "damage_type": "AP",
+    "targets": "vehicles",
+    "trigger": 0.8,
+    "radius": 2.5,
+    "splash": 0.25,
+    "clear": 1,
+    "sight": 5,
+    "defuse": 5
+   },
+   "wreck": false,
+   "icon": {
+    "shape": "structure",
+    "glyphs": [
+     "mine"
+    ]
+   },
+   "model": {
+    "mesh": "models/at_mine.glb",
+    "albedo": "models/at_mine_albedo.png",
+    "team_mask": "models/at_mine_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "portrait": "icons/units/at_mine.png",
+   "built_by": "fortification",
+   "vision": 0
+  },
+  {
+   "id": "ap_mine",
+   "name": "AP Mine",
+   "desc": "Anti-personnel mine, laid only in circles: click for a small field, drag for a bigger one, mouse wheel for the density. Never on radar and hard to spot; infantry stepping on it lose about half their hit points, and the blast hurts the men around them. Vehicles drive over it. Enemy engineers and scavengers that see it defuse it.",
+   "tier": 1,
+   "hp": 40,
+   "armor": "Structure",
+   "cost": {
+    "mass": 4,
+    "energy": 30,
+    "time": 25
+   },
+   "size": [
+    0.48,
+    0.16,
+    0.48
+   ],
+   "hit_box": [
+    0.48,
+    0.16,
+    0.48
+   ],
+   "footprint": 1,
+   "stealth": 3,
+   "spot_time": 1,
+   "spot_time_moving": 1,
+   "mine": {
+    "damage": 34,
+    "damage_type": "Explosive",
+    "targets": "infantry",
+    "trigger": 0.5,
+    "radius": 4,
+    "splash": 0.6,
+    "clear": 1,
+    "sight": 4,
+    "defuse": 3
+   },
+   "wreck": false,
+   "icon": {
+    "shape": "structure",
+    "glyphs": [
+     "mine",
+     "bar"
+    ]
+   },
+   "model": {
+    "mesh": "models/ap_mine.glb",
+    "albedo": "models/ap_mine_albedo.png",
+    "team_mask": "models/ap_mine_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "portrait": "icons/units/ap_mine.png",
+   "built_by": "structure",
+   "vision": 0
+  }
+ ]
+}
