@@ -3,6 +3,11 @@
 Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 (`scripts/release.sh` / `scripts/release.ps1` pick it up automatically).
 
+## Unreleased
+
+Death animations
+- Vehicles and ships (not foot soldiers, buildings or aircraft) now die one of several ways, picked by unit class: thrown upside down, tipped onto their side, nosed into the ground, rear blown down, cooked off (shakes, throws its turret and lumps, burns for a long time, ammunition pops again) or blown to bits (low heap, many lumps flung). Their wreck keeps that pose and height. The pose comes from the unit's id, so it is the same on every machine (`Wreck::style`, `sim::death_style`).
+
 ## v0.21.5
 
 Insurgence

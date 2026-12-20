@@ -874,32 +874,79 @@ fn ghost_visuals(
     }
 }
 
-/// A whole wreck's resting orientation: on the ground's slope, collapsed slightly askew.
-fn wreck_rot(map: &MapData, w: &Wreck) -> Quat {
-    Quat::from_rotation_arc(Vec3::Y, map.normal(w.pos.x, w.pos.y)) * yaw_quat(w.yaw) * Quat::from_rotation_z(((w.id % 7) as f32 - 3.0) * 0.04)
+/// A whole wreck's orientation on the ground's slope, before its death pose is applied.
+fn wreck_base_rot(map: &MapData, w: &Wreck) -> Quat {
+    Quat::from_rotation_arc(Vec3::Y, map.normal(w.pos.x, w.pos.y)) * yaw_quat(w.yaw)
 }
 
-/// How far (up or down) a wreck's model must be moved so that none of it hangs in the air and none of
+/// How the wreck's hull lies relative to that: slightly askew, or in its death pose (`Wreck::style`).
+fn style_rot(w: &Wreck) -> Quat {
+    let side = if w.id % 2 == 0 { 1.0 } else { -1.0 };
+    let jitter = |k: u32| ((w.id.wrapping_mul(2654435761).rotate_left(k) >> 9) % 1000) as f32 / 1000.0 - 0.5;
+    match w.style {
+        DEATH_FLIP => Quat::from_rotation_z(std::f32::consts::PI * side) * Quat::from_rotation_x(jitter(3) * 0.15),
+        DEATH_SIDE => Quat::from_rotation_z(side * (1.3 + 0.2 * jitter(5).abs())) * Quat::from_rotation_x(jitter(7) * 0.1),
+        DEATH_NOSE => Quat::from_rotation_x(-0.3 - 0.12 * jitter(9).abs()) * Quat::from_rotation_z(jitter(11) * 0.2),
+        DEATH_REAR => Quat::from_rotation_x(0.28 + 0.12 * jitter(9).abs()) * Quat::from_rotation_z(jitter(11) * 0.2),
+        DEATH_COOKOFF => Quat::from_rotation_z(jitter(13) * 0.2) * Quat::from_rotation_x(jitter(15) * 0.14),
+        DEATH_SHATTER => Quat::from_rotation_y(jitter(17) * 1.2) * Quat::from_rotation_z(jitter(13) * 0.3) * Quat::from_rotation_x(jitter(15) * 0.25),
+        _ => Quat::from_rotation_z(((w.id % 7) as f32 - 3.0) * 0.04),
+    }
+}
+
+/// A whole wreck's resting orientation: on the ground's slope, in its death pose.
+fn wreck_rot(map: &MapData, w: &Wreck) -> Quat {
+    wreck_base_rot(map, w) * style_rot(w)
+}
+
+/// How much of its height a wreck model keeps (`Transform::scale.y`): what a death left standing.
+fn wreck_squash(d: &crate::data::UnitDef, style: u8) -> f32 {
+    if d.is_structure() {
+        return 0.35;
+    }
+    match style {
+        DEATH_FLIP | DEATH_SIDE | DEATH_NOSE | DEATH_REAR => 0.9,
+        DEATH_COOKOFF => 0.7,
+        DEATH_SHATTER => 0.45,
+        _ => 0.8,
+    }
+}
+
+/// How far (up or down) a wreck model must be moved so that none of it hangs in the air and none of
 /// it is buried deeper than a little: `rot` (its slope tilt, askew collapse and, for a ruin, its lean)
 /// turns the model's flat underside, and the ground under each sampled point of the footprint (`half`
 /// = half its width and depth) is compared with where that point of the underside ended up. The
 /// highest point of the underside is put `WRECK_SOAK` into the ground, the rest sinks in as deep as the
 /// terrain's unevenness needs: a leaning ruin settles on its low corner instead of standing on a tip.
-fn ground_shift(map: &MapData, pos: V2, y: f32, rot: Quat, half: Vec2) -> f32 {
+/// A wreck in a death pose (`tall` = the height of its model: it lies on its roof or its side) rests on
+/// the lowest point of the whole box instead.
+fn ground_shift(map: &MapData, pos: V2, y: f32, rot: Quat, half: Vec2, tall: Option<f32>) -> f32 {
     const WRECK_SOAK: f32 = 0.06;
+    if let Some(h) = tall {
+        let mut lowest = f32::MAX;
+        for i in 0..5 {
+            for j in 0..5 {
+                for top in [0.0, h] {
+                    let local = Vec3::new((i as f32 / 2.0 - 1.0) * half.x, top, (j as f32 / 2.0 - 1.0) * half.y);
+                    let o = rot * local;
+                    lowest = lowest.min(y + o.y - map.height(pos.x + o.x, pos.y + o.z));
+                }
+            }
+        }
+        return (-lowest - WRECK_SOAK).clamp(-1.5, 2.5);
+    }
     let mut worst = f32::MIN;
     for i in 0..5 {
         for j in 0..5 {
             let local = Vec3::new((i as f32 / 2.0 - 1.0) * half.x, 0.0, (j as f32 / 2.0 - 1.0) * half.y);
             let o = rot * local;
-            let ground = map.height(pos.x + o.x, pos.y + o.z);
-            worst = worst.max(y + o.y - ground);
+            worst = worst.max(y + o.y - map.height(pos.x + o.x, pos.y + o.z));
         }
     }
     (-worst - WRECK_SOAK).clamp(-1.5, 0.6)
 }
 
-/// A wreck model's resting rotation: slope tilt, askew collapse and (for a ruin) its lean.
+/// A wreck model's resting rotation: slope tilt, death pose and (for a ruin) its lean.
 fn wreck_pose(map: &MapData, w: &Wreck, ruin: bool) -> Quat {
     let r = wreck_rot(map, w);
     if ruin {
@@ -907,6 +954,12 @@ fn wreck_pose(map: &MapData, w: &Wreck, ruin: bool) -> Quat {
     } else {
         r
     }
+}
+
+/// Where a wreck's model sits when at rest (centre height included), for its type and pose.
+fn wreck_rest(map: &MapData, w: &Wreck, d: &crate::data::UnitDef, ruin: bool) -> Vec3 {
+    let tall = (w.style != DEATH_SLUMP && !d.is_structure()).then(|| d.height() * wreck_squash(d, w.style));
+    w.pos.at(w.y + ground_shift(map, w.pos, w.y, wreck_pose(map, w, ruin), wreck_half(d), tall))
 }
 
 /// Half the footprint of a wreck's model (width, depth), in world units.
@@ -919,12 +972,34 @@ fn wreck_half(d: &crate::data::UnitDef) -> Vec2 {
     }
 }
 
+/// A wreck in the middle of its death animation (`dying_wrecks`): the hull is thrown, rolled or shaken
+/// from where the unit stood into its death pose. `t0` is `Time::elapsed_secs` when it began.
+#[derive(Component)]
+struct Dying {
+    t0: f32,
+    dur: f32,
+    from: Vec3,
+}
+
+/// Seconds the death animation of a style takes.
+fn death_secs(style: u8) -> f32 {
+    match style {
+        DEATH_FLIP => 1.3,
+        DEATH_SIDE => 1.0,
+        DEATH_NOSE | DEATH_REAR => 0.7,
+        DEATH_COOKOFF => 1.6,
+        DEATH_SHATTER => 0.5,
+        _ => 0.0,
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn wreck_visuals(
     mut commands: Commands,
     fresh: Query<(Entity, &Wreck), Without<WreckVisual>>,
-    mut placed: Query<(&Wreck, &mut Transform), With<WreckVisual>>,
+    mut placed: Query<(&Wreck, &mut Transform), (With<WreckVisual>, Without<Dying>)>,
     time: Res<Time>,
+    game: Res<Game>,
     defs: Res<Defs>,
     map: Res<MapData>,
     mut cache: ResMut<ModelCache>,
@@ -950,14 +1025,17 @@ fn wreck_visuals(
         } else {
             spawn_model(&mut commands, &mut cache, &defs, w.def, 255, [0.3, 0.28, 0.26], false, Some(mat), &mut meshes, &mut images, &mut materials, &mut umats)
         };
-        // Collapsed and slightly askew.
-        let squash = if ruin { 1.0 } else if d.is_structure() { 0.35 } else { 0.8 };
+        // Collapsed and askew, or in its death pose.
+        let squash = if ruin { 1.0 } else { wreck_squash(d, w.style) };
         let rot = wreck_rot(&map, w);
-        let shift = ground_shift(&map, w.pos, w.y, wreck_pose(&map, w, ruin), wreck_half(d));
-        commands
-            .entity(e)
-            .insert((WreckVisual, Transform::from_translation(w.pos.at(w.y + shift)).with_rotation(rot).with_scale(Vec3::new(1.0, squash, 1.0)), Visibility::Visible))
-            .add_child(root);
+        let rest = wreck_rest(&map, w, d, ruin);
+        let mut ent = commands.entity(e);
+        ent.insert((WreckVisual, Transform::from_translation(rest).with_rotation(rot).with_scale(Vec3::new(1.0, squash, 1.0)), Visibility::Visible)).add_child(root);
+        // Died a moment ago: it is thrown into that pose instead of appearing in it.
+        let secs = death_secs(w.style);
+        if secs > 0.0 && !ruin && game.tick.saturating_sub(w.born) <= 2 {
+            ent.insert((Dying { t0: time.elapsed_secs(), dur: secs, from: w.pos.at(w.y) }, Transform::from_translation(w.pos.at(w.y)).with_rotation(wreck_base_rot(&map, w)).with_scale(Vec3::ONE)));
+        }
     }
     // Blasts shove wrecks about (`sim::systems::push_wrecks`): follow the slide smoothly, jump
     // when a rollback or a jump in a replay moved one far.
@@ -972,13 +1050,51 @@ fn wreck_visuals(
         }
         let dd = defs.get(w.def);
         let ruin = dd.is_structure() && dd.model.mesh.is_some();
-        let want = w.pos.at(w.y + ground_shift(&map, w.pos, w.y, wreck_pose(&map, w, ruin), wreck_half(dd)));
+        let want = wreck_rest(&map, w, dd, ruin);
         let d = t.translation.distance(want);
         if d < 1e-3 {
             continue;
         }
         t.translation = if d > 4.0 { want } else { t.translation.lerp(want, k) };
         t.rotation = wreck_rot(&map, w);
+    }
+}
+
+/// Death animations: the hull of a vehicle or ship that just died flies, rolls, noses over or
+/// shakes into the pose its wreck lies in (`style_rot`), hidden by the explosion's first moments.
+fn dying_wrecks(mut commands: Commands, time: Res<Time>, defs: Res<Defs>, map: Res<MapData>, mut q: Query<(Entity, &Wreck, &Dying, &mut Transform)>) {
+    let now = time.elapsed_secs();
+    for (e, w, dy, mut t) in &mut q {
+        let d = defs.get(w.def);
+        let p = ((now - dy.t0) / dy.dur).clamp(0.0, 1.0);
+        let squash = wreck_squash(d, w.style);
+        let rest = wreck_rest(&map, w, d, false);
+        let (up, end) = (wreck_base_rot(&map, w), wreck_rot(&map, w));
+        let out = 1.0 - (1.0 - p) * (1.0 - p);
+        let arc = 4.0 * p * (1.0 - p);
+        let r = d.radius();
+        // (rotation progress, extra height, height scale, shake)
+        let (spin, lift, sy, shake) = match w.style {
+            DEATH_FLIP => (out, arc * (1.2 + r * 1.5), 1.0 - (1.0 - squash) * p, 0.0),
+            DEATH_SIDE => (out, arc * (0.4 + r * 0.6), 1.0 - (1.0 - squash) * p, 0.0),
+            DEATH_NOSE | DEATH_REAR => (out * out * (3.0 - 2.0 * out), arc * 0.3, 1.0 - (1.0 - squash) * p, 0.0),
+            DEATH_COOKOFF => (p * p * (3.0 - 2.0 * p), 0.0, 1.0 - (1.0 - squash) * p, (1.0 - p) * 0.05),
+            _ => (out, arc * 0.5, 1.0 - (1.0 - squash) * out, 0.0),
+        };
+        let mut rot = up.slerp(end, spin);
+        if shake > 0.0 {
+            let a = now * 47.0;
+            rot *= Quat::from_euler(EulerRot::XYZ, a.sin() * shake, 0.0, (a * 1.3).cos() * shake);
+        }
+        t.rotation = rot;
+        t.translation = dy.from.lerp(rest, out) + Vec3::Y * lift;
+        t.scale = Vec3::new(1.0, sy, 1.0);
+        if p >= 1.0 {
+            t.translation = rest;
+            t.rotation = end;
+            t.scale = Vec3::new(1.0, squash, 1.0);
+            commands.entity(e).remove::<Dying>();
+        }
     }
 }
 
@@ -1079,8 +1195,8 @@ impl Plugin for ViewPlugin {
             // (LR_PROFILE=1, --bench). Inner tuples need their own chain().
             (
                 (vmark::<0>, tick_sync, vmark::<1>, terrain::terrain_sync, vmark::<2>, terrain::map_edge_sync, vmark::<3>, flora::flora_sync, flora::lod_gate, grass::grass_sync, model_detail_sync, models::model_lod_swap, gloss_sync, vmark::<4>, intel::update_intel, vmark::<5>, unit_visuals, wear_sync, foundation_fit, vmark::<6>).chain(),
-                (wreck_visuals, vmark::<7>, ghost_visuals, vmark::<8>, debris::debris_visuals, debris::mound_visuals, vmark::<9>, unit_transforms, vmark::<10>, drive_anims, vmark::<11>, animate_parts, vmark::<12>).chain(),
-                (fx::projectile_visuals, vmark::<13>, rubble::spawn_chips, fx::spawn_fx, vmark::<14>, fx::update_fx, smoke::update_billows, rubble::update_chips, vmark::<15>, light_follow, blur_sync, vmark::<16>).chain(),
+                (wreck_visuals, dying_wrecks, vmark::<7>, ghost_visuals, vmark::<8>, debris::debris_visuals, debris::mound_visuals, vmark::<9>, unit_transforms, vmark::<10>, drive_anims, vmark::<11>, animate_parts, vmark::<12>).chain(),
+                (fx::projectile_visuals, vmark::<13>, rubble::spawn_chips, fx::spawn_fx, fx::wreck_burn, vmark::<14>, fx::update_fx, smoke::update_billows, rubble::update_chips, vmark::<15>, light_follow, blur_sync, vmark::<16>).chain(),
                 (weather::lay_tracks, weather::weather_sync).chain(),
             )
                 .chain()

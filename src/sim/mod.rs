@@ -390,6 +390,47 @@ pub struct Wreck {
     /// or sight (`sight_block`) wherever it ends up - the mound itself does, and never moves.
     #[serde(default)]
     pub heap: bool,
+    /// How the unit died (`DEATH_*`, `death_style`): the pose its wreck lies in and how it burns. 0 = slumped.
+    #[serde(default)]
+    pub style: u8,
+    /// Game tick the unit died on (the view plays its death animation while the wreck is young).
+    #[serde(default)]
+    pub born: u32,
+}
+
+// **Death styles** (`death_style`, chosen from the unit's id: nothing random, nothing in the hash but
+// `Wreck::style`/`born`): every vehicle and ship (not foot soldiers, buildings or aircraft, which leave
+// no wreck) dies one of a few ways, picked by unit class. The sim only decides the style and drops
+// the pieces it flings (`systems::deaths`: cook-off throws the turret and bits, shatter many lumps);
+// the view throws the hull about (`view::wreck_visuals`: flips, tips on its side, noses over, rears up),
+// burns it (`view::fx::wreck_burn`) and leaves the wreck lying in that pose.
+pub const DEATH_SLUMP: u8 = 0;
+/// Thrown clear and landing upside down.
+pub const DEATH_FLIP: u8 = 1;
+/// Tipped over onto its side.
+pub const DEATH_SIDE: u8 = 2;
+/// Nose driven into the ground.
+pub const DEATH_NOSE: u8 = 3;
+/// Rear blown down, nose up.
+pub const DEATH_REAR: u8 = 4;
+/// Ammunition cooks off: shakes, throws its turret and burns for a long time.
+pub const DEATH_COOKOFF: u8 = 5;
+/// Blown to bits: low heap of metal, lumps flung all round.
+pub const DEATH_SHATTER: u8 = 6;
+
+/// How a unit dies: one of the styles its class allows, by its id. Entries repeat to weigh them.
+pub fn death_style(d: &crate::data::UnitDef, id: u32) -> u8 {
+    if d.is_structure() || d.is_air() || d.is_infantry() {
+        return DEATH_SLUMP;
+    }
+    let table: &[u8] = if d.is_naval() {
+        &[DEATH_SLUMP, DEATH_SIDE, DEATH_SIDE, DEATH_NOSE, DEATH_REAR, DEATH_COOKOFF, DEATH_SHATTER, DEATH_FLIP]
+    } else if d.is_armored() {
+        &[DEATH_SLUMP, DEATH_SLUMP, DEATH_SIDE, DEATH_NOSE, DEATH_REAR, DEATH_COOKOFF, DEATH_COOKOFF, DEATH_SHATTER, DEATH_FLIP]
+    } else {
+        &[DEATH_SLUMP, DEATH_FLIP, DEATH_FLIP, DEATH_SIDE, DEATH_NOSE, DEATH_REAR, DEATH_COOKOFF, DEATH_SHATTER]
+    };
+    table[(id.wrapping_mul(2654435761) >> 11) as usize % table.len()]
 }
 
 impl Wreck {
