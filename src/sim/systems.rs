@@ -5222,7 +5222,8 @@ fn deaths(
         if reclaimed.contains(&u.id) {
             continue;
         }
-        fx.push(b.pos.at(b.y + d.height() * 0.5), FX_DEATH, d.radius() * 1.6 + 0.6);
+        let style = if uc.is_none() { death_style(d, u.id) } else { DEATH_SLUMP };
+        fx.push_snd(b.pos.at(b.y + d.height() * 0.5), FX_DEATH, d.radius() * 1.6 + 0.6, style);
         if d.is_structure() && uc.is_none() {
             fx.push(b.pos.at(b.y + d.height() * 0.5), FX_COLLAPSE, d.radius() * 1.6 + 0.6);
         }
@@ -5260,9 +5261,23 @@ fn deaths(
                     mass -= burst;
                 }
             }
+            // A vehicle that cooks off or is blown apart flings lumps of itself about (they are reclaimable too).
+            if drops && !d.is_structure() {
+                let (share, n) = match style {
+                    DEATH_COOKOFF => (0.3, 3),
+                    DEATH_SHATTER => (0.55, 6),
+                    _ => (0.0, 0),
+                };
+                let burst = mass * share;
+                let n = ((burst / dr.min_mass.max(0.01)) as u32).min(n);
+                if n > 0 {
+                    new_pieces += drop_debris(&mut commands, &mut game, &mut rng.0, d, u.def, b, burst, n, true);
+                    mass -= burst;
+                }
+            }
             if mass >= 5.0 {
                 let id = game.alloc();
-                spawn_wreck(&mut commands, Wreck { id, def: u.def, mass, pos: b.pos, y: b.y, yaw: b.yaw, revive_at, ..default() });
+                spawn_wreck(&mut commands, Wreck { id, def: u.def, mass, pos: b.pos, y: b.y, yaw: b.yaw, revive_at, style, born: tick, ..default() });
                 new_wrecks += 1;
             }
         }
@@ -5329,7 +5344,7 @@ fn drop_debris(commands: &mut Commands, game: &mut Game, rng: &mut Rng, d: &crat
         let yaw = rng.range(-PI, PI);
         // Bigger for heavier pieces and bigger buildings.
         let piece = (0.2 + 0.1 * m.sqrt() + 0.07 * r).min(2.5);
-        spawn_wreck(commands, Wreck { id, def, mass: m, pos: start, y, yaw, piece, falling: true, vel: Vec3::new(dir.x * out, up, dir.y * out).into(), revive_at: 0, hurt: 0.0, heap: false });
+        spawn_wreck(commands, Wreck { id, def, mass: m, pos: start, y, yaw, piece, falling: true, vel: Vec3::new(dir.x * out, up, dir.y * out).into(), revive_at: 0, hurt: 0.0, heap: false, ..default() });
     }
     n as usize
 }
@@ -5461,7 +5476,7 @@ fn drop_heap(commands: &mut Commands, game: &mut Game, rng: &mut Rng, map: &MapD
         let id = game.alloc();
         let yaw = rng.range(-PI, PI);
         let y = map.h(p) + mound_add(radius, height, p.dist(pos));
-        spawn_wreck(commands, Wreck { id, def, mass: m, pos: p, y, yaw, piece, falling: false, vel: V3::default(), revive_at: 0, hurt: 0.0, heap: true });
+        spawn_wreck(commands, Wreck { id, def, mass: m, pos: p, y, yaw, piece, falling: false, vel: V3::default(), revive_at: 0, hurt: 0.0, heap: true, ..default() });
     }
 }
 
