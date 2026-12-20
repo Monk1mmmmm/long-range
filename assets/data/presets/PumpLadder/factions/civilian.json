@@ -1,0 +1,4081 @@
+{
+ "id": "civilian",
+ "name": "Civilians",
+ "playable": false,
+ "_comment": "Map buildings. Placed in the map editor as neutral (ignored unless attacked on purpose) or hostile (shoots everyone).",
+ "units": [
+  {
+   "id": "house",
+   "name": "House",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 300,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 15,
+    "energy": 75,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    1.88,
+    4.0
+   ],
+   "hit_box": [
+    3.0,
+    2.0,
+    3.0
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/civ_house1.glb",
+    "albedo": "models/civ_house1_albedo.png",
+    "team_mask": "models/civ_house1_team.png",
+    "normal": "models/civ_house1_normal.png",
+    "scale": 0.375
+   },
+   "categories": [
+    "civilian",
+    "residential"
+   ]
+  },
+  {
+   "id": "khata",
+   "name": "Hut",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 150,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 8,
+    "energy": 40,
+    "time": 100
+   },
+   "size": [
+    2.0,
+    1.7,
+    2.0
+   ],
+   "hit_box": [
+    1.6,
+    1.7,
+    1.9
+   ],
+   "footprint": 1,
+   "transport": {
+    "capacity": 2
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/khata.glb",
+    "albedo": "models/khata_albedo.png",
+    "team_mask": "models/khata_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "residential"
+   ]
+  },
+  {
+   "id": "khata_slate",
+   "name": "Village House",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 150,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 8,
+    "energy": 40,
+    "time": 100
+   },
+   "size": [
+    2.0,
+    1.7,
+    2.0
+   ],
+   "hit_box": [
+    1.7,
+    1.7,
+    1.9
+   ],
+   "footprint": 1,
+   "transport": {
+    "capacity": 2
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/khata_slate.glb",
+    "albedo": "models/khata_slate_albedo.png",
+    "team_mask": "models/khata_slate_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "residential"
+   ]
+  },
+  {
+   "id": "cottage",
+   "name": "Cottage",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 200,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 10,
+    "energy": 50,
+    "time": 100
+   },
+   "size": [
+    2.0,
+    1.9,
+    2.0
+   ],
+   "hit_box": [
+    1.8,
+    1.9,
+    2.0
+   ],
+   "footprint": 1,
+   "transport": {
+    "capacity": 2
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/cottage.glb",
+    "albedo": "models/cottage_albedo.png",
+    "team_mask": "models/cottage_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "residential"
+   ]
+  },
+  {
+   "id": "dacha",
+   "name": "Dacha",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 150,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 8,
+    "energy": 40,
+    "time": 100
+   },
+   "size": [
+    2.0,
+    1.6,
+    2.0
+   ],
+   "hit_box": [
+    1.6,
+    1.6,
+    1.9
+   ],
+   "footprint": 1,
+   "transport": {
+    "capacity": 2
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/dacha.glb",
+    "albedo": "models/dacha_albedo.png",
+    "team_mask": "models/dacha_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "residential"
+   ]
+  },
+  {
+   "id": "outbuilding",
+   "name": "Outbuilding",
+   "desc": "Farm outbuilding.",
+   "tier": 0,
+   "hp": 120,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 5,
+    "energy": 25,
+    "time": 100
+   },
+   "size": [
+    2.0,
+    1.4,
+    2.0
+   ],
+   "hit_box": [
+    1.7,
+    1.4,
+    1.9
+   ],
+   "footprint": 1,
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/outbuilding.glb",
+    "albedo": "models/outbuilding_albedo.png",
+    "team_mask": "models/outbuilding_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian"
+   ]
+  },
+  {
+   "id": "farmhouse",
+   "name": "Farmhouse",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 350,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 18,
+    "energy": 90,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    2.5,
+    4.0
+   ],
+   "hit_box": [
+    3.6,
+    2.5,
+    3.6
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 4
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/farmhouse.glb",
+    "albedo": "models/farmhouse_albedo.png",
+    "team_mask": "models/farmhouse_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "residential"
+   ]
+  },
+  {
+   "id": "row_house",
+   "name": "Row House",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 500,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 25,
+    "energy": 125,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    3.38,
+    4.0
+   ],
+   "hit_box": [
+    3.4,
+    3.4,
+    3.4
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "bar"
+    ]
+   },
+   "model": {
+    "mesh": "models/civ_old_house1.glb",
+    "albedo": "models/civ_old_house1_albedo.png",
+    "team_mask": "models/civ_old_house1_team.png",
+    "normal": "models/civ_old_house1_normal.png",
+    "scale": 0.375
+   },
+   "categories": [
+    "civilian",
+    "residential"
+   ]
+  },
+  {
+   "id": "apartment",
+   "name": "Apartment Block",
+   "desc": "Residential high-rise.",
+   "tier": 0,
+   "hp": 1500,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 90,
+    "energy": 450,
+    "time": 100
+   },
+   "size": [
+    8.0,
+    3.76,
+    8.0
+   ],
+   "hit_box": [
+    3.0,
+    3.75,
+    9.0
+   ],
+   "footprint": 4,
+   "transport": {
+    "capacity": 6
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "bar",
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/civ_apartments1.glb",
+    "albedo": "models/civ_apartments1_albedo.png",
+    "team_mask": "models/civ_apartments1_team.png",
+    "normal": "models/civ_apartments1_normal.png",
+    "scale": 0.375
+   },
+   "categories": [
+    "civilian",
+    "residential"
+   ]
+  },
+  {
+   "id": "warehouse",
+   "name": "Warehouse",
+   "desc": "Industrial storage. Leaves plenty of scrap.",
+   "tier": 0,
+   "hp": 2000,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 160,
+    "energy": 800,
+    "time": 100
+   },
+   "size": [
+    12.0,
+    5.0,
+    12.0
+   ],
+   "hit_box": [
+    4.75,
+    5.0,
+    12.0
+   ],
+   "footprint": 6,
+   "transport": {
+    "capacity": 8
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "frame"
+    ]
+   },
+   "model": {
+    "mesh": "models/civ_factory.glb",
+    "albedo": "models/civ_factory_albedo.png",
+    "team_mask": "models/civ_factory_team.png",
+    "normal": "models/civ_factory_normal.png",
+    "scale": 0.5
+   },
+   "categories": [
+    "civilian",
+    "industrial"
+   ]
+  },
+  {
+   "id": "refinery",
+   "name": "Refinery",
+   "desc": "Industrial plant. Burns fiercely when destroyed.",
+   "tier": 0,
+   "hp": 2500,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 220,
+    "energy": 1100,
+    "time": 100
+   },
+   "size": [
+    12.0,
+    9.0,
+    12.0
+   ],
+   "hit_box": [
+    10.2,
+    8.8,
+    9.74
+   ],
+   "footprint": 6,
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "frame",
+     "plus"
+    ]
+   },
+   "model": {
+    "mesh": "models/refinery.glb",
+    "albedo": "models/refinery_albedo.png",
+    "team_mask": "models/refinery_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "industrial"
+   ],
+   "death": {
+    "damage": 500,
+    "radius": 15.0
+   }
+  },
+  {
+   "id": "fuel_tank",
+   "name": "Fuel Tank",
+   "desc": "Industrial. Explodes when hit hard enough.",
+   "tier": 0,
+   "hp": 250,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 20,
+    "energy": 100,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    2.8,
+    4.0
+   ],
+   "hit_box": [
+    3.82,
+    2.8,
+    3.82
+   ],
+   "footprint": 2,
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "ring"
+    ]
+   },
+   "model": {
+    "mesh": "models/fuel_tank.glb",
+    "albedo": "models/fuel_tank_albedo.png",
+    "team_mask": "models/fuel_tank_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "industrial"
+   ],
+   "death": {
+    "damage": 350,
+    "radius": 11.25
+   }
+  },
+  {
+   "id": "pylon",
+   "name": "Power Pylon",
+   "desc": "Infrastructure.",
+   "tier": 0,
+   "hp": 150,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 10,
+    "energy": 50,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    9.0,
+    4.0
+   ],
+   "hit_box": [
+    3.8,
+    8.61,
+    1.92
+   ],
+   "footprint": 2,
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "bolt"
+    ]
+   },
+   "model": {
+    "mesh": "models/pylon.glb",
+    "albedo": "models/pylon_albedo.png",
+    "team_mask": "models/pylon_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "infrastructure"
+   ]
+  },
+  {
+   "id": "comm_tower",
+   "name": "Comm Tower",
+   "desc": "Infrastructure.",
+   "tier": 0,
+   "hp": 400,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 30,
+    "energy": 150,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    12.0,
+    4.0
+   ],
+   "hit_box": [
+    2.2,
+    11.6,
+    3.6
+   ],
+   "footprint": 2,
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "wave"
+    ]
+   },
+   "model": {
+    "mesh": "models/comm_tower.glb",
+    "albedo": "models/comm_tower_albedo.png",
+    "team_mask": "models/comm_tower_team.png",
+    "scale": 1,
+    "brightness": 1.0,
+    "spin": [
+     {
+      "bone": "Radar",
+      "axis": [
+       0,
+       1,
+       0
+      ],
+      "speed": 40
+     }
+    ]
+   },
+   "categories": [
+    "civilian",
+    "infrastructure"
+   ]
+  },
+  {
+   "id": "water_tower",
+   "name": "Water Tower",
+   "desc": "Infrastructure.",
+   "tier": 0,
+   "hp": 350,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 25,
+    "energy": 125,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    7.2,
+    4.0
+   ],
+   "hit_box": [
+    3.05,
+    7.2,
+    3.1
+   ],
+   "footprint": 2,
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "mass"
+    ]
+   },
+   "model": {
+    "mesh": "models/water_tower.glb",
+    "albedo": "models/water_tower_albedo.png",
+    "team_mask": "models/water_tower_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "infrastructure"
+   ]
+  },
+  {
+   "id": "house2",
+   "name": "Modern House 1",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 400,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 20,
+    "energy": 100,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    1.88,
+    4.0
+   ],
+   "hit_box": [
+    3.0,
+    2.0,
+    3.0
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "categories": [
+    "civilian",
+    "residential"
+   ],
+   "model": {
+    "mesh": "models/civ_house2.glb",
+    "albedo": "models/civ_house2_albedo.png",
+    "team_mask": "models/civ_house2_team.png",
+    "normal": "models/civ_house2_normal.png",
+    "scale": 0.375
+   }
+  },
+  {
+   "id": "house3",
+   "name": "Modern House 2",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 400,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 20,
+    "energy": 100,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    1.88,
+    4.0
+   ],
+   "hit_box": [
+    3.0,
+    2.0,
+    3.0
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "categories": [
+    "civilian",
+    "residential"
+   ],
+   "model": {
+    "mesh": "models/civ_house3.glb",
+    "albedo": "models/civ_house3_albedo.png",
+    "team_mask": "models/civ_house3_team.png",
+    "normal": "models/civ_house3_normal.png",
+    "scale": 0.375
+   }
+  },
+  {
+   "id": "house4",
+   "name": "Modern House 3",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 400,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 20,
+    "energy": 100,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    1.88,
+    4.0
+   ],
+   "hit_box": [
+    3.0,
+    2.0,
+    3.0
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "categories": [
+    "civilian",
+    "residential"
+   ],
+   "model": {
+    "mesh": "models/civ_house4.glb",
+    "albedo": "models/civ_house4_albedo.png",
+    "team_mask": "models/civ_house4_team.png",
+    "normal": "models/civ_house4_normal.png",
+    "scale": 0.375
+   }
+  },
+  {
+   "id": "house5",
+   "name": "Modern House 4",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 400,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 20,
+    "energy": 100,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    1.88,
+    4.0
+   ],
+   "hit_box": [
+    3.0,
+    2.0,
+    3.0
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "categories": [
+    "civilian",
+    "residential"
+   ],
+   "model": {
+    "mesh": "models/civ_house5.glb",
+    "albedo": "models/civ_house5_albedo.png",
+    "team_mask": "models/civ_house5_team.png",
+    "normal": "models/civ_house5_normal.png",
+    "scale": 0.375
+   }
+  },
+  {
+   "id": "house6",
+   "name": "Modern House 5",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 400,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 20,
+    "energy": 100,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    1.88,
+    4.0
+   ],
+   "hit_box": [
+    3.0,
+    2.0,
+    3.0
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "categories": [
+    "civilian",
+    "residential"
+   ],
+   "model": {
+    "mesh": "models/civ_house6.glb",
+    "albedo": "models/civ_house6_albedo.png",
+    "team_mask": "models/civ_house6_team.png",
+    "normal": "models/civ_house6_normal.png",
+    "scale": 0.375
+   }
+  },
+  {
+   "id": "house7",
+   "name": "Modern House 6",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 400,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 20,
+    "energy": 100,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    1.88,
+    4.0
+   ],
+   "hit_box": [
+    3.0,
+    2.0,
+    3.0
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "categories": [
+    "civilian",
+    "residential"
+   ],
+   "model": {
+    "mesh": "models/civ_house7.glb",
+    "albedo": "models/civ_house7_albedo.png",
+    "team_mask": "models/civ_house7_team.png",
+    "normal": "models/civ_house7_normal.png",
+    "scale": 0.375
+   }
+  },
+  {
+   "id": "house8",
+   "name": "Modern House 7",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 400,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 20,
+    "energy": 100,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    2.06,
+    4.0
+   ],
+   "hit_box": [
+    3.0,
+    2.0,
+    3.0
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "categories": [
+    "civilian",
+    "residential"
+   ],
+   "model": {
+    "mesh": "models/civ_house8.glb",
+    "albedo": "models/civ_house8_albedo.png",
+    "team_mask": "models/civ_house8_team.png",
+    "normal": "models/civ_house8_normal.png",
+    "scale": 0.375
+   }
+  },
+  {
+   "id": "house9",
+   "name": "Modern House 8",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 400,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 20,
+    "energy": 100,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    2.06,
+    4.0
+   ],
+   "hit_box": [
+    3.0,
+    2.0,
+    3.0
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "categories": [
+    "civilian",
+    "residential"
+   ],
+   "model": {
+    "mesh": "models/civ_house9.glb",
+    "albedo": "models/civ_house9_albedo.png",
+    "team_mask": "models/civ_house9_team.png",
+    "normal": "models/civ_house9_normal.png",
+    "scale": 0.375
+   }
+  },
+  {
+   "id": "old_house2",
+   "name": "Old House 1",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 400,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 20,
+    "energy": 100,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    3.38,
+    4.0
+   ],
+   "hit_box": [
+    3.4,
+    3.4,
+    3.4
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "categories": [
+    "civilian",
+    "residential"
+   ],
+   "model": {
+    "mesh": "models/civ_old_house2.glb",
+    "albedo": "models/civ_old_house2_albedo.png",
+    "team_mask": "models/civ_old_house2_team.png",
+    "normal": "models/civ_old_house2_normal.png",
+    "scale": 0.375
+   }
+  },
+  {
+   "id": "old_house3",
+   "name": "Old House 2",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 400,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 20,
+    "energy": 100,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    3.38,
+    4.0
+   ],
+   "hit_box": [
+    3.4,
+    3.4,
+    3.4
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "categories": [
+    "civilian",
+    "residential"
+   ],
+   "model": {
+    "mesh": "models/civ_old_house3.glb",
+    "albedo": "models/civ_old_house3_albedo.png",
+    "team_mask": "models/civ_old_house3_team.png",
+    "normal": "models/civ_old_house3_normal.png",
+    "scale": 0.375
+   }
+  },
+  {
+   "id": "old_house4",
+   "name": "Old House 3",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 400,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 20,
+    "energy": 100,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    3.38,
+    4.0
+   ],
+   "hit_box": [
+    3.4,
+    3.4,
+    3.4
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "categories": [
+    "civilian",
+    "residential"
+   ],
+   "model": {
+    "mesh": "models/civ_old_house4.glb",
+    "albedo": "models/civ_old_house4_albedo.png",
+    "team_mask": "models/civ_old_house4_team.png",
+    "normal": "models/civ_old_house4_normal.png",
+    "scale": 0.375
+   }
+  },
+  {
+   "id": "corner_house1",
+   "name": "Corner House 1",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 400,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 20,
+    "energy": 100,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    3.38,
+    4.0
+   ],
+   "hit_box": [
+    3.4,
+    3.4,
+    3.4
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "categories": [
+    "civilian",
+    "residential"
+   ],
+   "model": {
+    "mesh": "models/civ_corner_house1.glb",
+    "albedo": "models/civ_corner_house1_albedo.png",
+    "team_mask": "models/civ_corner_house1_team.png",
+    "normal": "models/civ_corner_house1_normal.png",
+    "scale": 0.375
+   }
+  },
+  {
+   "id": "corner_house2",
+   "name": "Corner House 2",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 400,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 20,
+    "energy": 100,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    3.38,
+    4.0
+   ],
+   "hit_box": [
+    3.4,
+    3.4,
+    3.4
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "categories": [
+    "civilian",
+    "residential"
+   ],
+   "model": {
+    "mesh": "models/civ_corner_house2.glb",
+    "albedo": "models/civ_corner_house2_albedo.png",
+    "team_mask": "models/civ_corner_house2_team.png",
+    "normal": "models/civ_corner_house2_normal.png",
+    "scale": 0.375
+   }
+  },
+  {
+   "id": "corner_house3",
+   "name": "Corner House 3",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 400,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 20,
+    "energy": 100,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    3.38,
+    4.0
+   ],
+   "hit_box": [
+    3.4,
+    3.4,
+    3.4
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "categories": [
+    "civilian",
+    "residential"
+   ],
+   "model": {
+    "mesh": "models/civ_corner_house3.glb",
+    "albedo": "models/civ_corner_house3_albedo.png",
+    "team_mask": "models/civ_corner_house3_team.png",
+    "normal": "models/civ_corner_house3_normal.png",
+    "scale": 0.375
+   }
+  },
+  {
+   "id": "corner_house4",
+   "name": "Corner House 4",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 400,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 20,
+    "energy": 100,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    3.38,
+    4.0
+   ],
+   "hit_box": [
+    3.4,
+    3.4,
+    3.4
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "categories": [
+    "civilian",
+    "residential"
+   ],
+   "model": {
+    "mesh": "models/civ_corner_house4.glb",
+    "albedo": "models/civ_corner_house4_albedo.png",
+    "team_mask": "models/civ_corner_house4_team.png",
+    "normal": "models/civ_corner_house4_normal.png",
+    "scale": 0.375
+   }
+  },
+  {
+   "id": "apartment2",
+   "name": "Apartment Building",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 400,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 20,
+    "energy": 100,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    3.76,
+    4.0
+   ],
+   "hit_box": [
+    3.0,
+    3.75,
+    3.0
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "categories": [
+    "civilian",
+    "residential"
+   ],
+   "model": {
+    "mesh": "models/civ_apartments2.glb",
+    "albedo": "models/civ_apartments2_albedo.png",
+    "team_mask": "models/civ_apartments2_team.png",
+    "normal": "models/civ_apartments2_normal.png",
+    "scale": 0.375
+   }
+  },
+  {
+   "id": "church",
+   "name": "Church",
+   "desc": "Public building.",
+   "tier": 0,
+   "hp": 400,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 20,
+    "energy": 100,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    5.62,
+    4.0
+   ],
+   "hit_box": [
+    3.0,
+    5.6,
+    4.9
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "bar"
+    ]
+   },
+   "categories": [
+    "civilian",
+    "civic"
+   ],
+   "model": {
+    "mesh": "models/civ_church.glb",
+    "albedo": "models/civ_church_albedo.png",
+    "team_mask": "models/civ_church_team.png",
+    "normal": "models/civ_church_normal.png",
+    "scale": 0.375
+   }
+  },
+  {
+   "id": "grocery",
+   "name": "Grocery Store",
+   "desc": "Public building.",
+   "tier": 0,
+   "hp": 400,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 20,
+    "energy": 100,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    1.5,
+    4.0
+   ],
+   "hit_box": [
+    4.5,
+    1.5,
+    4.5
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "bar"
+    ]
+   },
+   "categories": [
+    "civilian",
+    "civic"
+   ],
+   "model": {
+    "mesh": "models/civ_grocery.glb",
+    "albedo": "models/civ_grocery_albedo.png",
+    "team_mask": "models/civ_grocery_team.png",
+    "normal": "models/civ_grocery_normal.png",
+    "scale": 0.5
+   }
+  },
+  {
+   "id": "containers",
+   "name": "Container Stack 1",
+   "desc": "Industrial building. Leaves scrap to reclaim.",
+   "tier": 0,
+   "hp": 400,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 20,
+    "energy": 100,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    1.94,
+    4.0
+   ],
+   "hit_box": [
+    3.9,
+    1.95,
+    4.6
+   ],
+   "footprint": 2,
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "frame"
+    ]
+   },
+   "categories": [
+    "civilian",
+    "industrial"
+   ],
+   "model": {
+    "mesh": "models/civ_containers1.glb",
+    "albedo": "models/civ_containers1_albedo.png",
+    "team_mask": "models/civ_containers1_team.png",
+    "normal": "models/civ_containers1_normal.png",
+    "scale": 0.375
+   }
+  },
+  {
+   "id": "containers2",
+   "name": "Container Stack 2",
+   "desc": "Industrial building. Leaves scrap to reclaim.",
+   "tier": 0,
+   "hp": 400,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 20,
+    "energy": 100,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    3.88,
+    4.0
+   ],
+   "hit_box": [
+    3.85,
+    3.9,
+    4.65
+   ],
+   "footprint": 2,
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "frame"
+    ]
+   },
+   "categories": [
+    "civilian",
+    "industrial"
+   ],
+   "model": {
+    "mesh": "models/civ_containers2.glb",
+    "albedo": "models/civ_containers2_albedo.png",
+    "team_mask": "models/civ_containers2_team.png",
+    "normal": "models/civ_containers2_normal.png",
+    "scale": 0.375
+   }
+  },
+  {
+   "id": "residential_tower",
+   "name": "Residential Tower",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 1200,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 60,
+    "energy": 300,
+    "time": 100
+   },
+   "size": [
+    8.0,
+    7.8,
+    8.0
+   ],
+   "hit_box": [
+    7.94,
+    8.05,
+    8.0
+   ],
+   "footprint": 4,
+   "transport": {
+    "capacity": 6
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "categories": [
+    "civilian",
+    "residential"
+   ],
+   "model": {
+    "mesh": "models/residential_tower.glb",
+    "albedo": "models/residential_tower_albedo.png",
+    "team_mask": "models/residential_tower_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   }
+  },
+  {
+   "id": "science_lab",
+   "name": "Science Lab",
+   "desc": "Public building.",
+   "tier": 0,
+   "hp": 1200,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 60,
+    "energy": 300,
+    "time": 100
+   },
+   "size": [
+    8.0,
+    4.9,
+    8.0
+   ],
+   "hit_box": [
+    7.2,
+    6.9,
+    7.54
+   ],
+   "footprint": 4,
+   "transport": {
+    "capacity": 6
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "bar"
+    ]
+   },
+   "categories": [
+    "civilian",
+    "civic"
+   ],
+   "model": {
+    "mesh": "models/science_lab.glb",
+    "albedo": "models/science_lab_albedo.png",
+    "team_mask": "models/science_lab_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   }
+  },
+  {
+   "id": "admin_building",
+   "name": "Administrative Building",
+   "desc": "Public building.",
+   "tier": 0,
+   "hp": 1200,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 60,
+    "energy": 300,
+    "time": 100
+   },
+   "size": [
+    8.0,
+    3.68,
+    8.0
+   ],
+   "hit_box": [
+    6.7,
+    5.5,
+    5.8
+   ],
+   "footprint": 4,
+   "transport": {
+    "capacity": 6
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "bar"
+    ]
+   },
+   "categories": [
+    "civilian",
+    "civic"
+   ],
+   "model": {
+    "mesh": "models/admin_building.glb",
+    "albedo": "models/admin_building_albedo.png",
+    "team_mask": "models/admin_building_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   }
+  },
+  {
+   "id": "admin_hall",
+   "name": "Administration Hall",
+   "desc": "Public building.",
+   "tier": 0,
+   "hp": 2200,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 150,
+    "energy": 750,
+    "time": 100
+   },
+   "size": [
+    12.0,
+    7.12,
+    12.0
+   ],
+   "hit_box": [
+    11.14,
+    7.35,
+    8.4
+   ],
+   "footprint": 6,
+   "transport": {
+    "capacity": 8
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "bar"
+    ]
+   },
+   "categories": [
+    "civilian",
+    "civic"
+   ],
+   "model": {
+    "mesh": "models/admin_hall.glb",
+    "albedo": "models/admin_hall_albedo.png",
+    "team_mask": "models/admin_hall_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   }
+  },
+  {
+   "id": "high_command",
+   "name": "High Command",
+   "desc": "Public building.",
+   "tier": 0,
+   "hp": 1200,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 60,
+    "energy": 300,
+    "time": 100
+   },
+   "size": [
+    8.0,
+    8.44,
+    8.0
+   ],
+   "hit_box": [
+    6.6,
+    10.16,
+    6.3
+   ],
+   "footprint": 4,
+   "transport": {
+    "capacity": 6
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "bar"
+    ]
+   },
+   "categories": [
+    "civilian",
+    "civic"
+   ],
+   "model": {
+    "mesh": "models/high_command.glb",
+    "albedo": "models/high_command_albedo.png",
+    "team_mask": "models/high_command_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   }
+  },
+  {
+   "id": "farm",
+   "name": "Agricultural Center",
+   "desc": "Industrial building. Leaves scrap to reclaim.",
+   "tier": 0,
+   "hp": 2200,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 150,
+    "energy": 750,
+    "time": 100
+   },
+   "size": [
+    12.0,
+    4.38,
+    12.0
+   ],
+   "hit_box": [
+    11.44,
+    4.28,
+    9.79
+   ],
+   "footprint": 6,
+   "transport": {
+    "capacity": 8
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "frame"
+    ]
+   },
+   "categories": [
+    "civilian",
+    "industrial"
+   ],
+   "model": {
+    "mesh": "models/farm.glb",
+    "albedo": "models/farm_albedo.png",
+    "team_mask": "models/farm_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   }
+  },
+  {
+   "id": "plant",
+   "name": "Manufacturing Plant",
+   "desc": "Industrial building. Leaves scrap to reclaim.",
+   "tier": 0,
+   "hp": 1200,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 60,
+    "energy": 300,
+    "time": 100
+   },
+   "size": [
+    8.0,
+    4.82,
+    8.0
+   ],
+   "hit_box": [
+    7.0,
+    6.1,
+    5.4
+   ],
+   "footprint": 4,
+   "transport": {
+    "capacity": 6
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "frame"
+    ]
+   },
+   "categories": [
+    "civilian",
+    "industrial"
+   ],
+   "model": {
+    "mesh": "models/plant.glb",
+    "albedo": "models/plant_albedo.png",
+    "team_mask": "models/plant_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   }
+  },
+  {
+   "id": "bunker",
+   "name": "Bunker",
+   "desc": "Fortified position. Hostile garrisons shoot at anything in range.",
+   "tier": 0,
+   "hp": 2500,
+   "armor": "Structure",
+   "cost": {
+    "mass": 80,
+    "energy": 400,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    1.8,
+    4.0
+   ],
+   "hit_box": [
+    3.7,
+    1.85,
+    4.0
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 4
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "plus"
+    ]
+   },
+   "model": {
+    "mesh": "models/bunker.glb",
+    "albedo": "models/bunker_albedo.png",
+    "team_mask": "models/bunker_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "military"
+   ],
+   "vision": 30,
+   "weapons": [
+    {
+     "name": "Garrison MG",
+     "damage": 3,
+     "damage_type": "SmallArms",
+     "range": 40,
+     "reload": 0.5,
+     "speed": 75,
+     "kind": "direct",
+     "salvo": 3,
+     "salvo_delay": 0.06,
+     "spread": 0.8,
+     "turret": {
+      "yaw_speed": 120,
+      "pitch_speed": 90
+     }
+    }
+   ]
+  },
+  {
+   "id": "adr_stone_house",
+   "name": "Stone House",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 300,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 15,
+    "energy": 75,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    3.83,
+    4.0
+   ],
+   "hit_box": [
+    3.9,
+    3.83,
+    3.83
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/adr_stone_house.glb",
+    "albedo": "models/adr_stone_house_albedo.png",
+    "team_mask": "models/adr_stone_house_team.png",
+    "mesh_low": "models/adr_stone_house_low.glb",
+    "albedo_low": "models/adr_stone_house_low_albedo.png",
+    "team_mask_low": "models/adr_stone_house_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "residential",
+    "themed"
+   ]
+  },
+  {
+   "id": "adr_stone_house_l",
+   "name": "Stone House",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 300,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 15,
+    "energy": 75,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    2.0,
+    4.0
+   ],
+   "hit_box": [
+    3.0,
+    2.0,
+    3.0
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/adr_stone_house_l.glb",
+    "albedo": "models/adr_stone_house_l_albedo.png",
+    "team_mask": "models/adr_stone_house_l_team.png",
+    "mesh_low": "models/adr_stone_house_l_low.glb",
+    "albedo_low": "models/adr_stone_house_l_low_albedo.png",
+    "team_mask_low": "models/adr_stone_house_l_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "residential",
+    "themed"
+   ]
+  },
+  {
+   "id": "adr_stone_house_t",
+   "name": "Stone House",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 300,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 15,
+    "energy": 75,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    3.4,
+    4.0
+   ],
+   "hit_box": [
+    3.4,
+    3.4,
+    3.4
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/adr_stone_house_t.glb",
+    "albedo": "models/adr_stone_house_t_albedo.png",
+    "team_mask": "models/adr_stone_house_t_team.png",
+    "mesh_low": "models/adr_stone_house_t_low.glb",
+    "albedo_low": "models/adr_stone_house_t_low_albedo.png",
+    "team_mask_low": "models/adr_stone_house_t_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "residential",
+    "themed"
+   ]
+  },
+  {
+   "id": "adr_townhouse",
+   "name": "Town House",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 300,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 15,
+    "energy": 75,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    4.93,
+    4.0
+   ],
+   "hit_box": [
+    3.9,
+    4.93,
+    3.73
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/adr_townhouse.glb",
+    "albedo": "models/adr_townhouse_albedo.png",
+    "team_mask": "models/adr_townhouse_team.png",
+    "mesh_low": "models/adr_townhouse_low.glb",
+    "albedo_low": "models/adr_townhouse_low_albedo.png",
+    "team_mask_low": "models/adr_townhouse_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "residential",
+    "themed"
+   ]
+  },
+  {
+   "id": "adr_townhouse_t",
+   "name": "Town House",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 300,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 15,
+    "energy": 75,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    3.4,
+    4.0
+   ],
+   "hit_box": [
+    3.4,
+    3.4,
+    3.4
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/adr_townhouse_t.glb",
+    "albedo": "models/adr_townhouse_t_albedo.png",
+    "team_mask": "models/adr_townhouse_t_team.png",
+    "mesh_low": "models/adr_townhouse_t_low.glb",
+    "albedo_low": "models/adr_townhouse_t_low_albedo.png",
+    "team_mask_low": "models/adr_townhouse_t_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "residential",
+    "themed"
+   ]
+  },
+  {
+   "id": "ce_plaster_house",
+   "name": "Plaster House",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 300,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 15,
+    "energy": 75,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    4.13,
+    4.0
+   ],
+   "hit_box": [
+    3.88,
+    4.13,
+    3.9
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/ce_plaster_house.glb",
+    "albedo": "models/ce_plaster_house_albedo.png",
+    "team_mask": "models/ce_plaster_house_team.png",
+    "mesh_low": "models/ce_plaster_house_low.glb",
+    "albedo_low": "models/ce_plaster_house_low_albedo.png",
+    "team_mask_low": "models/ce_plaster_house_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "residential",
+    "themed"
+   ]
+  },
+  {
+   "id": "ce_plaster_house_l",
+   "name": "Plaster House",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 300,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 15,
+    "energy": 75,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    2.0,
+    4.0
+   ],
+   "hit_box": [
+    3.0,
+    2.0,
+    3.0
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/ce_plaster_house_l.glb",
+    "albedo": "models/ce_plaster_house_l_albedo.png",
+    "team_mask": "models/ce_plaster_house_l_team.png",
+    "mesh_low": "models/ce_plaster_house_l_low.glb",
+    "albedo_low": "models/ce_plaster_house_l_low_albedo.png",
+    "team_mask_low": "models/ce_plaster_house_l_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "residential",
+    "themed"
+   ]
+  },
+  {
+   "id": "ce_plaster_house_t",
+   "name": "Plaster House",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 300,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 15,
+    "energy": 75,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    3.4,
+    4.0
+   ],
+   "hit_box": [
+    3.4,
+    3.4,
+    3.4
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/ce_plaster_house_t.glb",
+    "albedo": "models/ce_plaster_house_t_albedo.png",
+    "team_mask": "models/ce_plaster_house_t_team.png",
+    "mesh_low": "models/ce_plaster_house_t_low.glb",
+    "albedo_low": "models/ce_plaster_house_t_low_albedo.png",
+    "team_mask_low": "models/ce_plaster_house_t_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "residential",
+    "themed"
+   ]
+  },
+  {
+   "id": "ce_gabled_townhouse",
+   "name": "Gabled Townhouse",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 300,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 15,
+    "energy": 75,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    5.08,
+    4.0
+   ],
+   "hit_box": [
+    3.29,
+    5.08,
+    3.8
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/ce_gabled_townhouse.glb",
+    "albedo": "models/ce_gabled_townhouse_albedo.png",
+    "team_mask": "models/ce_gabled_townhouse_team.png",
+    "mesh_low": "models/ce_gabled_townhouse_low.glb",
+    "albedo_low": "models/ce_gabled_townhouse_low_albedo.png",
+    "team_mask_low": "models/ce_gabled_townhouse_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "residential",
+    "themed"
+   ]
+  },
+  {
+   "id": "ce_gabled_townhouse_t",
+   "name": "Gabled Townhouse",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 300,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 15,
+    "energy": 75,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    3.4,
+    4.0
+   ],
+   "hit_box": [
+    3.4,
+    3.4,
+    3.4
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/ce_gabled_townhouse_t.glb",
+    "albedo": "models/ce_gabled_townhouse_t_albedo.png",
+    "team_mask": "models/ce_gabled_townhouse_t_team.png",
+    "mesh_low": "models/ce_gabled_townhouse_t_low.glb",
+    "albedo_low": "models/ce_gabled_townhouse_t_low_albedo.png",
+    "team_mask_low": "models/ce_gabled_townhouse_t_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "residential",
+    "themed"
+   ]
+  },
+  {
+   "id": "vil_log_house",
+   "name": "Log House",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 300,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 15,
+    "energy": 75,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    3.16,
+    4.0
+   ],
+   "hit_box": [
+    3.9,
+    3.16,
+    3.9
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/vil_log_house.glb",
+    "albedo": "models/vil_log_house_albedo.png",
+    "team_mask": "models/vil_log_house_team.png",
+    "mesh_low": "models/vil_log_house_low.glb",
+    "albedo_low": "models/vil_log_house_low_albedo.png",
+    "team_mask_low": "models/vil_log_house_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "residential",
+    "themed"
+   ]
+  },
+  {
+   "id": "vil_log_house_l",
+   "name": "Log House",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 300,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 15,
+    "energy": 75,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    2.0,
+    4.0
+   ],
+   "hit_box": [
+    3.0,
+    2.0,
+    3.0
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/vil_log_house_l.glb",
+    "albedo": "models/vil_log_house_l_albedo.png",
+    "team_mask": "models/vil_log_house_l_team.png",
+    "mesh_low": "models/vil_log_house_l_low.glb",
+    "albedo_low": "models/vil_log_house_l_low_albedo.png",
+    "team_mask_low": "models/vil_log_house_l_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "residential",
+    "themed"
+   ]
+  },
+  {
+   "id": "vil_log_house_t",
+   "name": "Log House",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 300,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 15,
+    "energy": 75,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    3.4,
+    4.0
+   ],
+   "hit_box": [
+    3.4,
+    3.4,
+    3.4
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/vil_log_house_t.glb",
+    "albedo": "models/vil_log_house_t_albedo.png",
+    "team_mask": "models/vil_log_house_t_team.png",
+    "mesh_low": "models/vil_log_house_t_low.glb",
+    "albedo_low": "models/vil_log_house_t_low_albedo.png",
+    "team_mask_low": "models/vil_log_house_t_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "residential",
+    "themed"
+   ]
+  },
+  {
+   "id": "vil_white_house",
+   "name": "Whitewashed House",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 300,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 15,
+    "energy": 75,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    3.33,
+    4.0
+   ],
+   "hit_box": [
+    3.9,
+    3.33,
+    3.9
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/vil_white_house.glb",
+    "albedo": "models/vil_white_house_albedo.png",
+    "team_mask": "models/vil_white_house_team.png",
+    "mesh_low": "models/vil_white_house_low.glb",
+    "albedo_low": "models/vil_white_house_low_albedo.png",
+    "team_mask_low": "models/vil_white_house_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "residential",
+    "themed"
+   ]
+  },
+  {
+   "id": "vil_white_house_l",
+   "name": "Whitewashed House",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 300,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 15,
+    "energy": 75,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    2.0,
+    4.0
+   ],
+   "hit_box": [
+    3.0,
+    2.0,
+    3.0
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/vil_white_house_l.glb",
+    "albedo": "models/vil_white_house_l_albedo.png",
+    "team_mask": "models/vil_white_house_l_team.png",
+    "mesh_low": "models/vil_white_house_l_low.glb",
+    "albedo_low": "models/vil_white_house_l_low_albedo.png",
+    "team_mask_low": "models/vil_white_house_l_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "residential",
+    "themed"
+   ]
+  },
+  {
+   "id": "vil_white_house_t",
+   "name": "Whitewashed House",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 300,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 15,
+    "energy": 75,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    3.4,
+    4.0
+   ],
+   "hit_box": [
+    3.4,
+    3.4,
+    3.4
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/vil_white_house_t.glb",
+    "albedo": "models/vil_white_house_t_albedo.png",
+    "team_mask": "models/vil_white_house_t_team.png",
+    "mesh_low": "models/vil_white_house_t_low.glb",
+    "albedo_low": "models/vil_white_house_t_low_albedo.png",
+    "team_mask_low": "models/vil_white_house_t_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "residential",
+    "themed"
+   ]
+  },
+  {
+   "id": "sov_stalinka",
+   "name": "Stalin-Era Block",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 300,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 15,
+    "energy": 75,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    4.3,
+    4.0
+   ],
+   "hit_box": [
+    3.9,
+    4.3,
+    3.9
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/sov_stalinka.glb",
+    "albedo": "models/sov_stalinka_albedo.png",
+    "team_mask": "models/sov_stalinka_team.png",
+    "mesh_low": "models/sov_stalinka_low.glb",
+    "albedo_low": "models/sov_stalinka_low_albedo.png",
+    "team_mask_low": "models/sov_stalinka_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "residential",
+    "themed"
+   ]
+  },
+  {
+   "id": "sov_stalinka_t",
+   "name": "Stalin-Era Block",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 300,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 15,
+    "energy": 75,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    3.4,
+    4.0
+   ],
+   "hit_box": [
+    3.4,
+    3.4,
+    3.4
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/sov_stalinka_t.glb",
+    "albedo": "models/sov_stalinka_t_albedo.png",
+    "team_mask": "models/sov_stalinka_t_team.png",
+    "mesh_low": "models/sov_stalinka_t_low.glb",
+    "albedo_low": "models/sov_stalinka_t_low_albedo.png",
+    "team_mask_low": "models/sov_stalinka_t_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "residential",
+    "themed"
+   ]
+  },
+  {
+   "id": "sov_block5",
+   "name": "Panel Block",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 1500,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 90,
+    "energy": 450,
+    "time": 100
+   },
+   "size": [
+    8.0,
+    6.9,
+    8.0
+   ],
+   "hit_box": [
+    7.52,
+    6.9,
+    4.49
+   ],
+   "footprint": 4,
+   "transport": {
+    "capacity": 6
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/sov_block5.glb",
+    "albedo": "models/sov_block5_albedo.png",
+    "team_mask": "models/sov_block5_team.png",
+    "mesh_low": "models/sov_block5_low.glb",
+    "albedo_low": "models/sov_block5_low_albedo.png",
+    "team_mask_low": "models/sov_block5_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "residential",
+    "themed"
+   ]
+  },
+  {
+   "id": "ind_flat_house",
+   "name": "Flat-Roofed House",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 300,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 15,
+    "energy": 75,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    3.34,
+    4.0
+   ],
+   "hit_box": [
+    3.7,
+    3.34,
+    3.9
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/ind_flat_house.glb",
+    "albedo": "models/ind_flat_house_albedo.png",
+    "team_mask": "models/ind_flat_house_team.png",
+    "mesh_low": "models/ind_flat_house_low.glb",
+    "albedo_low": "models/ind_flat_house_low_albedo.png",
+    "team_mask_low": "models/ind_flat_house_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "residential",
+    "themed"
+   ]
+  },
+  {
+   "id": "ind_flat_house_l",
+   "name": "Flat-Roofed House",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 300,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 15,
+    "energy": 75,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    2.0,
+    4.0
+   ],
+   "hit_box": [
+    3.0,
+    2.0,
+    3.0
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/ind_flat_house_l.glb",
+    "albedo": "models/ind_flat_house_l_albedo.png",
+    "team_mask": "models/ind_flat_house_l_team.png",
+    "mesh_low": "models/ind_flat_house_l_low.glb",
+    "albedo_low": "models/ind_flat_house_l_low_albedo.png",
+    "team_mask_low": "models/ind_flat_house_l_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "residential",
+    "themed"
+   ]
+  },
+  {
+   "id": "ind_flat_house_t",
+   "name": "Flat-Roofed House",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 300,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 15,
+    "energy": 75,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    3.4,
+    4.0
+   ],
+   "hit_box": [
+    3.4,
+    3.4,
+    3.4
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/ind_flat_house_t.glb",
+    "albedo": "models/ind_flat_house_t_albedo.png",
+    "team_mask": "models/ind_flat_house_t_team.png",
+    "mesh_low": "models/ind_flat_house_t_low.glb",
+    "albedo_low": "models/ind_flat_house_t_low_albedo.png",
+    "team_mask_low": "models/ind_flat_house_t_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "residential",
+    "themed"
+   ]
+  },
+  {
+   "id": "church_orthodox",
+   "name": "Orthodox Church",
+   "desc": "Public building.",
+   "tier": 0,
+   "hp": 400,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 20,
+    "energy": 100,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    5.76,
+    4.0
+   ],
+   "hit_box": [
+    3.9,
+    5.76,
+    3.9
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "bar"
+    ]
+   },
+   "model": {
+    "mesh": "models/church_orthodox.glb",
+    "albedo": "models/church_orthodox_albedo.png",
+    "team_mask": "models/church_orthodox_team.png",
+    "mesh_low": "models/church_orthodox_low.glb",
+    "albedo_low": "models/church_orthodox_low_albedo.png",
+    "team_mask_low": "models/church_orthodox_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "civic",
+    "themed"
+   ]
+  },
+  {
+   "id": "church_baroque",
+   "name": "Baroque Church",
+   "desc": "Public building.",
+   "tier": 0,
+   "hp": 400,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 20,
+    "energy": 100,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    5.6,
+    4.0
+   ],
+   "hit_box": [
+    3.6,
+    5.6,
+    3.9
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "bar"
+    ]
+   },
+   "model": {
+    "mesh": "models/church_baroque.glb",
+    "albedo": "models/church_baroque_albedo.png",
+    "team_mask": "models/church_baroque_team.png",
+    "mesh_low": "models/church_baroque_low.glb",
+    "albedo_low": "models/church_baroque_low_albedo.png",
+    "team_mask_low": "models/church_baroque_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "civic",
+    "themed"
+   ]
+  },
+  {
+   "id": "church_gothic",
+   "name": "Gothic Church",
+   "desc": "Public building.",
+   "tier": 0,
+   "hp": 400,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 20,
+    "energy": 100,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    6.6,
+    4.0
+   ],
+   "hit_box": [
+    3.6,
+    6.6,
+    3.9
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "bar"
+    ]
+   },
+   "model": {
+    "mesh": "models/church_gothic.glb",
+    "albedo": "models/church_gothic_albedo.png",
+    "team_mask": "models/church_gothic_team.png",
+    "mesh_low": "models/church_gothic_low.glb",
+    "albedo_low": "models/church_gothic_low_albedo.png",
+    "team_mask_low": "models/church_gothic_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "civic",
+    "themed"
+   ]
+  },
+  {
+   "id": "shop_adriatic",
+   "name": "Stone Shop",
+   "desc": "Public building.",
+   "tier": 0,
+   "hp": 400,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 20,
+    "energy": 100,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    2.53,
+    4.0
+   ],
+   "hit_box": [
+    3.9,
+    2.53,
+    3.9
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "bar"
+    ]
+   },
+   "model": {
+    "mesh": "models/shop_adriatic.glb",
+    "albedo": "models/shop_adriatic_albedo.png",
+    "team_mask": "models/shop_adriatic_team.png",
+    "mesh_low": "models/shop_adriatic_low.glb",
+    "albedo_low": "models/shop_adriatic_low_albedo.png",
+    "team_mask_low": "models/shop_adriatic_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "civic",
+    "themed"
+   ]
+  },
+  {
+   "id": "shop_central",
+   "name": "Corner Shop",
+   "desc": "Public building.",
+   "tier": 0,
+   "hp": 400,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 20,
+    "energy": 100,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    3.63,
+    4.0
+   ],
+   "hit_box": [
+    3.8,
+    3.63,
+    3.54
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "bar"
+    ]
+   },
+   "model": {
+    "mesh": "models/shop_central.glb",
+    "albedo": "models/shop_central_albedo.png",
+    "team_mask": "models/shop_central_team.png",
+    "mesh_low": "models/shop_central_low.glb",
+    "albedo_low": "models/shop_central_low_albedo.png",
+    "team_mask_low": "models/shop_central_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "civic",
+    "themed"
+   ]
+  },
+  {
+   "id": "shop_soviet",
+   "name": "Gastronom",
+   "desc": "Public building.",
+   "tier": 0,
+   "hp": 400,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 20,
+    "energy": 100,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    2.4,
+    4.0
+   ],
+   "hit_box": [
+    3.82,
+    2.4,
+    3.9
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "bar"
+    ]
+   },
+   "model": {
+    "mesh": "models/shop_soviet.glb",
+    "albedo": "models/shop_soviet_albedo.png",
+    "team_mask": "models/shop_soviet_team.png",
+    "mesh_low": "models/shop_soviet_low.glb",
+    "albedo_low": "models/shop_soviet_low_albedo.png",
+    "team_mask_low": "models/shop_soviet_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "civic",
+    "themed"
+   ]
+  },
+  {
+   "id": "shop_village",
+   "name": "Village Shop",
+   "desc": "Public building.",
+   "tier": 0,
+   "hp": 400,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 20,
+    "energy": 100,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    2.63,
+    4.0
+   ],
+   "hit_box": [
+    3.76,
+    2.63,
+    3.9
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "bar"
+    ]
+   },
+   "model": {
+    "mesh": "models/shop_village.glb",
+    "albedo": "models/shop_village_albedo.png",
+    "team_mask": "models/shop_village_team.png",
+    "mesh_low": "models/shop_village_low.glb",
+    "albedo_low": "models/shop_village_low_albedo.png",
+    "team_mask_low": "models/shop_village_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "civic",
+    "themed"
+   ]
+  },
+  {
+   "id": "adr_apartments",
+   "name": "Seaside Apartments",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 400,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 20,
+    "energy": 100,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    5.05,
+    4.0
+   ],
+   "hit_box": [
+    3.9,
+    5.05,
+    3.9
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/adr_apartments.glb",
+    "albedo": "models/adr_apartments_albedo.png",
+    "team_mask": "models/adr_apartments_team.png",
+    "mesh_low": "models/adr_apartments_low.glb",
+    "albedo_low": "models/adr_apartments_low_albedo.png",
+    "team_mask_low": "models/adr_apartments_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "residential",
+    "themed"
+   ]
+  },
+  {
+   "id": "ce_tenement",
+   "name": "Tenement House",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 400,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 20,
+    "energy": 100,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    5.67,
+    4.0
+   ],
+   "hit_box": [
+    3.88,
+    5.67,
+    3.48
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/ce_tenement.glb",
+    "albedo": "models/ce_tenement_albedo.png",
+    "team_mask": "models/ce_tenement_team.png",
+    "mesh_low": "models/ce_tenement_low.glb",
+    "albedo_low": "models/ce_tenement_low_albedo.png",
+    "team_mask_low": "models/ce_tenement_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "residential",
+    "themed"
+   ]
+  },
+  {
+   "id": "adr_apartment_block",
+   "name": "Mediterranean Apartment Block",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 1500,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 90,
+    "energy": 450,
+    "time": 100
+   },
+   "size": [
+    8.0,
+    6.73,
+    8.0
+   ],
+   "hit_box": [
+    7.9,
+    6.73,
+    5.53
+   ],
+   "footprint": 4,
+   "transport": {
+    "capacity": 6
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "bar",
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/adr_apartment_block.glb",
+    "albedo": "models/adr_apartment_block_albedo.png",
+    "team_mask": "models/adr_apartment_block_team.png",
+    "mesh_low": "models/adr_apartment_block_low.glb",
+    "albedo_low": "models/adr_apartment_block_low_albedo.png",
+    "team_mask_low": "models/adr_apartment_block_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "residential",
+    "themed"
+   ]
+  },
+  {
+   "id": "ce_apartment_block",
+   "name": "Corner Tenement Block",
+   "desc": "Residential building.",
+   "tier": 0,
+   "hp": 1500,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 90,
+    "energy": 450,
+    "time": 100
+   },
+   "size": [
+    8.0,
+    7.22,
+    8.0
+   ],
+   "hit_box": [
+    7.9,
+    7.22,
+    7.9
+   ],
+   "footprint": 4,
+   "transport": {
+    "capacity": 6
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "bar",
+     "dot"
+    ]
+   },
+   "model": {
+    "mesh": "models/ce_apartment_block.glb",
+    "albedo": "models/ce_apartment_block_albedo.png",
+    "team_mask": "models/ce_apartment_block_team.png",
+    "mesh_low": "models/ce_apartment_block_low.glb",
+    "albedo_low": "models/ce_apartment_block_low_albedo.png",
+    "team_mask_low": "models/ce_apartment_block_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "residential",
+    "themed"
+   ]
+  },
+  {
+   "id": "mall",
+   "name": "Shopping Mall",
+   "desc": "Public building.",
+   "tier": 0,
+   "hp": 2200,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 150,
+    "energy": 750,
+    "time": 100
+   },
+   "size": [
+    12.0,
+    4.8,
+    12.0
+   ],
+   "hit_box": [
+    11.6,
+    4.8,
+    10.8
+   ],
+   "footprint": 6,
+   "transport": {
+    "capacity": 8
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "bar"
+    ]
+   },
+   "model": {
+    "mesh": "models/mall.glb",
+    "albedo": "models/mall_albedo.png",
+    "team_mask": "models/mall_team.png",
+    "mesh_low": "models/mall_low.glb",
+    "albedo_low": "models/mall_low_albedo.png",
+    "team_mask_low": "models/mall_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "civic",
+    "themed"
+   ]
+  },
+  {
+   "id": "hospital",
+   "name": "Hospital",
+   "desc": "Public building.",
+   "tier": 0,
+   "hp": 2200,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 150,
+    "energy": 750,
+    "time": 100
+   },
+   "size": [
+    12.0,
+    5.41,
+    12.0
+   ],
+   "hit_box": [
+    11.36,
+    5.41,
+    6.5
+   ],
+   "footprint": 6,
+   "transport": {
+    "capacity": 8
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "bar"
+    ]
+   },
+   "model": {
+    "mesh": "models/hospital.glb",
+    "albedo": "models/hospital_albedo.png",
+    "team_mask": "models/hospital_team.png",
+    "mesh_low": "models/hospital_low.glb",
+    "albedo_low": "models/hospital_low_albedo.png",
+    "team_mask_low": "models/hospital_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "civic",
+    "themed"
+   ]
+  },
+  {
+   "id": "train_station",
+   "name": "Railway Station",
+   "desc": "Public building.",
+   "tier": 0,
+   "hp": 2200,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 150,
+    "energy": 750,
+    "time": 100
+   },
+   "size": [
+    12.0,
+    6.05,
+    12.0
+   ],
+   "hit_box": [
+    11.4,
+    6.05,
+    11.03
+   ],
+   "footprint": 6,
+   "transport": {
+    "capacity": 8
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "bar"
+    ]
+   },
+   "model": {
+    "mesh": "models/train_station.glb",
+    "albedo": "models/train_station_albedo.png",
+    "team_mask": "models/train_station_team.png",
+    "mesh_low": "models/train_station_low.glb",
+    "albedo_low": "models/train_station_low_albedo.png",
+    "team_mask_low": "models/train_station_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "civic",
+    "themed"
+   ]
+  },
+  {
+   "id": "school",
+   "name": "School",
+   "desc": "Public building.",
+   "tier": 0,
+   "hp": 1200,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 60,
+    "energy": 300,
+    "time": 100
+   },
+   "size": [
+    8.0,
+    3.6,
+    8.0
+   ],
+   "hit_box": [
+    7.8,
+    3.6,
+    7.74
+   ],
+   "footprint": 4,
+   "transport": {
+    "capacity": 6
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "bar"
+    ]
+   },
+   "model": {
+    "mesh": "models/school.glb",
+    "albedo": "models/school_albedo.png",
+    "team_mask": "models/school_team.png",
+    "mesh_low": "models/school_low.glb",
+    "albedo_low": "models/school_low_albedo.png",
+    "team_mask_low": "models/school_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "civic",
+    "themed"
+   ]
+  },
+  {
+   "id": "hotel",
+   "name": "Hotel",
+   "desc": "Public building.",
+   "tier": 0,
+   "hp": 1200,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 60,
+    "energy": 300,
+    "time": 100
+   },
+   "size": [
+    8.0,
+    8.15,
+    8.0
+   ],
+   "hit_box": [
+    5.7,
+    8.15,
+    7.4
+   ],
+   "footprint": 4,
+   "transport": {
+    "capacity": 6
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "bar"
+    ]
+   },
+   "model": {
+    "mesh": "models/hotel.glb",
+    "albedo": "models/hotel_albedo.png",
+    "team_mask": "models/hotel_team.png",
+    "mesh_low": "models/hotel_low.glb",
+    "albedo_low": "models/hotel_low_albedo.png",
+    "team_mask_low": "models/hotel_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "civic",
+    "themed"
+   ]
+  },
+  {
+   "id": "office_tower",
+   "name": "Office Tower",
+   "desc": "Public building.",
+   "tier": 0,
+   "hp": 1200,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 60,
+    "energy": 300,
+    "time": 100
+   },
+   "size": [
+    8.0,
+    14.2,
+    8.0
+   ],
+   "hit_box": [
+    7.0,
+    14.2,
+    6.4
+   ],
+   "footprint": 4,
+   "transport": {
+    "capacity": 6
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "bar"
+    ]
+   },
+   "model": {
+    "mesh": "models/office_tower.glb",
+    "albedo": "models/office_tower_albedo.png",
+    "team_mask": "models/office_tower_team.png",
+    "mesh_low": "models/office_tower_low.glb",
+    "albedo_low": "models/office_tower_low_albedo.png",
+    "team_mask_low": "models/office_tower_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "civic",
+    "themed"
+   ]
+  },
+  {
+   "id": "theatre",
+   "name": "Theatre",
+   "desc": "Public building.",
+   "tier": 0,
+   "hp": 1200,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 60,
+    "energy": 300,
+    "time": 100
+   },
+   "size": [
+    8.0,
+    6.1,
+    8.0
+   ],
+   "hit_box": [
+    6.6,
+    6.1,
+    7.0
+   ],
+   "footprint": 4,
+   "transport": {
+    "capacity": 6
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "bar"
+    ]
+   },
+   "model": {
+    "mesh": "models/theatre.glb",
+    "albedo": "models/theatre_albedo.png",
+    "team_mask": "models/theatre_team.png",
+    "mesh_low": "models/theatre_low.glb",
+    "albedo_low": "models/theatre_low_albedo.png",
+    "team_mask_low": "models/theatre_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "civic",
+    "themed"
+   ]
+  },
+  {
+   "id": "parking_garage",
+   "name": "Parking Garage",
+   "desc": "Public building.",
+   "tier": 0,
+   "hp": 1200,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 60,
+    "energy": 300,
+    "time": 100
+   },
+   "size": [
+    8.0,
+    6.9,
+    8.0
+   ],
+   "hit_box": [
+    7.8,
+    6.9,
+    7.5
+   ],
+   "footprint": 4,
+   "transport": {
+    "capacity": 6
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "bar"
+    ]
+   },
+   "model": {
+    "mesh": "models/parking_garage.glb",
+    "albedo": "models/parking_garage_albedo.png",
+    "team_mask": "models/parking_garage_team.png",
+    "mesh_low": "models/parking_garage_low.glb",
+    "albedo_low": "models/parking_garage_low_albedo.png",
+    "team_mask_low": "models/parking_garage_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "civic",
+    "themed"
+   ]
+  },
+  {
+   "id": "market_hall",
+   "name": "Market Hall",
+   "desc": "Public building.",
+   "tier": 0,
+   "hp": 1200,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 60,
+    "energy": 300,
+    "time": 100
+   },
+   "size": [
+    8.0,
+    4.7,
+    8.0
+   ],
+   "hit_box": [
+    6.73,
+    4.7,
+    7.6
+   ],
+   "footprint": 4,
+   "transport": {
+    "capacity": 6
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "bar"
+    ]
+   },
+   "model": {
+    "mesh": "models/market_hall.glb",
+    "albedo": "models/market_hall_albedo.png",
+    "team_mask": "models/market_hall_team.png",
+    "mesh_low": "models/market_hall_low.glb",
+    "albedo_low": "models/market_hall_low_albedo.png",
+    "team_mask_low": "models/market_hall_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "civic",
+    "themed"
+   ]
+  },
+  {
+   "id": "fire_station",
+   "name": "Fire Station",
+   "desc": "Public building.",
+   "tier": 0,
+   "hp": 1200,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 60,
+    "energy": 300,
+    "time": 100
+   },
+   "size": [
+    8.0,
+    7.3,
+    8.0
+   ],
+   "hit_box": [
+    7.4,
+    7.3,
+    5.8
+   ],
+   "footprint": 4,
+   "transport": {
+    "capacity": 6
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "bar"
+    ]
+   },
+   "model": {
+    "mesh": "models/fire_station.glb",
+    "albedo": "models/fire_station_albedo.png",
+    "team_mask": "models/fire_station_team.png",
+    "mesh_low": "models/fire_station_low.glb",
+    "albedo_low": "models/fire_station_low_albedo.png",
+    "team_mask_low": "models/fire_station_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "civic",
+    "themed"
+   ]
+  },
+  {
+   "id": "police_station",
+   "name": "Police Station",
+   "desc": "Public building.",
+   "tier": 0,
+   "hp": 400,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 20,
+    "energy": 100,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    4.8,
+    4.0
+   ],
+   "hit_box": [
+    3.64,
+    4.8,
+    3.9
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "bar"
+    ]
+   },
+   "model": {
+    "mesh": "models/police_station.glb",
+    "albedo": "models/police_station_albedo.png",
+    "team_mask": "models/police_station_team.png",
+    "mesh_low": "models/police_station_low.glb",
+    "albedo_low": "models/police_station_low_albedo.png",
+    "team_mask_low": "models/police_station_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "civic",
+    "themed"
+   ]
+  },
+  {
+   "id": "gas_station",
+   "name": "Filling Station",
+   "desc": "Public building. Explodes violently.",
+   "tier": 0,
+   "hp": 400,
+   "armor": "Civilian",
+   "cost": {
+    "mass": 20,
+    "energy": 100,
+    "time": 100
+   },
+   "size": [
+    4.0,
+    3.5,
+    4.0
+   ],
+   "hit_box": [
+    3.9,
+    3.5,
+    3.9
+   ],
+   "footprint": 2,
+   "transport": {
+    "capacity": 3
+   },
+   "icon": {
+    "shape": "civilian",
+    "glyphs": [
+     "bar"
+    ]
+   },
+   "model": {
+    "mesh": "models/gas_station.glb",
+    "albedo": "models/gas_station_albedo.png",
+    "team_mask": "models/gas_station_team.png",
+    "mesh_low": "models/gas_station_low.glb",
+    "albedo_low": "models/gas_station_low_albedo.png",
+    "team_mask_low": "models/gas_station_low_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "categories": [
+    "civilian",
+    "civic",
+    "themed"
+   ],
+   "death": {
+    "damage": 600,
+    "radius": 6.25
+   }
+  }
+ ]
+}

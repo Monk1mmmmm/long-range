@@ -5,7 +5,7 @@
 //! order depends on each machine's entity layout), and angles go through `map::fm` (same results
 //! on every platform, unlike the system maths library).
 use super::*;
-use crate::data::{Defs, MoveKind, WeaponDef, WeaponKind};
+use crate::data::{Defs, MoveKind, Rules, WeaponDef, WeaponKind};
 use std::f32::consts::PI;
 
 pub fn register(app: &mut App) {
@@ -1183,6 +1183,33 @@ fn plan_binoculars(census: &Census, defs: &Defs, q: &Query<&mut Intel>, wx: &cra
     out
 }
 
+/// **Mass pump ladder** (`Rules.pump_ladder`, pumps with `eco.ladder`): `n` pumps share `surplus` (energy income minus
+/// the upkeep of everything else). `pump_ladder_share` of it is theirs; all pumps run at the highest level that
+/// share pays for, and as many pumps as the rest buys step up one more. Levels cost ever more energy per mass
+/// (the steps are convex), so evening them out gives the most mass for the energy. A pump that loses its energy
+/// drops a level by itself the next tick. Returns (level of most pumps, pumps one level higher, mass, upkeep).
+pub fn pump_levels(rules: &Rules, n: u32, surplus: f32) -> (u8, u32, f32, f32) {
+    let ladder = &rules.pump_ladder;
+    if n == 0 || ladder.is_empty() {
+        return (0, 0, 0.0, 0.0);
+    }
+    let budget = (surplus * rules.pump_ladder_share).max(0.0);
+    let nf = n as f32;
+    let at = |l: usize| if l == 0 { (0.0, 0.0) } else { (ladder[l - 1][0], ladder[l - 1][1]) };
+    let mut level = 0;
+    while level < ladder.len() && nf * at(level + 1).1 <= budget {
+        level += 1;
+    }
+    let (m, u) = at(level);
+    if level == ladder.len() {
+        return (level as u8, 0, nf * m, nf * u);
+    }
+    let (m2, u2) = at(level + 1);
+    let extra = (((budget - nf * u) / (u2 - u)).floor().max(0.0) as u32).min(n - 1);
+    let x = extra as f32;
+    (level as u8, extra, nf * m + x * (m2 - m), nf * u + x * (u2 - u))
+}
+
 fn income(census: Res<Census>, mut game: ResMut<Game>, defs: Res<Defs>) {
     for p in game.players.iter_mut() {
         p.max_mass = 0.0;
@@ -1194,6 +1221,7 @@ fn income(census: Res<Census>, mut game: ResMut<Game>, defs: Res<Defs>) {
         p.upkeep = 0.0;
     }
     let stall = defs.rules.power_stall_pump_factor;
+    let mut ladder = vec![0u32; game.players.len()];
     for c in &census.list {
         if !c.done || c.hosted {
             continue;
@@ -1205,10 +1233,22 @@ fn income(census: Res<Census>, mut game: ResMut<Game>, defs: Res<Defs>) {
         if c.paused {
             continue;
         }
+        if e.ladder && !defs.rules.pump_ladder.is_empty() {
+            ladder[c.owner as usize] += 1;
+            continue;
+        }
         // Extractors slow down with the share of energy they actually got last tick.
         p.income_m += e.mass * if e.upkeep > 0.0 { p.power.max(stall) } else { 1.0 };
         p.income_e += e.energy;
         p.upkeep += e.upkeep;
+    }
+    // Ladder pumps: see `pump_levels`.
+    for (p, n) in game.players.iter_mut().zip(ladder) {
+        let (level, extra, mass, upkeep) = pump_levels(&defs.rules, n, p.income_e - p.upkeep);
+        p.pump_level = level;
+        p.pump_extra = extra;
+        p.income_m += mass * if upkeep > 0.0 { p.power.max(stall) } else { 1.0 };
+        p.upkeep += upkeep;
     }
     // Upkeep is not taken here: it competes with construction for energy in `build_progress`,
     // so a stalled economy slows everything down proportionally instead of locking up.
