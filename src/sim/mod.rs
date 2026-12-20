@@ -425,6 +425,12 @@ pub struct Reactive(pub u8);
 pub struct Bay {
     pub out: Vec<u32>,
     pub cd: f32,
+    /// Drones launched and not yet restored to the stock (`DroneDef::capacity`).
+    #[serde(default)]
+    pub used: u16,
+    /// Recharge progress of the next drone (0..1).
+    #[serde(default)]
+    pub recharge: f32,
 }
 
 /// A drone or decoy: the unit that keeps it out.
@@ -2528,7 +2534,7 @@ mod tests {
             shed: Some(Shed(8.0)),
             revival: Some(Revival(14)),
             reactive: Some(Reactive(3)),
-            bay: Some(Bay { out: vec![15], cd: 2.0 }),
+            bay: Some(Bay { out: vec![15], cd: 2.0, used: 2, recharge: 0.3 }),
             tether: Some(Tether(16)),
             jam: Some(Jam(0.5)),
             hurt: Some(Hurt(12.0)),

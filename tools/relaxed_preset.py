@@ -92,6 +92,10 @@ def faction(f):
         u.pop("spot_time_moving", None)
         if u.get("radar") and u.get("eco", {}).get("upkeep"):
             u["eco"]["upkeep"] = round(u["eco"]["upkeep"] * RADAR_UPKEEP, 2)
+        if u.get("drone"):
+            # Unlimited drones too: no stock to track.
+            for k in ("capacity", "recharge", "recharge_mass"):
+                u["drone"].pop(k, None)
         for w in u.get("weapons", []):
             # Unlimited rounds: no rearming to keep track of (a suicide drone's one warhead stays).
             if not w.get("suicide"):
