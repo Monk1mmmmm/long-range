@@ -91,6 +91,7 @@ pub const RULE_ECONOMY: &[Field] = &[
     num("repair_rate", tx!("preset_rules.eco_repair_rate"), 3.0, 1000.0, tx!("preset_rules.eco_repair_rate_tip")),
     num("repair_lockout", tx!("preset_rules.eco_repair_lockout"), 15.0, 3600.0, tx!("preset_rules.eco_repair_lockout_tip")),
     num("power_stall_pump_factor", tx!("preset_rules.eco_power_stall_pump_factor"), 0.25, 1.0, tx!("preset_rules.eco_power_stall_pump_factor_tip")),
+    num("pump_ladder_share", tx!("preset_rules.eco_pump_ladder_share"), 0.75, 1.0, tx!("preset_rules.eco_pump_ladder_share_tip")),
     num("capture_time", tx!("preset_rules.eco_capture_time"), 1.0, 100.0, tx!("preset_rules.eco_capture_time_tip")),
     num("capture_energy", tx!("preset_rules.eco_capture_energy"), 0.3, 10.0, tx!("preset_rules.eco_capture_energy_tip")),
     num("infantry_capture_secs", tx!("preset_rules.eco_infantry_capture_secs"), 20.0, 1000.0, tx!("preset_rules.eco_infantry_capture_secs_tip")),
@@ -272,6 +273,7 @@ pub const UNIT_ECO: &[Field] = &[
     num("eco.upkeep", tx!("preset_units.eco_upkeep"), 0.0, BIG, tx!("preset_units.eco_upkeep_tip")),
     num("eco.store_mass", tx!("preset_units.eco_store_mass"), 0.0, BIG, tx!("preset_units.eco_store_mass_tip")),
     num("eco.store_energy", tx!("preset_units.eco_store_energy"), 0.0, BIG, tx!("preset_units.eco_store_energy_tip")),
+    no("eco.ladder", tx!("preset_units.eco_ladder"), tx!("preset_units.eco_ladder_tip")),
 ];
 
 pub const UNIT_BUILD: &[Field] = &[

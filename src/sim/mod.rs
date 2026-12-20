@@ -185,6 +185,10 @@ pub struct WeaponState {
     pub lift: f32,
     #[serde(default)]
     pub blocked: bool,
+    /// Turrets: seconds since the gun last had a target (it swings back to the front after
+    /// `systems::TURRET_HOLD`).
+    #[serde(default)]
+    pub idle: f32,
 }
 
 impl WeaponState {
@@ -320,6 +324,10 @@ pub struct Mover {
     /// Seconds left that the unit must stay put after firing a weapon with a `hold` (mortars).
     #[serde(default)]
     pub hold: f32,
+    /// Armoured turret units: the enemy the guns are on this tick; a standing hull turns to face it
+    /// (set by `weapons`, used and cleared by `locomotion`).
+    #[serde(default)]
+    pub face: Option<V2>,
     /// Seconds left of an airdrop fall (`systems::DROP_SECS` at the start): the unit glides from
     /// `drop_from` to `drop_to`, `drop_h` above the ground at first, and does nothing until it lands.
     #[serde(default)]
@@ -382,6 +390,47 @@ pub struct Wreck {
     /// or sight (`sight_block`) wherever it ends up - the mound itself does, and never moves.
     #[serde(default)]
     pub heap: bool,
+    /// How the unit died (`DEATH_*`, `death_style`): the pose its wreck lies in and how it burns. 0 = slumped.
+    #[serde(default)]
+    pub style: u8,
+    /// Game tick the unit died on (the view plays its death animation while the wreck is young).
+    #[serde(default)]
+    pub born: u32,
+}
+
+// **Death styles** (`death_style`, chosen from the unit's id: nothing random, nothing in the hash but
+// `Wreck::style`/`born`): every vehicle and ship (not foot soldiers, buildings or aircraft, which leave
+// no wreck) dies one of a few ways, picked by unit class. The sim only decides the style and drops
+// the pieces it flings (`systems::deaths`: cook-off throws the turret and bits, shatter many lumps);
+// the view throws the hull about (`view::wreck_visuals`: flips, tips on its side, noses over, rears up),
+// burns it (`view::fx::wreck_burn`) and leaves the wreck lying in that pose.
+pub const DEATH_SLUMP: u8 = 0;
+/// Thrown clear and landing upside down.
+pub const DEATH_FLIP: u8 = 1;
+/// Tipped over onto its side.
+pub const DEATH_SIDE: u8 = 2;
+/// Nose driven into the ground.
+pub const DEATH_NOSE: u8 = 3;
+/// Rear blown down, nose up.
+pub const DEATH_REAR: u8 = 4;
+/// Ammunition cooks off: shakes, throws its turret and burns for a long time.
+pub const DEATH_COOKOFF: u8 = 5;
+/// Blown to bits: low heap of metal, lumps flung all round.
+pub const DEATH_SHATTER: u8 = 6;
+
+/// How a unit dies: one of the styles its class allows, by its id. Entries repeat to weigh them.
+pub fn death_style(d: &crate::data::UnitDef, id: u32) -> u8 {
+    if d.is_structure() || d.is_air() || d.is_infantry() {
+        return DEATH_SLUMP;
+    }
+    let table: &[u8] = if d.is_naval() {
+        &[DEATH_SLUMP, DEATH_SIDE, DEATH_SIDE, DEATH_NOSE, DEATH_REAR, DEATH_COOKOFF, DEATH_SHATTER, DEATH_FLIP]
+    } else if d.is_armored() {
+        &[DEATH_SLUMP, DEATH_SLUMP, DEATH_SIDE, DEATH_NOSE, DEATH_REAR, DEATH_COOKOFF, DEATH_COOKOFF, DEATH_SHATTER, DEATH_FLIP]
+    } else {
+        &[DEATH_SLUMP, DEATH_FLIP, DEATH_FLIP, DEATH_SIDE, DEATH_NOSE, DEATH_REAR, DEATH_COOKOFF, DEATH_SHATTER]
+    };
+    table[(id.wrapping_mul(2654435761) >> 11) as usize % table.len()]
 }
 
 impl Wreck {
@@ -425,6 +474,12 @@ pub struct Reactive(pub u8);
 pub struct Bay {
     pub out: Vec<u32>,
     pub cd: f32,
+    /// Drones launched and not yet restored to the stock (`DroneDef::capacity`).
+    #[serde(default)]
+    pub used: u16,
+    /// Recharge progress of the next drone (0..1).
+    #[serde(default)]
+    pub recharge: f32,
 }
 
 /// A drone or decoy: the unit that keeps it out.
@@ -527,6 +582,12 @@ pub struct Player {
     /// (a side that has only just started is not on the brink).
     #[serde(default)]
     pub armed: bool,
+    /// Ladder mass pumps (`Rules.pump_ladder`): the level of most of them (0 = off) and how many run one level higher.
+    /// View only (unit info); derived from the economy every tick.
+    #[serde(default)]
+    pub pump_level: u8,
+    #[serde(default)]
+    pub pump_extra: u32,
 }
 
 #[derive(Resource, Clone, Serialize, Deserialize, Default)]
@@ -2522,7 +2583,7 @@ mod tests {
             shed: Some(Shed(8.0)),
             revival: Some(Revival(14)),
             reactive: Some(Reactive(3)),
-            bay: Some(Bay { out: vec![15], cd: 2.0 }),
+            bay: Some(Bay { out: vec![15], cd: 2.0, used: 2, recharge: 0.3 }),
             tether: Some(Tether(16)),
             jam: Some(Jam(0.5)),
             hurt: Some(Hurt(12.0)),
@@ -2574,5 +2635,37 @@ mod tests {
         UnitSnap::strip(&mut world.entity_mut(e));
         assert!(UnitSnap::read(&world.entity(e).into()).is_none());
         assert_eq!(world.entity(e).archetype().component_count(), 0, "a simulation component was not stripped");
+    }
+
+    /// The mass pump ladder: levels rise with the spare energy, even out over the pumps, drop when energy goes.
+    #[test]
+    fn pump_ladder_levels() {
+        let rules: crate::data::Rules = serde_json::from_slice(&std::fs::read(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/data/presets/PumpLadder/rules.json")).unwrap()).unwrap();
+        let ladder = &rules.pump_ladder;
+        assert_eq!(ladder.len(), 6);
+        let at = |n: u32, spare: f32| systems::pump_levels(&rules, n, spare / rules.pump_ladder_share);
+        assert_eq!(at(0, 1e6), (0, 0, 0.0, 0.0));
+        assert_eq!(at(4, 0.0), (0, 0, 0.0, 0.0));
+        // 12 spare energy: two of four pumps run level 1.
+        assert_eq!(at(4, 12.0), (0, 2, 2.0 * ladder[0][0], 2.0 * ladder[0][1]));
+        // Exactly enough for every pump on level 3.
+        let (l, x, m, u) = at(4, 4.0 * ladder[2][1]);
+        assert_eq!((l, x), (3, 0));
+        assert_eq!((m, u), (4.0 * ladder[2][0], 4.0 * ladder[2][1]));
+        // Between level 3 and 4: some pumps one level up, never more energy than there is.
+        let (l, x, _, u) = at(4, 4.0 * ladder[2][1] + 400.0);
+        assert!(l == 3 && x > 0 && x < 4 && u <= 4.0 * ladder[2][1] + 400.0);
+        // Top of the ladder: surplus beyond it is not used.
+        let top = at(2, 1.0e9);
+        assert_eq!((top.0 as usize, top.1), (ladder.len(), 0));
+        // Energy lost: the level falls back.
+        assert!(at(4, 4.0 * ladder[2][1] / 2.0).2 < at(4, 4.0 * ladder[2][1]).2);
+        // More energy never gives less mass.
+        let mut last = 0.0;
+        for k in 0..2000 {
+            let m = at(5, k as f32 * 20.0).2;
+            assert!(m >= last);
+            last = m;
+        }
     }
 }

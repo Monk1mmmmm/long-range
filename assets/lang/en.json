@@ -341,6 +341,7 @@
     "rounds_left": "  {}/{} left",
     "weapon_line": "{}  {:.0} dmg  r{:.0}{}",
     "reactive_charges": "Reactive armor: {}/{} charges (each stops {:.0}% of a missile)",
+    "pump_level": "Pump level {}/{}{} (rises with spare energy)",
     "upkeep": "-{:.0} upkeep",
     "infantry_inside": "Infantry inside",
     "cargo": "Cargo",
@@ -739,11 +740,11 @@
     },
     "radar_tower2": {
       "name": "Radar Tower Mk2",
-      "desc": "T2 radar: finds unstealthed units within 250 and stealth 1 units (T2 aircraft) within 160. Blocked by terrain. Costly to run. Built by tier 2+ engineers or upgraded from a Radar Tower (U). Its jammer brings down 85 % of enemy drones within 55 after 1.5 s."
+      "desc": "T2 radar: finds unstealthed units within 250 and stealth 1 units (T2 aircraft) within 160. Blocked by terrain. Costly to run. Built by tier 2+ engineers or upgraded from a Radar Tower (U). Its jammer brings down 85 % of enemy drones within 90 after 1.5 s."
     },
     "radar_tower3": {
       "name": "Radar Tower Mk3",
-      "desc": "T3 radar: finds unstealthed units within 360, stealth 1 units within 250 and stealth 2 units (T3 aircraft) within 150. Infantry never show on radar. Blocked by terrain. Very costly to run. Built by tier 3 engineers or upgraded from a Radar Tower Mk2 (U). Its jammer brings down 90 % of enemy drones within 80 after 0.6 s, and it puts out four false radar echoes that wander around it."
+      "desc": "T3 radar: finds unstealthed units within 360, stealth 1 units within 250 and stealth 2 units (T3 aircraft) within 150. Infantry never show on radar. Blocked by terrain. Very costly to run. Built by tier 3 engineers or upgraded from a Radar Tower Mk2 (U). Its jammer brings down 90 % of enemy drones within 130 after 0.6 s, and it puts out four false radar echoes that wander around it."
     },
     "eng_station": {
       "name": "Engineering Station",
@@ -1151,11 +1152,11 @@
     },
     "drone_operator": {
       "name": "Recon Drone Operator",
-      "desc": "Infantry with a recon quadcopter that scouts far ahead and locks its camera on enemies; a lost drone is replaced after 15 s. Armed only with a pistol."
+      "desc": "Infantry with a recon quadcopter that scouts far ahead and locks its camera on enemies; a lost drone is replaced after 15 s. Four drones in stock, one more every 45 s for mass. Armed only with a pistol."
     },
     "strike_operator": {
       "name": "Strike Drone Operator",
-      "desc": "Infantry with a kamikaze quadcopter as strong as an anti-tank missile that flies over obstacles to its target; a new drone is ready 15 s after the last. Armed only with a pistol."
+      "desc": "Infantry with a kamikaze quadcopter as strong as an anti-tank missile that flies over obstacles to its target; a new drone is ready 15 s after the last. Four drones in stock, one more every 45 s for mass. Armed only with a pistol."
     },
     "cruise_missile": {
       "name": "Trembita",
@@ -1191,11 +1192,11 @@
     },
     "quad_pilot": {
       "name": "Quadcopter Pilot",
-      "desc": "Hobbyist with a scout quadcopter that flies ahead and locks its camera on enemies. A lost quadcopter is replaced after 20 s. Armed only with a pistol."
+      "desc": "Hobbyist with a scout quadcopter that flies ahead and locks its camera on enemies. A lost quadcopter is replaced after 20 s. Eight in stock, one more every 20 s for mass. Armed only with a pistol."
     },
     "fpv_pilot": {
       "name": "FPV Pilot",
-      "desc": "Wears goggles and flies a kamikaze FPV drone as strong as an anti-tank missile into the nearest target; a new drone is ready 20 s after the last. Armed only with a pistol."
+      "desc": "Wears goggles and flies a kamikaze FPV drone as strong as an anti-tank missile into the nearest target; a new drone is ready 20 s after the last. Eight drones in stock, one more every 20 s for mass. Armed only with a pistol."
     },
     "quadcopter": {
       "name": "Scout Quadcopter",
@@ -1455,7 +1456,7 @@
     },
     "rpg": {
       "name": "RPG Fighter",
-      "desc": "Infantry with a rocket-propelled grenade. One strong shot at armour, then a long reload; best from a window."
+      "desc": "Infantry with a rocket-propelled grenade. One strong shot at armour, then a long reload; eight rounds, spent ones come back for mass; best from a window."
     },
     "marksman": {
       "name": "Marksman",
@@ -1662,6 +1663,8 @@
     "eco_repair_lockout_tip": "Seconds after taking damage during which a unit or building cannot be repaired; every new hit starts the time again. 0 = repairs are never blocked. The lobby option \"Repair under fire\" switches the lockout off for a game.",
     "eco_power_stall_pump_factor": "Pump output when out of energy",
     "eco_power_stall_pump_factor_tip": "When energy runs out, mass pumps produce at least this share of their output.",
+    "eco_pump_ladder_share": "Pump ladder: share of spare energy",
+    "eco_pump_ladder_share_tip": "Only used when the data has a pump ladder (rules: pump_ladder, units with the ladder option). The share of the energy left after other upkeep that the mass pumps may take; they climb to the highest level it pays for, the rest stays for building.",
     "eco_capture_time": "Capture time",
     "eco_capture_time_tip": "Capturing a unit takes its build time times this, at the engineer's build power.",
     "eco_capture_energy": "Capture energy cost",
@@ -1939,6 +1942,8 @@
     "eco_energy_tip": "Energy it produces per second.",
     "eco_upkeep": "Energy upkeep",
     "eco_upkeep_tip": "Energy it uses per second while working (radars, pumps).",
+    "eco_ladder": "Level ladder (mass pump)",
+    "eco_ladder_tip": "The pump follows the rules' pump ladder: its output and upkeep are those of the level the player's spare energy pays for. Mass and upkeep above are then level 1 (for the AI).",
     "eco_store_mass": "Mass storage",
     "eco_store_mass_tip": "How much mass it adds to its owner's storage.",
     "eco_store_energy": "Energy storage",

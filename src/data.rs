@@ -51,6 +51,9 @@ fn infantry_factory_secs() -> f32 {
 fn infantry_capture_reach() -> f32 {
     12.0
 }
+fn pump_share() -> f32 {
+    0.75
+}
 fn eye_height() -> f32 {
     1.5
 }
@@ -480,6 +483,15 @@ pub struct Rules {
     #[serde(default = "eye_height")]
     pub vision_los_height: f32,
     pub power_stall_pump_factor: f32,
+    /// Mass pumps with `eco.ladder` climb these levels by themselves: (mass, energy upkeep) of one pump
+    /// at level 1, 2, 3... Every pump of a player runs at the same level, the highest that
+    /// `pump_ladder_share` of the energy left over (income minus other upkeep) pays for, a few of them
+    /// one level higher with what remains. Empty = no ladder, pumps give their own `eco.mass`.
+    #[serde(default)]
+    pub pump_ladder: Vec<[f32; 2]>,
+    /// Share of the energy surplus the ladder pumps may take; the rest stays for building.
+    #[serde(default = "pump_share")]
+    pub pump_ladder_share: f32,
     /// Capturing takes the target's build time times this, at the engineer's build power.
     #[serde(default = "one")]
     pub capture_time: f32,
@@ -764,7 +776,8 @@ pub struct Move {
 // stays within `leash` of its operator: idle, a recon drone hovers ahead of it and backs off from known anti-air,
 // a strike drone waits beside it and flies at the operator's target (attack order) or the nearest known enemy
 // within the leash, preferring armour. Orders given to a drone are kept within the leash. Without its operator a
-// drone falls.
+// drone falls. With `capacity` the operator holds a limited stock (`Bay.used` launched and not yet restored), like
+// missile rounds: one comes back per `recharge` s for `recharge_mass` mass, and none launches while the stock is empty.
 /// A drone a unit carries and keeps in the air near it.
 #[derive(Deserialize, Clone, Debug)]
 pub struct DroneDef {
@@ -776,6 +789,16 @@ pub struct DroneDef {
     /// How far from its operator the drone may fly.
     #[serde(default = "drone_leash")]
     pub leash: f32,
+    /// Drones the unit can launch before its stock is spent (each launch uses one, like a missile round;
+    /// 0 = unlimited). Spent ones come back one at a time, every `recharge` seconds.
+    #[serde(default)]
+    pub capacity: u16,
+    /// Seconds to make ready one spent drone (counted while the stock is below `capacity`).
+    #[serde(default)]
+    pub recharge: f32,
+    /// Mass one recharged drone costs, paid as a flow over `recharge` (slowed by a mass stall).
+    #[serde(default)]
+    pub recharge_mass: f32,
     #[serde(skip)]
     pub def: DefId,
 }
@@ -847,6 +870,10 @@ pub struct Eco {
     pub store_mass: f32,
     #[serde(default)]
     pub store_energy: f32,
+    /// A mass pump that follows `Rules.pump_ladder`: its own `mass` and `upkeep` only describe level 1
+    /// (for the AI and the info panel), the game picks the level from the energy there is (`systems::income`).
+    #[serde(default)]
+    pub ladder: bool,
 }
 
 #[derive(Deserialize, Clone, Debug)]

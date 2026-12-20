@@ -97,41 +97,25 @@ How to build a model for it:
 The script warns about skinning, unknown action names and textures it cannot use. The game loads models at
 start, so restart it (or the editor) to see a new export.
 
-### Step by step: a new building
+### A new building, step by step
 
-1. **Model.** Start Blender, delete the default cube, model at real size (a 6x6-cell factory is 12 x 12 units),
-   origin at the ground in the middle, front towards -Y (numpad 1 looks at it). Name the moving objects
-   (`Platform`, `Turret`, ...). Save as `art/abbey_factory.blend` (any folder works; `art/` keeps sources together).
-2. **Colours.** Either give materials the names `team`, `light`, `dark`, `metal` or any other name with the
-   colour you want, or unwrap and paint one texture set (see above).
-3. **Animation** (optional). Select the platform, open the Action editor (Dope Sheet > Action Editor), click
-   New and name the action `rolloff`, key Location at the first frame, move it out, key, back, key.
-4. **Export.** From the repository root:
+1. Model in Blender at real size (a 6x6-cell factory is 12 x 12 units), origin on the ground in the middle, front
+   towards -Y; name moving objects (`Platform`, `Turret`, ...); save as `art/abbey_factory.blend`.
+2. Colours: material names `team`, `light`, `dark`, `metal`, or any other colour, or one painted texture set.
+3. Optional animation: Action editor, new action `rolloff`, key Location at the first frame, move out, key, back, key.
+4. Export from the repository root (`py tools\blend.py ...` on Windows):
 
-       python3 tools/blend.py art/abbey_factory.blend --watch          # Linux / macOS
-       py tools\blend.py art\abbey_factory.blend --watch               # Windows (or: python tools\blend.py ...)
+       python3 tools/blend.py art/abbey_factory.blend --watch
 
-   It prints what it wrote, any warnings and the `model` block. Leave it running: every Ctrl+S in Blender
-   exports again.
-5. **Unit JSON.** Paste the `model` block into the unit in `assets/data/factions/<faction>.json` (or the preset
-   editor) and set `footprint` / `size` to match the model:
+   It prints warnings and the `model` block; every Ctrl+S in Blender exports again.
+5. Paste the block into the unit in `assets/data/factions/<faction>.json` (or the preset editor) and match
+   `footprint` / `size`: `"model": { "mesh": "models/abbey_factory.glb", "scale": 1.0 }`.
+6. Look at it (`cargo run -- --skirmish` or the editor; restart after each export). Wrong way round: `--front +y`
+   (or `-x` / `+x`); washed out or dark: change `brightness`.
 
-       "model": { "mesh": "models/abbey_factory.glb", "scale": 1.0 },
-
-6. **Look at it.** Start the game (`cargo run -- --skirmish`) or the map editor and build the unit; restart after
-   each export. If it faces the wrong way, export with `--front +y` (or `-x` / `+x`); if a textured model looks
-   washed out or dark, change `brightness`.
-
-### Windows
-
-The script works the same on Windows; only the commands differ:
-
-- Python: `py tools\blend.py ...` (the Python launcher) or `python tools\blend.py ...`; no packages needed.
-- Blender is looked for on PATH, in `C:\Program Files\Blender Foundation\Blender*` (the newest version there),
-  in Steam's `steamapps\common\Blender` and as the Microsoft Store app. Anywhere else, set the path once per
-  console: `set BLENDER=D:\Apps\Blender\blender.exe` (cmd) or `$env:BLENDER="D:\Apps\Blender\blender.exe"`
-  (PowerShell).
-- Paths with spaces or Cyrillic letters are fine; quote paths with spaces.
+On Windows only the commands differ: `py tools\blend.py ...` or `python ...`, no packages needed. Blender is found on PATH,
+in `C:\Program Files\Blender Foundation\Blender*` (newest), Steam's `steamapps\common\Blender` or the Store app; elsewhere set
+`set BLENDER=D:\Apps\Blender\blender.exe` (cmd) or `$env:BLENDER="..."` (PowerShell). Paths with spaces or Cyrillic are fine.
 
 ## scm.py - SCM reader
 
@@ -221,26 +205,16 @@ Example (Jablonec nad Nisou and Rychnov u Jablonce, the `jablonec` map):
 
     .venv/bin/python tools/osm_map.py jablonec --bbox 50.661,15.091,50.751,15.233 --title "Jablonec nad Nisou"
 
-Sudzha and the villages round it, a duel (the `sudzha_duel` map, made with the Overture source):
+Examples:
 
-    .venv/bin/python tools/osm_map.py sudzha_duel --source overture --center 51.1917,35.280 --km 8 --cells 512 --players 2 --title "Sudzha" --village 0.6 --max-props 1800 --seed 1 --infill 51.196,35.20,51.24,35.36 --infill 51.17,35.20,51.196,35.262 --infill-step 6.5 --infill-gap 12 --river "Суджа" --river-width 3,4
+    .venv/bin/python tools/osm_map.py jablonec --bbox 50.661,15.091,50.751,15.233 --title "Jablonec nad Nisou"
+    .venv/bin/python tools/osm_map.py sudzha_duel --source overture --center 51.1917,35.280 --km 8 --cells 512 --players 2 --village 0.6 --max-props 1800 --river "Суджа" --river-width 3,4 --infill 51.196,35.20,51.24,35.36
+    .venv/bin/python tools/osm_map.py mostyska --source overture --bbox 49.754956,23.087311,49.833239,23.212999 --cells 512 --river "Січня" --river-roads --river-ford-every 140 --village 0.6 --max-props 2500
+    .venv/bin/python tools/osm_map.py liberec --bbox 50.6689,14.9911,50.8078,15.2092 --cells 512 --river "Lužická Nisa" --river-width 4,6 --village 0.45 --max-props 9000
+    .venv/bin/python tools/osm_map.py dubrovnik_1991 --center 42.649,18.099 --km 6 --cells 512 --players 4 --relief 0.8 --source overture --sea --drop-bridges 42.660,18.060,42.675,18.095 --max-props 1400 --village 0.5 --points 7 --cp-town 1.0 --cp-area 42.60,18.05,42.6655,18.14 --dep-area 42.60,18.05,42.6685,18.15 --starts "83,293;114,499;880,450;985,700" --outpost 42.6505,18.1135
 
-Mostyska with the Sichna (OSM: «Січня», a stream) running through it (the `mostyska` map). The stream is thin; most of
-its bridges are not mapped as such in Overture, so `--river-roads` makes every road over it a crossing and
-`--river-ford-every 140` adds fords where crossings are further apart along it (17 crossings on 1700 units):
-
-    .venv/bin/python tools/osm_map.py mostyska --source overture --bbox 49.754956,23.087311,49.833239,23.212999 --cells 512 --players 4 --title "Mostyska" --river "Січня" --river-width 2.5,3.5 --river-roads --river-ford-every 140 --village 0.6 --max-props 2500 --seed 1
-
-Liberec and Jablonec with the Lužická Nisa (the `liberec` map):
-
-    .venv/bin/python tools/osm_map.py liberec --bbox 50.6689,14.9911,50.8078,15.2092 --cells 512 --title "Liberec and Jablonec" --river "Lužická Nisa" --river-width 4,6 --village 0.45 --max-props 9000
-
-Dubrovnik in 1991 (the `dubrovnik_1991` map): the Old Town, Lapad, Gruz harbour, Ploce and Srdj above them, with
-the Franjo Tudman Bridge (2002) and its approach viaducts left out, so the Rijeka Dubrovacka is crossed only far
-round its head. Two bases at the west end of the city (Lapad), two at the east end (Ploce), all control points
-in the city, the hostile outpost on Fort Imperial:
-
-    .venv/bin/python tools/osm_map.py dubrovnik_1991 --center 42.649,18.099 --km 6 --cells 512 --players 4 --relief 0.8 --source overture --sea --drop-bridges 42.660,18.060,42.675,18.095 --title "Dubrovnik 1991" --max-props 1400 --village 0.5 --points 7 --cp-town 1.0 --cp-area 42.60,18.05,42.6655,18.14 --dep-area 42.60,18.05,42.6685,18.15 --starts "83,293;114,499;880,450;985,700" --outpost 42.6505,18.1135
+(`--river-roads` makes every road over a thin stream a crossing, `--river-ford-every D` adds fords; Dubrovnik leaves out the
+2002 bridge so the Rijeka Dubrovacka is crossed only round its head.)
 
 ## graft_buildings.py, fill_town.py - more buildings (and narrower streets) for a finished map
 

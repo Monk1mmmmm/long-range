@@ -139,7 +139,12 @@ fn fullscreen_toggle(keys: Res<ButtonInput<KeyCode>>, mut settings: ResMut<longr
 }
 
 fn load_defs() -> Defs {
-    match Defs::load(&asset_root()) {
+    // LR_PRESET=<name>: the headless tests play a data preset (assets/data/presets/<name>) instead of the built-in data.
+    let loaded = match std::env::var("LR_PRESET") {
+        Ok(name) => Defs::load_preset(&asset_root(), &name),
+        Err(_) => Defs::load(&asset_root()),
+    };
+    match loaded {
         Ok(d) => d,
         Err(e) => {
             eprintln!("Cannot load game data from {}: {e}", asset_root().display());

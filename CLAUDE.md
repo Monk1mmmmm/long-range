@@ -44,7 +44,7 @@ python3 tools/relaxed_preset.py | tools/dump_mod.py | tools/model_bounds.py
 ```
 
 Debug env vars: `LR_SPEED`, `LR_WATCH=1` (AI plays local slot), `LR_HOST=1` / `LR_JOIN=<ip>` (two windows play
-without clicking), `LR_REPLAY=<file>`, `LR_REVEAL=1`, `LR_MAP=<name>`, `LR_DUEL=1`, `LR_SHOT=file.png,secs,...`,
+without clicking), `LR_REPLAY=<file>`, `LR_PRESET=<name>` (headless tests play a data preset), `LR_REVEAL=1`, `LR_MAP=<name>`, `LR_DUEL=1`, `LR_SHOT=file.png,secs,...`,
 `LR_PROFILE=1`, `LR_THREADS=n` (1 runs `par_map` inline: hashes must not change), `LR_CUT=secs`, `LR_BACKEND`,
 `LR_SIMTHREAD=0`, `LR_NOREPLAY=1`, `LR_SURFACE_DEBUG=n`, `LR_CYCLES=n` (art renders with Cycles when no OpenGL).
 `--selftest` only: `LR_AI=turtle,simple,...`, `LR_PLAYERS`, `LR_SEED` (one game proves little, compare a few),

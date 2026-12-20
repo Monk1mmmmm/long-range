@@ -339,6 +339,102 @@ pub fn spawn_fx(
     super::sound::play(&mut commands, sounds.as_deref(), heard);
 }
 
+/// How long (seconds) a wreck of a death style burns and smokes after the unit died (0 = it does not).
+fn burn_secs(style: u8) -> f32 {
+    match style {
+        DEATH_COOKOFF => 28.0,
+        DEATH_SHATTER => 7.0,
+        DEATH_NOSE | DEATH_REAR => 9.0,
+        DEATH_FLIP | DEATH_SIDE => 6.0,
+        _ => 0.0,
+    }
+}
+
+/// Ticks after the death of a cooked-off vehicle on which its ammunition goes up again.
+const COOKOFF_POPS: [u32; 5] = [4, 9, 14, 23, 31];
+
+/// Wrecks of vehicles that died in flames keep burning for a while (`Wreck::style`): a fire and a smoke
+/// column, long for a cook-off, whose ammunition also goes up in a few more small blasts. Medium effects
+/// and up; wrecks out of sight (fog) do nothing.
+#[allow(clippy::too_many_arguments)]
+pub fn wreck_burn(
+    mut commands: Commands,
+    assets: Res<FxAssets>,
+    time: Res<Time>,
+    game: Res<Game>,
+    fog: Res<FogGrid>,
+    settings: Res<crate::settings::Settings>,
+    defs: Res<crate::data::Defs>,
+    sounds: Option<Res<super::sound::Sounds>>,
+    view: Res<ViewState>,
+    q: Query<&Wreck>,
+    mut state: Local<(f32, u32, u32)>,
+) {
+    if settings.effects == 0 {
+        return;
+    }
+    state.0 += time.delta_secs();
+    let tick_new = game.tick != state.1;
+    let (from, to) = (state.1.max(game.tick.saturating_sub(4)), game.tick);
+    let emit = state.0 >= 0.14;
+    if !tick_new && !emit {
+        return;
+    }
+    if emit {
+        state.0 = 0.0;
+    }
+    state.1 = game.tick;
+    state.2 = state.2.wrapping_add(1);
+    let n = state.2;
+    let mut heard: Vec<(usize, f32, f32)> = vec![];
+    for w in q.iter().filter(|w| w.piece <= 0.0 && !w.falling && w.style != DEATH_SLUMP && w.born > 0) {
+        let age_ticks = game.tick.saturating_sub(w.born);
+        let age = age_ticks as f32 * DT;
+        let life = burn_secs(w.style);
+        if age > life || !fog.visible(w.pos) {
+            continue;
+        }
+        let d = defs.get(w.def);
+        let r = d.radius().max(0.4);
+        let at = w.pos.at(w.y + d.height() * 0.45);
+        let hash = |k: u32| ((w.id.wrapping_add(k.wrapping_mul(7919)).wrapping_mul(2654435761) ^ n.wrapping_mul(40503)) >> 8 & 0xFFFF) as f32 / 65535.0;
+        let mut puff = |mat: &Handle<StandardMaterial>, at: Vec3, vel: Vec3, max: f32, start: f32, end: f32| {
+            commands.spawn((Mesh3d(assets.sphere.clone()), MeshMaterial3d(mat.clone()), Transform::from_translation(at).with_scale(Vec3::splat(start)), Puff::new(vel, max, start, end), NotShadowCaster, GameScene));
+        };
+        // The ammunition of a cooked-off vehicle goes up again: a flash, fire, sparks and a thump.
+        if w.style == DEATH_COOKOFF && tick_new {
+            for t in from + 1..=to {
+                if COOKOFF_POPS.contains(&t.saturating_sub(w.born)) {
+                    puff(&assets.flash, at, Vec3::ZERO, 0.14, r * 0.5, r * 1.6);
+                    puff(&assets.fire, at + Vec3::Y * 0.1, Vec3::Y * 1.5, 0.45, r * 0.4, r * 1.2);
+                    for k in 0..3 {
+                        let a = hash(k + 3) * 6.28;
+                        puff(&assets.smoke, at + Vec3::new(a.cos(), 0.3, a.sin()) * r * 0.3, Vec3::new(a.cos() * 0.5, 1.8, a.sin() * 0.5), 1.8, r * 0.4, r * 1.3);
+                    }
+                    if let Some(i) = SOUNDS.iter().position(|s| *s == "blast") {
+                        let far = at.distance(view.cam_pos) / 130.0;
+                        heard.push((i, (settings.sfx_volume * 0.5 / (1.0 + far * far)).min(1.0), 0.8 + hash(9) * 0.3));
+                    }
+                }
+            }
+        }
+        if !emit {
+            continue;
+        }
+        let fade = 1.0 - age / life;
+        // Flames while it is young, then only smoke.
+        if hash(1) < fade * if w.style == DEATH_COOKOFF { 0.9 } else { 0.5 } {
+            let a = hash(2) * 6.28;
+            puff(&assets.fire, at + Vec3::new(a.cos(), 0.0, a.sin()) * r * 0.35, Vec3::Y * (0.6 + hash(4)), 0.5 + hash(5) * 0.3, r * 0.3, r * 0.1);
+        }
+        if hash(6) < 0.35 + fade * 0.4 {
+            let a = hash(7) * 6.28;
+            puff(&assets.smoke, at + Vec3::new(a.cos(), 0.2, a.sin()) * r * 0.3, Vec3::new(0.15, 1.1 + hash(8) * 0.6, 0.1), 2.2 + hash(10) * 1.5, r * 0.35, r * (1.0 + fade));
+        }
+    }
+    super::sound::play(&mut commands, sounds.as_deref(), heard);
+}
+
 pub fn update_fx(mut commands: Commands, time: Res<Time>, mut q: Query<(Entity, &mut Puff, &mut Transform)>, mut lights: Query<(Entity, &mut FlashLight, &mut PointLight)>) {
     let dt = time.delta_secs();
     for (e, mut p, mut t) in &mut q {

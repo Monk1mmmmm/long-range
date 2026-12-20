@@ -3438,7 +3438,23 @@ pub fn ui_system(mut p: UiParams) -> Result {
                 text(ix, y, &tr!("hud_unit_info.reactive_charges", left, era.charges, era.block * 100.0), 10.5, if left > 0 { Color32::WHITE } else { rgba(255, 170, 40, 255) });
                 y += 16.0;
             }
-            let e = &ld.eco;
+            let mut eco = ld.eco.clone();
+            let ladder = &fr.defs.rules.pump_ladder;
+            let mut level_text = None;
+            if eco.ladder && !ladder.is_empty() {
+                // A ladder pump gives what its level gives (the player's pumps share a level).
+                let pl = fr.game.players.get(u.owner as usize);
+                let (lv, extra) = pl.map_or((0, 0), |p| (p.pump_level as usize, p.pump_extra));
+                let step = |l: usize| if l == 0 { (0.0, 0.0) } else { (ladder[l - 1][0], ladder[l - 1][1]) };
+                let (m, k) = step(lv.min(ladder.len()));
+                (eco.mass, eco.upkeep) = (m, k);
+                level_text = Some(tr!("hud_unit_info.pump_level", lv, ladder.len(), if extra > 0 { "+" } else { "" }));
+            }
+            let e = &eco;
+            if let Some(t) = level_text {
+                text(ix, y, &t, 12.0, rgba(180, 225, 255, 255));
+                y += 17.0;
+            }
             if e.mass > 0.0 || e.energy > 0.0 || e.upkeep > 0.0 || ld.build_rate() > 0.0 {
                 let c = rgba(180, 225, 255, 255);
                 let mut x = ix;

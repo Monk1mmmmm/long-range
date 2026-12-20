@@ -103,7 +103,13 @@ pub fn terrain_sync(
     }
     for (w, mut t) in &mut wrecks {
         if near(w.pos, 14.0) {
-            t.translation.y = map.h(w.pos);
+            if w.piece <= 0.0 && w.style != crate::sim::DEATH_SLUMP {
+                // A wreck lying on its roof or side must be set on the new ground again (`wreck_visuals`
+                // does that for one that is off its spot): knock it off the spot a hair.
+                t.translation.x += 0.01;
+            } else {
+                t.translation.y = map.h(w.pos);
+            }
         }
     }
 }

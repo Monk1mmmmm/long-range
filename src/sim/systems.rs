@@ -5,7 +5,7 @@
 //! order depends on each machine's entity layout), and angles go through `map::fm` (same results
 //! on every platform, unlike the system maths library).
 use super::*;
-use crate::data::{Defs, MoveKind, WeaponDef, WeaponKind};
+use crate::data::{Defs, MoveKind, Rules, WeaponDef, WeaponKind};
 use std::f32::consts::PI;
 
 pub fn register(app: &mut App) {
@@ -1183,6 +1183,33 @@ fn plan_binoculars(census: &Census, defs: &Defs, q: &Query<&mut Intel>, wx: &cra
     out
 }
 
+/// **Mass pump ladder** (`Rules.pump_ladder`, pumps with `eco.ladder`): `n` pumps share `surplus` (energy income minus
+/// the upkeep of everything else). `pump_ladder_share` of it is theirs; all pumps run at the highest level that
+/// share pays for, and as many pumps as the rest buys step up one more. Levels cost ever more energy per mass
+/// (the steps are convex), so evening them out gives the most mass for the energy. A pump that loses its energy
+/// drops a level by itself the next tick. Returns (level of most pumps, pumps one level higher, mass, upkeep).
+pub fn pump_levels(rules: &Rules, n: u32, surplus: f32) -> (u8, u32, f32, f32) {
+    let ladder = &rules.pump_ladder;
+    if n == 0 || ladder.is_empty() {
+        return (0, 0, 0.0, 0.0);
+    }
+    let budget = (surplus * rules.pump_ladder_share).max(0.0);
+    let nf = n as f32;
+    let at = |l: usize| if l == 0 { (0.0, 0.0) } else { (ladder[l - 1][0], ladder[l - 1][1]) };
+    let mut level = 0;
+    while level < ladder.len() && nf * at(level + 1).1 <= budget {
+        level += 1;
+    }
+    let (m, u) = at(level);
+    if level == ladder.len() {
+        return (level as u8, 0, nf * m, nf * u);
+    }
+    let (m2, u2) = at(level + 1);
+    let extra = (((budget - nf * u) / (u2 - u)).floor().max(0.0) as u32).min(n - 1);
+    let x = extra as f32;
+    (level as u8, extra, nf * m + x * (m2 - m), nf * u + x * (u2 - u))
+}
+
 fn income(census: Res<Census>, mut game: ResMut<Game>, defs: Res<Defs>) {
     for p in game.players.iter_mut() {
         p.max_mass = 0.0;
@@ -1194,6 +1221,7 @@ fn income(census: Res<Census>, mut game: ResMut<Game>, defs: Res<Defs>) {
         p.upkeep = 0.0;
     }
     let stall = defs.rules.power_stall_pump_factor;
+    let mut ladder = vec![0u32; game.players.len()];
     for c in &census.list {
         if !c.done || c.hosted {
             continue;
@@ -1205,10 +1233,22 @@ fn income(census: Res<Census>, mut game: ResMut<Game>, defs: Res<Defs>) {
         if c.paused {
             continue;
         }
+        if e.ladder && !defs.rules.pump_ladder.is_empty() {
+            ladder[c.owner as usize] += 1;
+            continue;
+        }
         // Extractors slow down with the share of energy they actually got last tick.
         p.income_m += e.mass * if e.upkeep > 0.0 { p.power.max(stall) } else { 1.0 };
         p.income_e += e.energy;
         p.upkeep += e.upkeep;
+    }
+    // Ladder pumps: see `pump_levels`.
+    for (p, n) in game.players.iter_mut().zip(ladder) {
+        let (level, extra, mass, upkeep) = pump_levels(&defs.rules, n, p.income_e - p.upkeep);
+        p.pump_level = level;
+        p.pump_extra = extra;
+        p.income_m += mass * if upkeep > 0.0 { p.power.max(stall) } else { 1.0 };
+        p.upkeep += upkeep;
     }
     // Upkeep is not taken here: it competes with construction for energy in `build_progress`,
     // so a stalled economy slows everything down proportionally instead of locking up.
@@ -2765,9 +2805,36 @@ pub fn exit_side(pos: V2, rally: Option<V2>) -> V2 {
     }
 }
 
+/// Where a unit leaving a factory stands at its rally point `rally`: the first free spot of a square
+/// grid round the point (square rings outwards); free = no other unit of the owner stands or is headed
+/// there. Falls back to the point itself when the grid is full or blocked.
+#[allow(clippy::type_complexity)]
+fn rally_slot(others: &Query<(&Unit, &Body, &Orders), (Without<Factory>, Without<Hosted>)>, map: &MapData, nav: &Nav, owner: u8, id: u32, rally: V2, radius: f32) -> V2 {
+    let gap = (radius * 2.0 * 1.25 + 0.5).max(1.5);
+    let mut targets: Vec<V2> = vec![];
+    for (o, b, ord) in others.iter() {
+        if o.owner == owner && o.id != id && b.pos.dist(rally) < 40.0 {
+            targets.push(ord.0.last().and_then(order_point).unwrap_or(b.pos));
+        }
+    }
+    let mut cells: Vec<(i32, i32)> = (-5..=5).flat_map(|i| (-5..=5).map(move |j| (i, j))).collect();
+    cells.sort_by_key(|&(i, j)| (i.abs().max(j.abs()), i * i + j * j, i, j));
+    for (i, j) in cells {
+        let p = rally + v2(i as f32, j as f32) * gap;
+        if !map.on_map(p) || !crate::map::passable_for(nav.at(map, p), crate::map::WAY_LAND) {
+            continue;
+        }
+        if targets.iter().all(|t| (t.x - p.x).abs() >= gap * 0.95 || (t.y - p.y).abs() >= gap * 0.95) {
+            return p;
+        }
+    }
+    rally
+}
+
 #[allow(clippy::type_complexity)]
 fn factories(
     mut q: Query<(&Unit, &Body, &mut Factory, &mut Builder, Has<Upgrading>), Without<UnderConstruction>>,
+    others: Query<(&Unit, &Body, &Orders), (Without<Factory>, Without<Hosted>)>,
     census: Res<Census>,
     defs: Res<Defs>,
     map: Res<MapData>,
@@ -2816,10 +2883,20 @@ fn factories(
                     rally = v2((x as f32 + 0.5) * CELL, (y as f32 + 0.5) * CELL);
                 }
             }
+            // Units for a plain rally point stand in a square round it, not all on the one spot
+            // (not when a transport fetches this factory's units: it matches their orders).
+            let mut route = route.clone();
+            if !pd.is_air() && !pd.is_naval() && route.len() <= 1 && route.iter().all(|o| matches!(o, Order::Move(_))) {
+                let fetched = others.iter().any(|(o, _, ord)| o.owner == u.owner && matches!(ord.0.first(), Some(Order::Assist(fid)) if *fid == u.id));
+                if !fetched {
+                    rally = rally_slot(&others, &map, &nav, u.owner, p.id, rally, p.radius);
+                    route = vec![Order::Move(rally)];
+                }
+            }
             let pos = if pd.is_air() { body.pos } else { exit };
             commands.entity(p.e).remove::<Hosted>().insert((
                 Body { pos, y: if pd.floats() { map.surface(pos) } else { map.h(pos) } + pd.mv.altitude, yaw: if pd.is_air() { PI * 0.5 } else { yaw }, vel: v2(0.0, 0.0) },
-                Orders(if route.is_empty() { vec![Order::Move(rally)] } else { route.clone() }),
+                Orders(if route.is_empty() { vec![Order::Move(rally)] } else { route }),
                 Mover { anchor: rally, path_goal: pos, ..default() },
             ));
         };
@@ -3323,6 +3400,7 @@ fn locomotion(
             body.vel = v2(0.0, 0.0);
             continue;
         }
+        let face_at = m.face.take();
         if m.hold > 0.0 && mv.kind != MoveKind::Plane {
             // Set up to fire: stays where it is, hull and all, until the hold runs out.
             m.hold = (m.hold - DT).max(0.0);
@@ -3389,9 +3467,13 @@ fn locomotion(
             MoveKind::Land => {
                 let Some(g) = m.goal else {
                     m.path.clear();
-                    m.yaw_rate = 0.0;
                     m.stuck = 0;
                     m.speed = 0.0;
+                    // A standing tank in a shootout swings its hull square onto the enemy.
+                    match face_at {
+                        Some(f) if f.dist(body.pos) > 0.5 => body.yaw = steer(body.yaw, (f - body.pos).angle(), turn, mv.turn_accel.to_radians(), &mut m.yaw_rate),
+                        _ => m.yaw_rate = 0.0,
+                    }
                     body.vel = v2(0.0, 0.0);
                     body.y = if df.floats() { map.surface(body.pos) } else { map.h(body.pos) };
                     continue;
@@ -3928,6 +4010,9 @@ impl Lane<'_> {
     }
 }
 
+/// Seconds a turret keeps pointing where its target was after losing it, before swinging back to the front.
+const TURRET_HOLD: f32 = 4.0;
+
 #[allow(clippy::type_complexity, clippy::too_many_arguments)]
 fn weapons(
     mut q: Query<(&Unit, &Body, &mut Weapons, Option<&mut Mover>, Option<&Hosted>), Without<UnderConstruction>>,
@@ -3947,6 +4032,7 @@ fn weapons(
     let wx_spread = defs.rules.weather_of(game.weather).spread;
     for (u, body, mut ws, mut mover, hosted) in q.iter_mut().sort_by_key::<&Unit, _>(|u| u.id) {
         let mut ground_volleys = 0u16;
+        let mut face_set = false;
         // Still falling from an airdrop.
         if mover.as_ref().is_some_and(|m| m.drop > 0.0) {
             continue;
@@ -4150,8 +4236,16 @@ fn weapons(
             let aim_at = gpoint.map(|p| (p, v2(0.0, 0.0), 0.0)).or(target.map(|c| (c.center() + Vec3::Y * lift, c.vel, c.spin)));
             let Some((tp, tv, spin)) = aim_at else {
                 burst!();
-                // Nothing to shoot: a turret stays where it last pointed (no swing back to the front).
-                if w.turret.is_none() {
+                // Nothing to shoot: a turret keeps watching where it last pointed for `TURRET_HOLD`
+                // seconds (the target may come back into sight), then swings back to the front.
+                // (Armoured units only: infantry torsos keep the old behaviour.)
+                if let Some(t) = w.turret.as_ref().filter(|_| df.is_armored()) {
+                    st.idle += DT;
+                    if st.idle > TURRET_HOLD {
+                        st.yaw = turn_toward(st.yaw, body.yaw, t.yaw_speed.to_radians() * DT);
+                        st.pitch = turn_toward(st.pitch, 0.0, t.pitch_speed.to_radians() * DT);
+                    }
+                } else if w.turret.is_none() {
                     st.yaw = body.yaw;
                     st.pitch = 0.0;
                 }
@@ -4183,6 +4277,14 @@ fn weapons(
             }
 
             // --- lay the gun
+            st.idle = 0.0;
+            // An armoured unit with a turret that is shooting at an enemy unit squares its hull to it.
+            if w.turret.is_some() && !face_set && gpoint.is_none() && df.is_armored() && mover.as_ref().is_some_and(|m| m.goal.is_none()) {
+                if let (Some(c), Some(m)) = (target.filter(|c| !c.structure && !c.air && !c.mine && !c.fieldwork), mover.as_mut()) {
+                    m.face = Some(c.pos);
+                    face_set = true;
+                }
+            }
             let sol = solve(w, origin, tp, tv, spin, g);
             st.speed = sol.speed;
             let aligned = if let Some(t) = &w.turret {
@@ -5222,7 +5324,8 @@ fn deaths(
         if reclaimed.contains(&u.id) {
             continue;
         }
-        fx.push(b.pos.at(b.y + d.height() * 0.5), FX_DEATH, d.radius() * 1.6 + 0.6);
+        let style = if uc.is_none() { death_style(d, u.id) } else { DEATH_SLUMP };
+        fx.push_snd(b.pos.at(b.y + d.height() * 0.5), FX_DEATH, d.radius() * 1.6 + 0.6, style);
         if d.is_structure() && uc.is_none() {
             fx.push(b.pos.at(b.y + d.height() * 0.5), FX_COLLAPSE, d.radius() * 1.6 + 0.6);
         }
@@ -5260,9 +5363,23 @@ fn deaths(
                     mass -= burst;
                 }
             }
+            // A vehicle that cooks off or is blown apart flings lumps of itself about (they are reclaimable too).
+            if drops && !d.is_structure() {
+                let (share, n) = match style {
+                    DEATH_COOKOFF => (0.3, 3),
+                    DEATH_SHATTER => (0.55, 6),
+                    _ => (0.0, 0),
+                };
+                let burst = mass * share;
+                let n = ((burst / dr.min_mass.max(0.01)) as u32).min(n);
+                if n > 0 {
+                    new_pieces += drop_debris(&mut commands, &mut game, &mut rng.0, d, u.def, b, burst, n, true);
+                    mass -= burst;
+                }
+            }
             if mass >= 5.0 {
                 let id = game.alloc();
-                spawn_wreck(&mut commands, Wreck { id, def: u.def, mass, pos: b.pos, y: b.y, yaw: b.yaw, revive_at, ..default() });
+                spawn_wreck(&mut commands, Wreck { id, def: u.def, mass, pos: b.pos, y: b.y, yaw: b.yaw, revive_at, style, born: tick, ..default() });
                 new_wrecks += 1;
             }
         }
@@ -5329,7 +5446,7 @@ fn drop_debris(commands: &mut Commands, game: &mut Game, rng: &mut Rng, d: &crat
         let yaw = rng.range(-PI, PI);
         // Bigger for heavier pieces and bigger buildings.
         let piece = (0.2 + 0.1 * m.sqrt() + 0.07 * r).min(2.5);
-        spawn_wreck(commands, Wreck { id, def, mass: m, pos: start, y, yaw, piece, falling: true, vel: Vec3::new(dir.x * out, up, dir.y * out).into(), revive_at: 0, hurt: 0.0, heap: false });
+        spawn_wreck(commands, Wreck { id, def, mass: m, pos: start, y, yaw, piece, falling: true, vel: Vec3::new(dir.x * out, up, dir.y * out).into(), revive_at: 0, hurt: 0.0, heap: false, ..default() });
     }
     n as usize
 }
@@ -5461,7 +5578,7 @@ fn drop_heap(commands: &mut Commands, game: &mut Game, rng: &mut Rng, map: &MapD
         let id = game.alloc();
         let yaw = rng.range(-PI, PI);
         let y = map.h(p) + mound_add(radius, height, p.dist(pos));
-        spawn_wreck(commands, Wreck { id, def, mass: m, pos: p, y, yaw, piece, falling: false, vel: V3::default(), revive_at: 0, hurt: 0.0, heap: true });
+        spawn_wreck(commands, Wreck { id, def, mass: m, pos: p, y, yaw, piece, falling: false, vel: V3::default(), revive_at: 0, hurt: 0.0, heap: true, ..default() });
     }
 }
 
@@ -5776,7 +5893,25 @@ fn drones(
                 bay.cd = dr.cooldown;
             }
             bay.cd = (bay.cd - DT).max(0.0);
-            if bay.out.is_empty() && bay.cd <= 0.0 && c.done && c.hp > 0.0 {
+            // Spent drones come back one at a time for a flow of mass (not while paused), in id order.
+            if dr.capacity > 0 && bay.used > 0 && dr.recharge > 0.0 && !c.paused {
+                let step = DT / dr.recharge;
+                let mut r = 1.0;
+                if let Some(pl) = game.players.get_mut(u.owner as usize) {
+                    let want = dr.recharge_mass * step;
+                    r = if want > 0.0 { (pl.mass.max(0.0) / want).min(1.0) } else { 1.0 };
+                    pl.mass -= want * r;
+                    pl.spend_m += want * r / DT;
+                    game.stats.tally(u.owner).mass_spent += (want * r) as f64;
+                }
+                bay.recharge += step * r;
+                if bay.recharge >= 0.9999 {
+                    bay.recharge = 0.0;
+                    bay.used -= 1;
+                }
+            }
+            if bay.out.is_empty() && bay.cd <= 0.0 && c.done && c.hp > 0.0 && (dr.capacity == 0 || bay.used < dr.capacity) {
+                bay.used = bay.used.saturating_add(1);
                 spawns.push((dr.def, u.owner, body.pos, body.yaw, u.id));
             }
         } else if let Some(dc) = &d.decoys {
