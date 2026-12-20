@@ -107,10 +107,10 @@ infantry("master_builder", ("Master Builder", "Майстер-будівельн
          3, 130, (220, 1500, 800), 4.2, icon=("bot", ["eng"]), regen=0.6, assault=3, model=mdl("organizer", 1.0, "organizer"),
          eco={"store_mass": 30}, build={"rate": 24, "range": 7, "categories": ["structure", "convert", "fortification"], "tier": 3, "revive": True, "revive_speed": 4.0, "revive_bonus": 0.5},
          weapons=[weapon("Pistol", "Пістолет", prefer="infantry", damage=2, range=10, reload=0.5, speed=30, kind="direct", damage_type="SmallArms", spread=0.8, turret=rifle_turret())])
-infantry("rpg", ("RPG Fighter", "Гранатометник", "Infantry with a rocket-propelled grenade. One strong shot at armour, then a long reload; best from a window.",
-                 "Піхотинець із реактивним гранатометом. Один сильний постріл по броні, потім довга перезарядка; найкраще з вікна."),
+infantry("rpg", ("RPG Fighter", "Гранатометник", "Infantry with a rocket-propelled grenade. One strong shot at armour, then a long reload; eight rounds, spent ones come back for mass; best from a window.",
+                 "Піхотинець із реактивним гранатометом. Один сильний постріл по броні, потім довга перезарядка; вісім ракет, витрачені повертаються за масу; найкраще з вікна."),
          2, 100, (110, 800, 350), 4.4, icon=("bot", ["line"]),
-         weapons=[weapon("RPG", "РПГ", prefer="armored", damage=150, range=45, reload=9.0, speed=26, kind="direct", damage_type="AP", radius=1.5, spread=0.5, aim_time=1.5, turret=rifle_turret())])
+         weapons=[weapon("RPG", "РПГ", ammo=8, rearm=30, rearm_mass=12, prefer="armored", damage=150, range=45, reload=9.0, speed=26, kind="direct", damage_type="AP", radius=1.5, spread=0.5, aim_time=1.5, turret=rifle_turret())])
 infantry("marksman", ("Marksman", "Снайпер", "Patient shooter with a scoped rifle: picks off infantry from far away, and shrugs off the wait for a clear shot.",
                       "Терплячий стрілець з оптичною гвинтівкою: вибиває піхоту здалеку."),
          2, 70, (90, 900, 400), 4.4, icon=("bot", ["scope"]),
@@ -123,13 +123,13 @@ infantry("mortar_team", ("Mortar Crew", "Мінометний розрахуно
                          "Двоє людей і міномет: закидає міни за стіни й пагорби туди, що бачать розвідники. Не б'є зблизька; стріляє лише стоячи."),
          2, 90, (95, 700, 380), 3.8, icon=("bot", ["dot"]), size=(0.9, 0.9, 0.9), cats=["artillery"],
          weapons=[weapon("Mortar", "Міномет", damage=48, range=105, reload=3.8, speed=50, kind="high_arc", damage_type="Explosive", radius=4.0, min_range=25, spread=7.0, aim_time=0.5, hold=3.0, turret=rifle_turret())])
-infantry("quad_pilot", ("Quadcopter Pilot", "Пілот квадрокоптера", "Hobbyist with a scout quadcopter that flies ahead and locks its camera on enemies. A lost quadcopter is replaced after 20 s. Armed only with a pistol.",
-                        "Аматор зі розвідувальним квадрокоптером, що летить уперед і стежить камерою за ворогами. Втрачений квадрокоптер замінюється за 20 с. Озброєний лише пістолетом."),
-         3, 80, (170, 1800, 700), 4.2, icon=("bot", ["ring"]), drone={"unit": "quadcopter", "cooldown": 20, "leash": 75}, assault=3,
+infantry("quad_pilot", ("Quadcopter Pilot", "Пілот квадрокоптера", "Hobbyist with a scout quadcopter that flies ahead and locks its camera on enemies. A lost quadcopter is replaced after 20 s. Eight in stock, one more every 20 s for mass. Armed only with a pistol.",
+                        "Аматор зі розвідувальним квадрокоптером, що летить уперед і стежить камерою за ворогами. Втрачений квадрокоптер замінюється за 20 с. Вісім у запасі, ще один кожні 20 с за масу. Озброєний лише пістолетом."),
+         3, 80, (170, 1800, 700), 4.2, icon=("bot", ["ring"]), drone={"unit": "quadcopter", "cooldown": 20, "leash": 75, "capacity": 8, "recharge": 20, "recharge_mass": 12}, assault=3,
          weapons=[weapon("Pistol", "Пістолет", prefer="infantry", damage=2, range=10, reload=0.5, speed=30, kind="direct", damage_type="SmallArms", spread=0.8, turret=rifle_turret())])
-infantry("fpv_pilot", ("FPV Pilot", "FPV-пілот", "Wears goggles and flies a kamikaze FPV drone as strong as an anti-tank missile into the nearest target; a new drone is ready 20 s after the last. Armed only with a pistol.",
-                       "В окулярах веде FPV-дрон-камікадзе з силою протитанкової ракети в найближчу ціль; новий дрон готовий за 20 с. Озброєний лише пістолетом."),
-         3, 80, (200, 2100, 750), 4.2, icon=("bot", ["chevron"]), drone={"unit": "fpv_drone", "cooldown": 20, "leash": 75}, assault=3,
+infantry("fpv_pilot", ("FPV Pilot", "FPV-пілот", "Wears goggles and flies a kamikaze FPV drone as strong as an anti-tank missile into the nearest target; a new drone is ready 20 s after the last. Eight drones in stock, one more every 20 s for mass. Armed only with a pistol.",
+                       "В окулярах веде FPV-дрон-камікадзе з силою протитанкової ракети в найближчу ціль; новий дрон готовий за 20 с. Вісім дронів у запасі, ще один кожні 20 с за масу. Озброєний лише пістолетом."),
+         3, 80, (200, 2100, 750), 4.2, icon=("bot", ["chevron"]), drone={"unit": "fpv_drone", "cooldown": 20, "leash": 75, "capacity": 8, "recharge": 20, "recharge_mass": 12}, assault=3,
          weapons=[weapon("Pistol", "Пістолет", prefer="infantry", damage=2, range=10, reload=0.5, speed=30, kind="direct", damage_type="SmallArms", spread=0.8, turret=rifle_turret())])
 
 # ------------------------------------------------------------------------------------------------ drones

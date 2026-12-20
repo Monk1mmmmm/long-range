@@ -764,7 +764,8 @@ pub struct Move {
 // stays within `leash` of its operator: idle, a recon drone hovers ahead of it and backs off from known anti-air,
 // a strike drone waits beside it and flies at the operator's target (attack order) or the nearest known enemy
 // within the leash, preferring armour. Orders given to a drone are kept within the leash. Without its operator a
-// drone falls.
+// drone falls. With `capacity` the operator holds a limited stock (`Bay.used` launched and not yet restored), like
+// missile rounds: one comes back per `recharge` s for `recharge_mass` mass, and none launches while the stock is empty.
 /// A drone a unit carries and keeps in the air near it.
 #[derive(Deserialize, Clone, Debug)]
 pub struct DroneDef {
@@ -776,6 +777,16 @@ pub struct DroneDef {
     /// How far from its operator the drone may fly.
     #[serde(default = "drone_leash")]
     pub leash: f32,
+    /// Drones the unit can launch before its stock is spent (each launch uses one, like a missile round;
+    /// 0 = unlimited). Spent ones come back one at a time, every `recharge` seconds.
+    #[serde(default)]
+    pub capacity: u16,
+    /// Seconds to make ready one spent drone (counted while the stock is below `capacity`).
+    #[serde(default)]
+    pub recharge: f32,
+    /// Mass one recharged drone costs, paid as a flow over `recharge` (slowed by a mass stall).
+    #[serde(default)]
+    pub recharge_mass: f32,
     #[serde(skip)]
     pub def: DefId,
 }

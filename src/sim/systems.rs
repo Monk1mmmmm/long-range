@@ -5776,7 +5776,25 @@ fn drones(
                 bay.cd = dr.cooldown;
             }
             bay.cd = (bay.cd - DT).max(0.0);
-            if bay.out.is_empty() && bay.cd <= 0.0 && c.done && c.hp > 0.0 {
+            // Spent drones come back one at a time for a flow of mass (not while paused), in id order.
+            if dr.capacity > 0 && bay.used > 0 && dr.recharge > 0.0 && !c.paused {
+                let step = DT / dr.recharge;
+                let mut r = 1.0;
+                if let Some(pl) = game.players.get_mut(u.owner as usize) {
+                    let want = dr.recharge_mass * step;
+                    r = if want > 0.0 { (pl.mass.max(0.0) / want).min(1.0) } else { 1.0 };
+                    pl.mass -= want * r;
+                    pl.spend_m += want * r / DT;
+                    game.stats.tally(u.owner).mass_spent += (want * r) as f64;
+                }
+                bay.recharge += step * r;
+                if bay.recharge >= 0.9999 {
+                    bay.recharge = 0.0;
+                    bay.used -= 1;
+                }
+            }
+            if bay.out.is_empty() && bay.cd <= 0.0 && c.done && c.hp > 0.0 && (dr.capacity == 0 || bay.used < dr.capacity) {
+                bay.used = bay.used.saturating_add(1);
                 spawns.push((dr.def, u.owner, body.pos, body.yaw, u.id));
             }
         } else if let Some(dc) = &d.decoys {
