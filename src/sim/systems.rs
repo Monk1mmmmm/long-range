@@ -2765,9 +2765,36 @@ pub fn exit_side(pos: V2, rally: Option<V2>) -> V2 {
     }
 }
 
+/// Where a unit leaving a factory stands at its rally point `rally`: the first free spot of a square
+/// grid round the point (square rings outwards); free = no other unit of the owner stands or is headed
+/// there. Falls back to the point itself when the grid is full or blocked.
+#[allow(clippy::type_complexity)]
+fn rally_slot(others: &Query<(&Unit, &Body, &Orders), (Without<Factory>, Without<Hosted>)>, map: &MapData, nav: &Nav, owner: u8, id: u32, rally: V2, radius: f32) -> V2 {
+    let gap = (radius * 2.0 * 1.25 + 0.5).max(1.5);
+    let mut targets: Vec<V2> = vec![];
+    for (o, b, ord) in others.iter() {
+        if o.owner == owner && o.id != id && b.pos.dist(rally) < 40.0 {
+            targets.push(ord.0.last().and_then(order_point).unwrap_or(b.pos));
+        }
+    }
+    let mut cells: Vec<(i32, i32)> = (-5..=5).flat_map(|i| (-5..=5).map(move |j| (i, j))).collect();
+    cells.sort_by_key(|&(i, j)| (i.abs().max(j.abs()), i * i + j * j, i, j));
+    for (i, j) in cells {
+        let p = rally + v2(i as f32, j as f32) * gap;
+        if !map.on_map(p) || !crate::map::passable_for(nav.at(map, p), crate::map::WAY_LAND) {
+            continue;
+        }
+        if targets.iter().all(|t| (t.x - p.x).abs() >= gap * 0.95 || (t.y - p.y).abs() >= gap * 0.95) {
+            return p;
+        }
+    }
+    rally
+}
+
 #[allow(clippy::type_complexity)]
 fn factories(
     mut q: Query<(&Unit, &Body, &mut Factory, &mut Builder, Has<Upgrading>), Without<UnderConstruction>>,
+    others: Query<(&Unit, &Body, &Orders), (Without<Factory>, Without<Hosted>)>,
     census: Res<Census>,
     defs: Res<Defs>,
     map: Res<MapData>,
@@ -2816,10 +2843,20 @@ fn factories(
                     rally = v2((x as f32 + 0.5) * CELL, (y as f32 + 0.5) * CELL);
                 }
             }
+            // Units for a plain rally point stand in a square round it, not all on the one spot
+            // (not when a transport fetches this factory's units: it matches their orders).
+            let mut route = route.clone();
+            if !pd.is_air() && !pd.is_naval() && route.len() <= 1 && route.iter().all(|o| matches!(o, Order::Move(_))) {
+                let fetched = others.iter().any(|(o, _, ord)| o.owner == u.owner && matches!(ord.0.first(), Some(Order::Assist(fid)) if *fid == u.id));
+                if !fetched {
+                    rally = rally_slot(&others, &map, &nav, u.owner, p.id, rally, p.radius);
+                    route = vec![Order::Move(rally)];
+                }
+            }
             let pos = if pd.is_air() { body.pos } else { exit };
             commands.entity(p.e).remove::<Hosted>().insert((
                 Body { pos, y: if pd.floats() { map.surface(pos) } else { map.h(pos) } + pd.mv.altitude, yaw: if pd.is_air() { PI * 0.5 } else { yaw }, vel: v2(0.0, 0.0) },
-                Orders(if route.is_empty() { vec![Order::Move(rally)] } else { route.clone() }),
+                Orders(if route.is_empty() { vec![Order::Move(rally)] } else { route }),
                 Mover { anchor: rally, path_goal: pos, ..default() },
             ));
         };
