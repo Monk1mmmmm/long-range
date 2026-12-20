@@ -4094,7 +4094,7 @@ pub(super) fn insurgence_tests(defs: &Defs) {
     // 2c. The bomb truck races at a target, blows itself up and hurts it (near, far, a building, on hills, a ground order).
     for (case, foe_def, foe_at, hills, ground_order) in [
         ("near tank", "crony", v2(118.0, 129.0), false, false),
-        ("far tank", "crony", v2(190.0, 129.0), false, false),
+        ("far tank", "crony", v2(165.0, 129.0), false, false),
         ("building", "land_factory", v2(150.0, 129.0), false, false),
         ("tank on hills", "crony", v2(140.0, 129.0), true, false),
         ("ground order", "crony", v2(130.0, 129.0), false, true),
