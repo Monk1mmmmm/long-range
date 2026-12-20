@@ -5121,7 +5121,7 @@
    ],
    "footprint": 1,
    "fieldwork": {
-    "cover": 0.6,
+    "cover": 0.7,
     "dig": 0.8
    },
    "wreck": false,

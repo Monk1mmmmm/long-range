@@ -8,6 +8,7 @@ Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 Combat
 - Tanks square their hull to the enemy in a shootout, and a turret holds its aim 4 s after the target is lost before it returns to the front.
 - Drone operators hold a limited stock of drones that recharges slowly (`capacity`, `recharge`, `recharge_mass` in `drone`); none launches while the stock is empty.
+- Trenches give 70% cover (was 60%), so four men in a trench hold against six on attack-move.
 - Insurgence RPG and drones are bigger; the radar jammer's radius is longer.
 
 Death animations

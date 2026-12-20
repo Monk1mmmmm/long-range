@@ -2809,9 +2809,14 @@ pub(super) fn fieldwork_tests(defs: &Defs) {
         spawn(world, &map, "sandbags", 1, spot, 0.0);
         spawn(world, &map, "trench", 1, spot + v2(2.0, 0.0), 0.0);
         let pike = spawn(world, &map, "pike", 0, v2(111.0, 101.0), 0.0);
-        world.resource_mut::<CommandQueue>().0.push((0, Command::Orders { ids: vec![pike], orders: vec![Order::AttackGround { pos: spot + v2(1.0, 0.0), radius: 0.0 }], queue: false }));
         let mut gone_at = None;
         for t in 0..3000 {
+            // A ground order is over after a few volleys, so the mortar is told again every 6 s (a hair to
+            // the side, so that it is a new order).
+            if t % 60 == 0 {
+                let pos = spot + v2(1.0 + 0.1 * ((t / 60) % 2) as f32, 0.0);
+                world.resource_mut::<CommandQueue>().0.push((0, Command::Orders { ids: vec![pike], orders: vec![Order::AttackGround { pos, radius: 0.0 }], queue: false }));
+            }
             world.run_schedule(SimTick);
             if world.query::<&Unit>().iter(world).filter(|u| u.owner == 1 && defs.get(u.def).is_fieldwork()).count() == 0 {
                 gone_at = Some(t);
