@@ -74,12 +74,14 @@ def faction(f):
         if FIELD_BUILD in cats:
             cats.remove(FIELD_BUILD)
             # Combat engineers are plain engineers here: no gun, radar or extra price.
-            u.pop("weapons", None)
-            u.pop("radar", None)
-            u["eco"].pop("upkeep", None)
-            u["eco"].pop("store_energy", None)
-            u["cost"] = ENG_BACK[u["id"]]["cost"] if u["id"] in ENG_BACK else u["cost"]
-            u["desc"] = ENG_BACK[u["id"]]["desc"]
+            # (Only the Coalition's engineers have an earlier form to go back to; other builders just lose the category.)
+            if u["id"] in ENG_BACK:
+                u.pop("weapons", None)
+                u.pop("radar", None)
+                u["eco"].pop("upkeep", None)
+                u["eco"].pop("store_energy", None)
+                u["cost"] = ENG_BACK[u["id"]]["cost"]
+                u["desc"] = ENG_BACK[u["id"]]["desc"]
         u.pop("reactive", None)  # no reactive (dynamic) armor
         if u.get("move"):
             u["hp"] = round(u["hp"] * (COMMANDER_HP if u["id"] == f.get("commander") else MOBILE_HP))
