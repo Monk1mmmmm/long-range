@@ -3,6 +3,11 @@
 Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 (`scripts/release.sh` / `scripts/release.ps1` pick it up automatically).
 
+## v0.22.1
+
+Economy
+- The mass pump ladder is now the default: one Mass Pump climbs six levels by itself as spare energy allows (energy 5/20/80/320/1280/5120, mass 1/3/6/10/15/21), and the Mk2 and Mk3 pumps are gone from the Coalition roster. The old pumps live on in the new game data preset **NoLadder** (it replaces the PumpLadder preset). The Insurgence pumps are unchanged. The Relaxed preset is regenerated with the ladder (and now includes the Insurgence). Guides updated.
+
 ## v0.22.0
 
 Combat

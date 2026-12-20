@@ -3284,7 +3284,7 @@
   {
    "id": "pump",
    "name": "Mass Pump",
-   "desc": "Extracts mass from a deposit. Upgradeable (U).",
+   "desc": "Extracts mass from a deposit. Rises through levels by itself as the energy allows.",
    "tier": 1,
    "hp": 600,
    "armor": "Structure",
@@ -3316,104 +3316,17 @@
    "footprint": 1,
    "built_by": "structure",
    "eco": {
-    "mass": 2,
-    "upkeep": 4
+    "mass": 1.0,
+    "upkeep": 5.0,
+    "ladder": true
    },
    "needs_deposit": true,
-   "upgrade": "pump2",
    "build": {
     "rate": 10,
     "range": 0,
     "categories": [],
     "tier": 1
    }
-  },
-  {
-   "id": "pump2",
-   "name": "Mass Pump Mk2",
-   "desc": "Triple output, more upkeep. Built by tier 2+ engineers or upgraded from a Mass Pump (U).",
-   "tier": 2,
-   "hp": 3000,
-   "armor": "Structure",
-   "cost": {
-    "mass": 900,
-    "energy": 5000,
-    "time": 900
-   },
-   "size": [
-    2.0,
-    1.4,
-    2.0
-   ],
-   "hit_box": [1.84, 1.37, 2.0],
-   "icon": {
-    "shape": "structure",
-    "glyphs": [
-     "mass"
-    ]
-   },
-   "model": {
-    "mesh": "models/pump2.glb",
-    "albedo": "models/pump2_albedo.png",
-    "team_mask": "models/pump2_team.png",
-    "scale": 1,
-    "brightness": 1.0
-   },
-   "portrait": "icons/units/pump2.png",
-   "footprint": 1,
-   "built_by": "structure",
-   "eco": {
-    "mass": 6,
-    "upkeep": 20
-   },
-   "needs_deposit": true,
-   "upgrade": "pump3",
-   "build": {
-    "rate": 15,
-    "range": 0,
-    "categories": [],
-    "tier": 2
-   }
-  },
-  {
-   "id": "pump3",
-   "name": "Mass Pump Mk3",
-   "desc": "Maximum extraction, heavy energy upkeep. Built by tier 3 engineers or upgraded from a Mk2 pump.",
-   "tier": 3,
-   "hp": 8400,
-   "armor": "Structure",
-   "cost": {
-    "mass": 3000,
-    "energy": 30000,
-    "time": 2875
-   },
-   "size": [
-    2.0,
-    1.6,
-    2.0
-   ],
-   "hit_box": [1.72, 1.92, 1.93],
-   "icon": {
-    "shape": "structure",
-    "glyphs": [
-     "mass"
-    ]
-   },
-   "model": {
-    "mesh": "models/pump3.glb",
-    "albedo": "models/pump3_albedo.png",
-    "team_mask": "models/pump3_team.png",
-    "scale": 1,
-    "brightness": 1.0
-   },
-   "portrait": "icons/units/pump3.png",
-   "footprint": 1,
-   "built_by": "structure",
-   "eco": {
-    "mass": 12,
-    "upkeep": 60
-   },
-   "needs_deposit": true
   },
   {
    "id": "windmill",

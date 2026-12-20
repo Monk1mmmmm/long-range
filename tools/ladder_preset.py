@@ -1,4 +1,12 @@
 #!/usr/bin/env python3
+"""Turns the no-ladder data (the "NoLadder" preset, Mk1-3 mass pumps) into the pump ladder data.
+
+The built-in data (assets/data) has the ladder since 0.22.1; the NoLadder preset keeps the old pumps. The one Mass Pump
+climbs a ladder of levels by itself (rules.pump_ladder, `eco.ladder` on the unit): all of a player's pumps run at the
+highest level the spare energy pays for and drop a level when the energy goes (sim/systems.rs `pump_levels`).
+This script is for trying other numbers: python3 tools/ladder_preset.py [mass,mass,... [out folder name under presets]]
+writes presets/<name> (default "PumpLadder", then play it with LR_PRESET) from the NoLadder preset. To change the built-in
+data, edit assets/data by hand (keep its formatting) and keep the NoLadder preset as it is.
 """Writes the "PumpLadder" data preset (assets/data/presets/PumpLadder) from the built-in data.
 
 Alternate mass pump system: no Mk2 / Mk3 upgrades. The one Mass Pump climbs a ladder of levels by itself
@@ -12,6 +20,7 @@ import shutil
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent / "assets" / "data"
+SRC = ROOT / "presets" / "NoLadder"
 OUT = ROOT / "presets" / (sys.argv[2] if len(sys.argv) > 2 else "PumpLadder")
 
 # Energy upkeep per pump of each level (the friend's progression: x4 per level after the first, x5 at the start).
@@ -31,14 +40,14 @@ def ladder():
 
 
 def rules():
-    r = json.loads((ROOT / "rules.json").read_text(encoding="utf-8"))
+    r = json.loads((SRC / "rules.json").read_text(encoding="utf-8"))
     r["pump_ladder"] = ladder()
     r["pump_ladder_share"] = SHARE
     r["_comment_pump_ladder"] = (
         "Mass pumps with eco.ladder have levels: [mass per second, energy upkeep] of one pump at level 1, 2, 3... "
         "All of a player's pumps run at the highest level that pump_ladder_share of the spare energy (income minus other "
         "upkeep) pays for, as many as the rest buys one level higher; they drop by themselves when energy is lost.")
-    r["_comment_preset"] = "PumpLadder preset, made by tools/ladder_preset.py from the built-in data."
+    r["_comment_preset"] = "Made by tools/ladder_preset.py from the NoLadder preset."
     return r
 
 
@@ -67,7 +76,7 @@ def main():
     if OUT.exists():
         shutil.rmtree(OUT)
     write(OUT / "rules.json", rules())
-    for fp in sorted((ROOT / "factions").glob("*.json")):
+    for fp in sorted((SRC / "factions").glob("*.json")):
         write(OUT / "factions" / fp.name, faction(json.loads(fp.read_text(encoding="utf-8"))))
     print(f"wrote {OUT}")
 

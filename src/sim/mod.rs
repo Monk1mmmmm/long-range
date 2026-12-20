@@ -2640,7 +2640,7 @@ mod tests {
     /// The mass pump ladder: levels rise with the spare energy, even out over the pumps, drop when energy goes.
     #[test]
     fn pump_ladder_levels() {
-        let rules: crate::data::Rules = serde_json::from_slice(&std::fs::read(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/data/presets/PumpLadder/rules.json")).unwrap()).unwrap();
+        let rules: crate::data::Rules = serde_json::from_slice(&std::fs::read(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/data/rules.json")).unwrap()).unwrap();
         let ladder = &rules.pump_ladder;
         assert_eq!(ladder.len(), 6);
         let at = |n: u32, spare: f32| systems::pump_levels(&rules, n, spare / rules.pump_ladder_share);

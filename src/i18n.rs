@@ -455,6 +455,14 @@ mod tests {
                 data(format!("weapons.{}", slug(&w.name)), &w.name);
             }
         }
+        // The NoLadder preset keeps the Mk2 / Mk3 mass pumps, whose texts stay in the language files.
+        let old = crate::data::Defs::load_preset(&crate::data::asset_root(), "NoLadder").unwrap();
+        for d in old.units.iter().filter(|d| !defs.units.iter().any(|b| b.id == d.id)) {
+            data(format!("units.{}.name", d.id), &d.name);
+            if !d.desc.is_empty() {
+                data(format!("units.{}.desc", d.id), &d.desc);
+            }
+        }
         for w in &defs.rules.weather {
             data(format!("weather.{}.name", w.id), &w.name);
             if !w.desc.is_empty() {

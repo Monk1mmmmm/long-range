@@ -21,7 +21,7 @@ Open **Game data presets** in the main menu. A preset is a named copy of all the
 
 **Check and save** tests the data the way the game loads it, and only saves if it is sound.
 
-The host picks a preset under **Game data** in the lobby. The other players receive it when the game starts and keep it as a preset, so nobody has to copy files. The game ships with two presets: **Relaxed** and **PumpLadder** (no Mass Pump upgrades: the pumps climb through six levels by themselves as spare energy allows, from +1 mass for 5 energy to +21 mass for 5120).
+The host picks a preset under **Game data** in the lobby. The other players receive it when the game starts and keep it as a preset, so nobody has to copy files. The game ships with two presets: **Relaxed** and **NoLadder** (the old Mass Pump Mk1-3 upgrades; in the normal game the pumps climb through six levels by themselves as spare energy allows, from +1 mass for 5 energy to +21 mass for 5120).
 
 Presets you make are stored in your settings folder. They survive updates.
 

@@ -656,7 +656,7 @@
     },
     "pump": {
       "name": "Mass Pump",
-      "desc": "Extracts mass from a deposit. Upgradeable (U)."
+      "desc": "Extracts mass from a deposit. Rises through levels by itself as the energy allows."
     },
     "pump2": {
       "name": "Mass Pump Mk2",

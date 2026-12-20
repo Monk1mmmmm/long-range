@@ -23,11 +23,7 @@
     3.5,
     3.75
    ],
-   "hit_box": [
-    2.4,
-    3.45,
-    2.1
-   ],
+   "hit_box": [2.4, 3.45, 2.1],
    "icon": {
     "shape": "commander",
     "glyphs": []
@@ -107,11 +103,7 @@
     1.3,
     0.95
    ],
-   "hit_box": [
-    1.7,
-    1.28,
-    2.02
-   ],
+   "hit_box": [1.7, 1.28, 2.02],
    "icon": {
     "shape": "land",
     "glyphs": [
@@ -165,11 +157,7 @@
     0.8,
     0.6
    ],
-   "hit_box": [
-    0.74,
-    0.57,
-    0.6
-   ],
+   "hit_box": [0.74, 0.57, 0.6],
    "icon": {
     "shape": "land",
     "glyphs": [
@@ -220,11 +208,7 @@
     1.45,
     3.4
    ],
-   "hit_box": [
-    1.9,
-    1.34,
-    3.41
-   ],
+   "hit_box": [1.9, 1.34, 3.41],
    "icon": {
     "shape": "land",
     "glyphs": [
@@ -274,11 +258,7 @@
     1.6,
     4.2
    ],
-   "hit_box": [
-    2.27,
-    1.5,
-    4.44
-   ],
+   "hit_box": [2.27, 1.5, 4.44],
    "icon": {
     "shape": "land",
     "glyphs": [
@@ -329,11 +309,7 @@
     2.0,
     4.6
    ],
-   "hit_box": [
-    2.72,
-    1.96,
-    4.67
-   ],
+   "hit_box": [2.72, 1.96, 4.67],
    "icon": {
     "shape": "land",
     "glyphs": [
@@ -413,11 +389,7 @@
     2.2,
     5.0
    ],
-   "hit_box": [
-    3.08,
-    2.09,
-    5.07
-   ],
+   "hit_box": [3.08, 2.09, 5.07],
    "icon": {
     "shape": "land",
     "glyphs": [
@@ -638,11 +610,7 @@
     1.125,
     1.875
    ],
-   "hit_box": [
-    1.85,
-    1.05,
-    1.85
-   ],
+   "hit_box": [1.85, 1.05, 1.85],
    "icon": {
     "shape": "land",
     "glyphs": [
@@ -712,11 +680,7 @@
     1.5,
     1.25
    ],
-   "hit_box": [
-    0.8,
-    1.15,
-    0.7
-   ],
+   "hit_box": [0.8, 1.15, 0.7],
    "icon": {
     "shape": "bot",
     "glyphs": [
@@ -742,12 +706,7 @@
    "vision": 45,
    "spot_time": 5,
    "spot_time_moving": 0.5,
-   "binoculars": {
-    "range": 140,
-    "angle": 20,
-    "turn": 40,
-    "scan": 60
-   },
+   "binoculars": { "range": 140, "angle": 20, "turn": 40, "scan": 60 },
    "weapons": [
     {
      "name": "Plasma Gun",
@@ -792,11 +751,7 @@
     1.5,
     1.25
    ],
-   "hit_box": [
-    0.8,
-    1.15,
-    0.7
-   ],
+   "hit_box": [0.8, 1.15, 0.7],
    "icon": {
     "shape": "bot",
     "glyphs": [
@@ -871,11 +826,7 @@
     1.5,
     1.25
    ],
-   "hit_box": [
-    0.8,
-    1.15,
-    0.7
-   ],
+   "hit_box": [0.8, 1.15, 0.7],
    "icon": {
     "shape": "bot",
     "glyphs": [
@@ -901,12 +852,7 @@
    "vision": 45,
    "spot_time": 5,
    "spot_time_moving": 0.5,
-   "binoculars": {
-    "range": 140,
-    "angle": 20,
-    "turn": 40,
-    "scan": 60
-   },
+   "binoculars": { "range": 140, "angle": 20, "turn": 40, "scan": 60 },
    "weapons": [
     {
      "name": "Sniper Rifle",
@@ -954,11 +900,7 @@
     1.5,
     1.25
    ],
-   "hit_box": [
-    0.8,
-    1.15,
-    0.7
-   ],
+   "hit_box": [0.8, 1.15, 0.7],
    "icon": {
     "shape": "bot",
     "glyphs": [
@@ -1020,7 +962,7 @@
     "infantry"
    ],
    "name": "Recon Drone Operator",
-   "desc": "Infantry with a recon quadcopter that scouts far ahead and locks its camera on enemies; a lost drone is replaced after 15 s. Armed only with a pistol.",
+   "desc": "Infantry with a recon quadcopter that scouts far ahead and locks its camera on enemies; a lost drone is replaced after 15 s. Four drones in stock, one more every 45 s for mass. Armed only with a pistol.",
    "tier": 3,
    "hp": 70,
    "regen": 0.6,
@@ -1068,7 +1010,10 @@
    "drone": {
     "unit": "recon_drone",
     "cooldown": 15,
-    "leash": 80
+    "leash": 80,
+    "capacity": 4,
+    "recharge": 45,
+    "recharge_mass": 30
    },
    "weapons": [
     {
@@ -1099,7 +1044,7 @@
     "infantry"
    ],
    "name": "Strike Drone Operator",
-   "desc": "Infantry with a kamikaze quadcopter as strong as an anti-tank missile that flies over obstacles to its target; a new drone is ready 15 s after the last. Armed only with a pistol.",
+   "desc": "Infantry with a kamikaze quadcopter as strong as an anti-tank missile that flies over obstacles to its target; a new drone is ready 15 s after the last. Four drones in stock, one more every 45 s for mass. Armed only with a pistol.",
    "tier": 3,
    "hp": 70,
    "regen": 0.6,
@@ -1147,7 +1092,10 @@
    "drone": {
     "unit": "strike_drone",
     "cooldown": 15,
-    "leash": 80
+    "leash": 80,
+    "capacity": 4,
+    "recharge": 45,
+    "recharge_mass": 30
    },
    "weapons": [
     {
@@ -1213,38 +1161,22 @@
     "spin": [
      {
       "bone": "Rotor1",
-      "axis": [
-       0,
-       1,
-       0
-      ],
+      "axis": [0, 1, 0],
       "speed": 2400
      },
      {
       "bone": "Rotor2",
-      "axis": [
-       0,
-       1,
-       0
-      ],
+      "axis": [0, 1, 0],
       "speed": -2400
      },
      {
       "bone": "Rotor3",
-      "axis": [
-       0,
-       1,
-       0
-      ],
+      "axis": [0, 1, 0],
       "speed": -2400
      },
      {
       "bone": "Rotor4",
-      "axis": [
-       0,
-       1,
-       0
-      ],
+      "axis": [0, 1, 0],
       "speed": 2400
      }
     ]
@@ -1310,38 +1242,22 @@
     "spin": [
      {
       "bone": "Rotor1",
-      "axis": [
-       0,
-       1,
-       0
-      ],
+      "axis": [0, 1, 0],
       "speed": 2600
      },
      {
       "bone": "Rotor2",
-      "axis": [
-       0,
-       1,
-       0
-      ],
+      "axis": [0, 1, 0],
       "speed": -2600
      },
      {
       "bone": "Rotor3",
-      "axis": [
-       0,
-       1,
-       0
-      ],
+      "axis": [0, 1, 0],
       "speed": -2600
      },
      {
       "bone": "Rotor4",
-      "axis": [
-       0,
-       1,
-       0
-      ],
+      "axis": [0, 1, 0],
       "speed": 2600
      }
     ]
@@ -1397,11 +1313,7 @@
     1.25,
     2.25
    ],
-   "hit_box": [
-    1.3,
-    1.0,
-    2.1
-   ],
+   "hit_box": [1.3, 1.0, 2.1],
    "icon": {
     "shape": "land",
     "glyphs": [
@@ -1492,11 +1404,7 @@
     1.25,
     2.25
    ],
-   "hit_box": [
-    1.6,
-    1.0,
-    2.1
-   ],
+   "hit_box": [1.6, 1.0, 2.1],
    "icon": {
     "shape": "land",
     "glyphs": [
@@ -1589,11 +1497,7 @@
     1.0,
     2.0
    ],
-   "hit_box": [
-    1.2,
-    0.65,
-    1.85
-   ],
+   "hit_box": [1.2, 0.65, 1.85],
    "icon": {
     "shape": "land",
     "glyphs": [
@@ -1663,11 +1567,7 @@
     1.125,
     1.75
    ],
-   "hit_box": [
-    0.9,
-    1.1,
-    1.45
-   ],
+   "hit_box": [0.9, 1.1, 1.45],
    "icon": {
     "shape": "land",
     "glyphs": [
@@ -1760,11 +1660,7 @@
     1.125,
     1.75
    ],
-   "hit_box": [
-    0.9,
-    1.1,
-    1.45
-   ],
+   "hit_box": [0.9, 1.1, 1.45],
    "icon": {
     "shape": "land",
     "glyphs": [
@@ -1838,11 +1734,7 @@
     1.375,
     2.375
    ],
-   "hit_box": [
-    1.05,
-    1.45,
-    2.1
-   ],
+   "hit_box": [1.05, 1.45, 2.1],
    "icon": {
     "shape": "land",
     "glyphs": [
@@ -1915,11 +1807,7 @@
     1.125,
     1.875
    ],
-   "hit_box": [
-    1.2,
-    1.0,
-    1.85
-   ],
+   "hit_box": [1.2, 1.0, 1.85],
    "icon": {
     "shape": "land",
     "glyphs": [
@@ -1994,11 +1882,7 @@
     1.0,
     1.0
    ],
-   "hit_box": [
-    0.7,
-    0.95,
-    0.9
-   ],
+   "hit_box": [0.7, 0.95, 0.9],
    "icon": {
     "shape": "land",
     "glyphs": [
@@ -2045,11 +1929,7 @@
     1.2,
     1.2
    ],
-   "hit_box": [
-    0.85,
-    1.7,
-    1.1
-   ],
+   "hit_box": [0.85, 1.7, 1.1],
    "icon": {
     "shape": "land",
     "glyphs": [
@@ -2097,11 +1977,7 @@
     1.4,
     1.4
    ],
-   "hit_box": [
-    0.95,
-    2.35,
-    1.35
-   ],
+   "hit_box": [0.95, 2.35, 1.35],
    "icon": {
     "shape": "land",
     "glyphs": [
@@ -2153,11 +2029,7 @@
     1.25,
     3.0
    ],
-   "hit_box": [
-    1.85,
-    1.35,
-    2.65
-   ],
+   "hit_box": [1.85, 1.35, 2.65],
    "icon": {
     "shape": "land",
     "glyphs": [
@@ -2250,11 +2122,7 @@
     1.375,
     2.375
    ],
-   "hit_box": [
-    1.05,
-    1.45,
-    2.1
-   ],
+   "hit_box": [1.05, 1.45, 2.1],
    "icon": {
     "shape": "land",
     "glyphs": [
@@ -2324,11 +2192,7 @@
     1.125,
     1.875
    ],
-   "hit_box": [
-    1.2,
-    1.0,
-    1.85
-   ],
+   "hit_box": [1.2, 1.0, 1.85],
    "icon": {
     "shape": "land",
     "glyphs": [
@@ -2392,11 +2256,7 @@
     1.35,
     1.35
    ],
-   "hit_box": [
-    1.96,
-    1.18,
-    2.18
-   ],
+   "hit_box": [1.96, 1.18, 2.18],
    "icon": {
     "shape": "land",
     "glyphs": [
@@ -2469,16 +2329,8 @@
     "energy": 12000,
     "time": 4000
    },
-   "size": [
-    1.7,
-    1.4,
-    2.45
-   ],
-   "hit_box": [
-    1.62,
-    1.38,
-    2.35
-   ],
+   "size": [1.7, 1.4, 2.45],
+   "hit_box": [1.62, 1.38, 2.35],
    "icon": {
     "shape": "land",
     "glyphs": [
@@ -2552,11 +2404,7 @@
     1.375,
     3.3
    ],
-   "hit_box": [
-    2.21,
-    1.49,
-    2.9
-   ],
+   "hit_box": [2.21, 1.49, 2.9],
    "icon": {
     "shape": "land",
     "glyphs": [
@@ -2650,11 +2498,7 @@
     1.1,
     1.6
    ],
-   "hit_box": [
-    2.27,
-    1.9,
-    2.99
-   ],
+   "hit_box": [2.27, 1.9, 2.99],
    "icon": {
     "shape": "land",
     "glyphs": [
@@ -2727,11 +2571,7 @@
     0.2,
     0.8
    ],
-   "hit_box": [
-    1.0,
-    0.6,
-    1.18
-   ],
+   "hit_box": [1.0, 0.6, 1.18],
    "icon": {
     "shape": "air",
     "glyphs": [
@@ -2747,11 +2587,7 @@
     "spin": [
      {
       "bone": "Prop",
-      "axis": [
-       0,
-       0,
-       1
-      ],
+      "axis": [0, 0, 1],
       "speed": 1800
      }
     ]
@@ -2765,12 +2601,7 @@
     "altitude": 12
    },
    "vision": 80,
-   "binoculars": {
-    "range": 200,
-    "angle": 24,
-    "turn": 50,
-    "scan": 90
-   }
+   "binoculars": { "range": 200, "angle": 24, "turn": 50, "scan": 90 }
   },
   {
    "id": "interceptor",
@@ -2792,11 +2623,7 @@
     0.25,
     1.0
    ],
-   "hit_box": [
-    0.94,
-    0.6,
-    1.04
-   ],
+   "hit_box": [0.94, 0.6, 1.04],
    "icon": {
     "shape": "air",
     "glyphs": [
@@ -2855,11 +2682,7 @@
     0.35,
     1.35
    ],
-   "hit_box": [
-    1.24,
-    0.6,
-    1.4
-   ],
+   "hit_box": [1.24, 0.6, 1.4],
    "icon": {
     "shape": "air",
     "glyphs": [
@@ -2922,11 +2745,7 @@
     0.3,
     1.2
    ],
-   "hit_box": [
-    1.38,
-    0.6,
-    1.2
-   ],
+   "hit_box": [1.38, 0.6, 1.2],
    "icon": {
     "shape": "air",
     "glyphs": [
@@ -2942,20 +2761,12 @@
     "spin": [
      {
       "bone": "Prop_L",
-      "axis": [
-       0,
-       0,
-       1
-      ],
+      "axis": [0, 0, 1],
       "speed": 1500
      },
      {
       "bone": "Prop_R",
-      "axis": [
-       0,
-       0,
-       1
-      ],
+      "axis": [0, 0, 1],
       "speed": -1500
      }
     ]
@@ -3008,11 +2819,7 @@
     0.3,
     1.2
    ],
-   "hit_box": [
-    1.12,
-    0.6,
-    1.2
-   ],
+   "hit_box": [1.12, 0.6, 1.2],
    "icon": {
     "shape": "air",
     "glyphs": [
@@ -3086,11 +2893,7 @@
     0.6,
     1.5
    ],
-   "hit_box": [
-    0.86,
-    0.6,
-    1.6
-   ],
+   "hit_box": [0.86, 0.6, 1.6],
    "icon": {
     "shape": "air",
     "glyphs": [
@@ -3106,20 +2909,12 @@
     "spin": [
      {
       "bone": "Rotor",
-      "axis": [
-       0,
-       1,
-       0
-      ],
+      "axis": [0, 1, 0],
       "speed": 900
      },
      {
       "bone": "TailRotor",
-      "axis": [
-       1,
-       0,
-       0
-      ],
+      "axis": [1, 0, 0],
       "speed": 1800
      }
     ]
@@ -3177,11 +2972,7 @@
     0.2,
     0.7
    ],
-   "hit_box": [
-    0.6,
-    0.6,
-    0.78
-   ],
+   "hit_box": [0.6, 0.6, 0.78],
    "icon": {
     "shape": "air",
     "glyphs": [
@@ -3197,11 +2988,7 @@
     "spin": [
      {
       "bone": "Prop",
-      "axis": [
-       0,
-       0,
-       1
-      ],
+      "axis": [0, 0, 1],
       "speed": 2000
      }
     ]
@@ -3254,11 +3041,7 @@
     1.5,
     5.5
    ],
-   "hit_box": [
-    1.86,
-    2.05,
-    5.55
-   ],
+   "hit_box": [1.86, 2.05, 5.55],
    "icon": {
     "shape": "air",
     "glyphs": [
@@ -3274,20 +3057,12 @@
     "spin": [
      {
       "bone": "Rotor_F",
-      "axis": [
-       0,
-       1,
-       0
-      ],
+      "axis": [0, 1, 0],
       "speed": 600
      },
      {
       "bone": "Rotor_B",
-      "axis": [
-       0,
-       1,
-       0
-      ],
+      "axis": [0, 1, 0],
       "speed": -600
      }
     ]
@@ -3328,11 +3103,7 @@
     2.1,
     5.0
    ],
-   "hit_box": [
-    4.5,
-    2.1,
-    5.0
-   ],
+   "hit_box": [4.5, 2.1, 5.0],
    "icon": {
     "shape": "air",
     "glyphs": [
@@ -3349,20 +3120,12 @@
     "spin": [
      {
       "bone": "Prop_L",
-      "axis": [
-       0,
-       0,
-       1
-      ],
+      "axis": [0, 0, 1],
       "speed": 1500
      },
      {
       "bone": "Prop_R",
-      "axis": [
-       0,
-       0,
-       1
-      ],
+      "axis": [0, 0, 1],
       "speed": -1500
      }
     ]
@@ -3403,11 +3166,7 @@
     1.0,
     3.25
    ],
-   "hit_box": [
-    5.8,
-    1.0,
-    3.25
-   ],
+   "hit_box": [5.8, 1.0, 3.25],
    "icon": {
     "shape": "air",
     "glyphs": [
@@ -3525,7 +3284,7 @@
   {
    "id": "pump",
    "name": "Mass Pump",
-   "desc": "Extracts mass from a deposit. Rises through levels by itself as the energy allows.",
+   "desc": "Extracts mass from a deposit. Upgradeable (U).",
    "tier": 1,
    "hp": 600,
    "armor": "Structure",
@@ -3539,11 +3298,7 @@
     1.4,
     2.0
    ],
-   "hit_box": [
-    1.9,
-    1.22,
-    1.9
-   ],
+   "hit_box": [1.9, 1.22, 1.9],
    "icon": {
     "shape": "structure",
     "glyphs": [
@@ -3561,17 +3316,104 @@
    "footprint": 1,
    "built_by": "structure",
    "eco": {
-    "mass": 1,
-    "upkeep": 5,
-    "ladder": true
+    "mass": 2,
+    "upkeep": 4
    },
    "needs_deposit": true,
+   "upgrade": "pump2",
    "build": {
     "rate": 10,
     "range": 0,
     "categories": [],
     "tier": 1
    }
+  },
+  {
+   "id": "pump2",
+   "name": "Mass Pump Mk2",
+   "desc": "Triple output, more upkeep. Built by tier 2+ engineers or upgraded from a Mass Pump (U).",
+   "tier": 2,
+   "hp": 3000,
+   "armor": "Structure",
+   "cost": {
+    "mass": 900,
+    "energy": 5000,
+    "time": 900
+   },
+   "size": [
+    2.0,
+    1.4,
+    2.0
+   ],
+   "hit_box": [1.84, 1.37, 2.0],
+   "icon": {
+    "shape": "structure",
+    "glyphs": [
+     "mass"
+    ]
+   },
+   "model": {
+    "mesh": "models/pump2.glb",
+    "albedo": "models/pump2_albedo.png",
+    "team_mask": "models/pump2_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "portrait": "icons/units/pump2.png",
+   "footprint": 1,
+   "built_by": "structure",
+   "eco": {
+    "mass": 6,
+    "upkeep": 20
+   },
+   "needs_deposit": true,
+   "upgrade": "pump3",
+   "build": {
+    "rate": 15,
+    "range": 0,
+    "categories": [],
+    "tier": 2
+   }
+  },
+  {
+   "id": "pump3",
+   "name": "Mass Pump Mk3",
+   "desc": "Maximum extraction, heavy energy upkeep. Built by tier 3 engineers or upgraded from a Mk2 pump.",
+   "tier": 3,
+   "hp": 8400,
+   "armor": "Structure",
+   "cost": {
+    "mass": 3000,
+    "energy": 30000,
+    "time": 2875
+   },
+   "size": [
+    2.0,
+    1.6,
+    2.0
+   ],
+   "hit_box": [1.72, 1.92, 1.93],
+   "icon": {
+    "shape": "structure",
+    "glyphs": [
+     "mass"
+    ]
+   },
+   "model": {
+    "mesh": "models/pump3.glb",
+    "albedo": "models/pump3_albedo.png",
+    "team_mask": "models/pump3_team.png",
+    "scale": 1,
+    "brightness": 1.0
+   },
+   "portrait": "icons/units/pump3.png",
+   "footprint": 1,
+   "built_by": "structure",
+   "eco": {
+    "mass": 12,
+    "upkeep": 60
+   },
+   "needs_deposit": true
   },
   {
    "id": "windmill",
@@ -3590,11 +3432,7 @@
     9.5,
     6.0
    ],
-   "hit_box": [
-    5.65,
-    9.7,
-    2.55
-   ],
+   "hit_box": [5.65, 9.7, 2.55],
    "icon": {
     "shape": "structure",
     "glyphs": [
@@ -3643,11 +3481,7 @@
     1.7,
     6.0
    ],
-   "hit_box": [
-    5.24,
-    3.12,
-    6.0
-   ],
+   "hit_box": [5.24, 3.12, 6.0],
    "icon": {
     "shape": "structure",
     "glyphs": [
@@ -3689,11 +3523,7 @@
     1.5,
     12.0
    ],
-   "hit_box": [
-    11.6,
-    1.4,
-    10.45
-   ],
+   "hit_box": [11.6, 1.4, 10.45],
    "icon": {
     "shape": "structure",
     "glyphs": [
@@ -3731,11 +3561,7 @@
     1.6,
     2.0
    ],
-   "hit_box": [
-    1.8,
-    1.46,
-    1.8
-   ],
+   "hit_box": [1.8, 1.46, 1.8],
    "icon": {
     "shape": "structure",
     "glyphs": [
@@ -3779,11 +3605,7 @@
     1.0,
     2.0
    ],
-   "hit_box": [
-    1.63,
-    1.06,
-    1.5
-   ],
+   "hit_box": [1.63, 1.06, 1.5],
    "icon": {
     "shape": "structure",
     "glyphs": [
@@ -3823,11 +3645,7 @@
     3.5,
     8.0
    ],
-   "hit_box": [
-    7.64,
-    4.0,
-    7.64
-   ],
+   "hit_box": [7.64, 4.0, 7.64],
    "icon": {
     "shape": "factory",
     "glyphs": [
@@ -3875,11 +3693,7 @@
     3.5,
     8.0
    ],
-   "hit_box": [
-    8.0,
-    3.6,
-    7.64
-   ],
+   "hit_box": [8.0, 3.6, 7.64],
    "icon": {
     "shape": "factory",
     "glyphs": [
@@ -3922,16 +3736,8 @@
     "energy": 14000,
     "time": 2600
    },
-   "size": [
-    12.0,
-    5.3,
-    12.0
-   ],
-   "hit_box": [
-    12.0,
-    5.3,
-    12.0
-   ],
+   "size": [12.0, 5.3, 12.0],
+   "hit_box": [12.0, 5.3, 12.0],
    "icon": {
     "shape": "factory",
     "glyphs": [
@@ -3979,11 +3785,7 @@
     3.5,
     8.0
    ],
-   "hit_box": [
-    8.0,
-    4.2,
-    7.84
-   ],
+   "hit_box": [8.0, 4.2, 7.84],
    "icon": {
     "shape": "factory",
     "glyphs": [
@@ -4030,11 +3832,7 @@
     3.5,
     8.0
    ],
-   "hit_box": [
-    7.74,
-    3.27,
-    7.4
-   ],
+   "hit_box": [7.74, 3.27, 7.4],
    "icon": {
     "shape": "factory",
     "glyphs": [
@@ -4050,11 +3848,7 @@
     "spin": [
      {
       "bone": "Radar",
-      "axis": [
-       0,
-       1,
-       0
-      ],
+      "axis": [0, 1, 0],
       "speed": 90
      }
     ]
@@ -4093,11 +3887,7 @@
     3.5,
     8.0
    ],
-   "hit_box": [
-    7.62,
-    4.07,
-    7.8
-   ],
+   "hit_box": [7.62, 4.07, 7.8],
    "icon": {
     "shape": "factory",
     "glyphs": [
@@ -4113,11 +3903,7 @@
     "spin": [
      {
       "bone": "Radar",
-      "axis": [
-       0,
-       1,
-       0
-      ],
+      "axis": [0, 1, 0],
       "speed": 90
      }
     ]
@@ -4156,11 +3942,7 @@
     3.5,
     8.0
    ],
-   "hit_box": [
-    8.0,
-    5.25,
-    7.8
-   ],
+   "hit_box": [8.0, 5.25, 7.8],
    "icon": {
     "shape": "factory",
     "glyphs": [
@@ -4207,11 +3989,7 @@
     1.25,
     4.0
    ],
-   "hit_box": [
-    2.7,
-    0.8,
-    2.7
-   ],
+   "hit_box": [2.7, 0.8, 2.7],
    "icon": {
     "shape": "structure",
     "glyphs": [
@@ -4272,11 +4050,7 @@
     1.25,
     4.0
    ],
-   "hit_box": [
-    2.7,
-    0.55,
-    2.7
-   ],
+   "hit_box": [2.7, 0.55, 2.7],
    "icon": {
     "shape": "structure",
     "glyphs": [
@@ -4401,11 +4175,7 @@
     1.3,
     2.0
    ],
-   "hit_box": [
-    1.8,
-    1.22,
-    1.8
-   ],
+   "hit_box": [1.8, 1.22, 1.8],
    "icon": {
     "shape": "structure",
     "glyphs": [
@@ -4465,11 +4235,7 @@
     3.3,
     3.6
    ],
-   "hit_box": [
-    3.4,
-    2.22,
-    3.5
-   ],
+   "hit_box": [3.4, 2.22, 3.5],
    "icon": {
     "shape": "structure",
     "glyphs": [
@@ -4486,11 +4252,7 @@
     "spin": [
      {
       "bone": "Radar",
-      "axis": [
-       0,
-       1,
-       0
-      ],
+      "axis": [0, 1, 0],
       "speed": 60
      }
     ]
@@ -4551,11 +4313,7 @@
     2.1,
     3.2
    ],
-   "hit_box": [
-    3.42,
-    2.85,
-    3.32
-   ],
+   "hit_box": [3.42, 2.85, 3.32],
    "icon": {
     "shape": "structure",
     "glyphs": [
@@ -4572,11 +4330,7 @@
     "spin": [
      {
       "bone": "Radar",
-      "axis": [
-       0,
-       1,
-       0
-      ],
+      "axis": [0, 1, 0],
       "speed": 120
      }
     ]
@@ -4632,11 +4386,7 @@
     4.5,
     2.0
    ],
-   "hit_box": [
-    1.1,
-    4.95,
-    1.18
-   ],
+   "hit_box": [1.1, 4.95, 1.18],
    "icon": {
     "shape": "structure",
     "glyphs": [
@@ -4652,11 +4402,7 @@
     "spin": [
      {
       "bone": "Radar",
-      "axis": [
-       0,
-       1,
-       0
-      ],
+      "axis": [0, 1, 0],
       "speed": 90
      }
     ]
@@ -4680,7 +4426,7 @@
   {
    "id": "radar_tower2",
    "name": "Radar Tower Mk2",
-   "desc": "T2 radar: finds unstealthed units within 250 and stealth 1 units (T2 aircraft) within 160. Blocked by terrain. Costly to run. Built by tier 2+ engineers or upgraded from a Radar Tower (U). Its jammer brings down 85 % of enemy drones within 55 after 1.5 s.",
+   "desc": "T2 radar: finds unstealthed units within 250 and stealth 1 units (T2 aircraft) within 160. Blocked by terrain. Costly to run. Built by tier 2+ engineers or upgraded from a Radar Tower (U). Its jammer brings down 85 % of enemy drones within 90 after 1.5 s.",
    "tier": 2,
    "hp": 700,
    "armor": "Structure",
@@ -4694,11 +4440,7 @@
     6.0,
     2.0
    ],
-   "hit_box": [
-    1.49,
-    6.5,
-    1.48
-   ],
+   "hit_box": [1.49, 6.5, 1.48],
    "icon": {
     "shape": "structure",
     "glyphs": [
@@ -4714,20 +4456,12 @@
     "spin": [
      {
       "bone": "Radar",
-      "axis": [
-       0,
-       1,
-       0
-      ],
+      "axis": [0, 1, 0],
       "speed": 70
      },
      {
       "bone": "Radar2",
-      "axis": [
-       0,
-       1,
-       0
-      ],
+      "axis": [0, 1, 0],
       "speed": -110
      }
     ]
@@ -4738,11 +4472,7 @@
    "vision": 22,
    "radar": 250,
    "radar2": 160,
-   "jammer": {
-    "radius": 55,
-    "time": 1.5,
-    "success": 0.85
-   },
+   "jammer": {"radius": 90, "time": 1.5, "success": 0.85},
    "upgrade": "radar_tower3",
    "build": {
     "rate": 10,
@@ -4757,7 +4487,7 @@
   {
    "id": "radar_tower3",
    "name": "Radar Tower Mk3",
-   "desc": "T3 radar: finds unstealthed units within 360, stealth 1 units within 250 and stealth 2 units (T3 aircraft) within 150. Infantry never show on radar. Blocked by terrain. Very costly to run. Built by tier 3 engineers or upgraded from a Radar Tower Mk2 (U). Its jammer brings down 90 % of enemy drones within 80 after 0.6 s, and it puts out four false radar echoes that wander around it.",
+   "desc": "T3 radar: finds unstealthed units within 360, stealth 1 units within 250 and stealth 2 units (T3 aircraft) within 150. Infantry never show on radar. Blocked by terrain. Very costly to run. Built by tier 3 engineers or upgraded from a Radar Tower Mk2 (U). Its jammer brings down 90 % of enemy drones within 130 after 0.6 s, and it puts out four false radar echoes that wander around it.",
    "tier": 3,
    "hp": 1500,
    "armor": "Structure",
@@ -4771,11 +4501,7 @@
     8.0,
     2.0
    ],
-   "hit_box": [
-    1.83,
-    8.2,
-    1.88
-   ],
+   "hit_box": [1.83, 8.2, 1.88],
    "icon": {
     "shape": "structure",
     "glyphs": [
@@ -4791,29 +4517,17 @@
     "spin": [
      {
       "bone": "Radar",
-      "axis": [
-       0,
-       1,
-       0
-      ],
+      "axis": [0, 1, 0],
       "speed": 55
      },
      {
       "bone": "Radar2",
-      "axis": [
-       0,
-       1,
-       0
-      ],
+      "axis": [0, 1, 0],
       "speed": -80
      },
      {
       "bone": "Radar3",
-      "axis": [
-       0,
-       1,
-       0
-      ],
+      "axis": [0, 1, 0],
       "speed": 130
      }
     ]
@@ -4825,17 +4539,8 @@
    "radar": 360,
    "radar2": 250,
    "radar3": 150,
-   "jammer": {
-    "radius": 80,
-    "time": 0.6,
-    "success": 0.9
-   },
-   "decoys": {
-    "unit": "decoy",
-    "count": 4,
-    "radius": 140,
-    "cooldown": 15
-   },
+   "jammer": {"radius": 130, "time": 0.6, "success": 0.9},
+   "decoys": {"unit": "decoy", "count": 4, "radius": 140, "cooldown": 15},
    "build": {
     "rate": 10,
     "range": 0,
@@ -4894,16 +4599,8 @@
     "energy": 160000,
     "time": 14000
    },
-   "size": [
-    10.0,
-    7.6,
-    10.0
-   ],
-   "hit_box": [
-    10.0,
-    7.6,
-    10.0
-   ],
+   "size": [10.0, 7.6, 10.0],
+   "hit_box": [10.0, 7.6, 10.0],
    "icon": {
     "shape": "structure",
     "glyphs": [
@@ -4920,11 +4617,7 @@
     "spin": [
      {
       "bone": "Dish",
-      "axis": [
-       0,
-       1,
-       0
-      ],
+      "axis": [0, 1, 0],
       "speed": 6
      }
     ]
@@ -4957,11 +4650,7 @@
     2.3,
     2.0
    ],
-   "hit_box": [
-    1.8,
-    2.67,
-    1.6
-   ],
+   "hit_box": [1.8, 2.67, 1.6],
    "icon": {
     "shape": "structure",
     "glyphs": [
@@ -5007,11 +4696,7 @@
     2.75,
     6.0
    ],
-   "hit_box": [
-    4.7,
-    2.65,
-    4.7
-   ],
+   "hit_box": [4.7, 2.65, 4.7],
    "icon": {
     "shape": "structure",
     "glyphs": [
@@ -5070,11 +4755,7 @@
     0.9,
     2.0
    ],
-   "hit_box": [
-    2.0,
-    0.9,
-    2.0
-   ],
+   "hit_box": [2.0, 0.9, 2.0],
    "footprint": 1,
    "fieldwork": {
     "cover": 0.5
@@ -5114,11 +4795,7 @@
     1.1,
     2.0
    ],
-   "hit_box": [
-    2.05,
-    1.05,
-    2.05
-   ],
+   "hit_box": [2.05, 1.05, 2.05],
    "footprint": 1,
    "fieldwork": {
     "cover": 0.7,
@@ -5159,11 +4836,7 @@
     1.9,
     4.0
    ],
-   "hit_box": [
-    3.98,
-    2.05,
-    3.98
-   ],
+   "hit_box": [3.98, 2.05, 3.98],
    "footprint": 2,
    "transport": {
     "capacity": 4
@@ -5202,11 +4875,7 @@
     7.0,
     2.0
    ],
-   "hit_box": [
-    2.0,
-    7.0,
-    2.0
-   ],
+   "hit_box": [2.0, 7.0, 2.0],
    "footprint": 1,
    "transport": {
     "capacity": 2,
@@ -5247,11 +4916,7 @@
     0.2,
     0.9
    ],
-   "hit_box": [
-    0.9,
-    0.2,
-    0.9
-   ],
+   "hit_box": [0.9, 0.2, 0.9],
    "footprint": 1,
    "stealth": 3,
    "spot_time": 1,
@@ -5302,11 +4967,7 @@
     0.16,
     0.48
    ],
-   "hit_box": [
-    0.48,
-    0.16,
-    0.48
-   ],
+   "hit_box": [0.48, 0.16, 0.48],
    "footprint": 1,
    "stealth": 3,
    "spot_time": 1,
