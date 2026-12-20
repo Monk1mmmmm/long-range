@@ -185,6 +185,10 @@ pub struct WeaponState {
     pub lift: f32,
     #[serde(default)]
     pub blocked: bool,
+    /// Turrets: seconds since the gun last had a target (it swings back to the front after
+    /// `systems::TURRET_HOLD`).
+    #[serde(default)]
+    pub idle: f32,
 }
 
 impl WeaponState {
@@ -320,6 +324,10 @@ pub struct Mover {
     /// Seconds left that the unit must stay put after firing a weapon with a `hold` (mortars).
     #[serde(default)]
     pub hold: f32,
+    /// Armoured turret units: the enemy the guns are on this tick; a standing hull turns to face it
+    /// (set by `weapons`, used and cleared by `locomotion`).
+    #[serde(default)]
+    pub face: Option<V2>,
     /// Seconds left of an airdrop fall (`systems::DROP_SECS` at the start): the unit glides from
     /// `drop_from` to `drop_to`, `drop_h` above the ground at first, and does nothing until it lands.
     #[serde(default)]

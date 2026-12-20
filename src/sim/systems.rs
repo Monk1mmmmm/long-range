@@ -3400,6 +3400,7 @@ fn locomotion(
             body.vel = v2(0.0, 0.0);
             continue;
         }
+        let face_at = m.face.take();
         if m.hold > 0.0 && mv.kind != MoveKind::Plane {
             // Set up to fire: stays where it is, hull and all, until the hold runs out.
             m.hold = (m.hold - DT).max(0.0);
@@ -3466,9 +3467,13 @@ fn locomotion(
             MoveKind::Land => {
                 let Some(g) = m.goal else {
                     m.path.clear();
-                    m.yaw_rate = 0.0;
                     m.stuck = 0;
                     m.speed = 0.0;
+                    // A standing tank in a shootout swings its hull square onto the enemy.
+                    match face_at {
+                        Some(f) if f.dist(body.pos) > 0.5 => body.yaw = steer(body.yaw, (f - body.pos).angle(), turn, mv.turn_accel.to_radians(), &mut m.yaw_rate),
+                        _ => m.yaw_rate = 0.0,
+                    }
                     body.vel = v2(0.0, 0.0);
                     body.y = if df.floats() { map.surface(body.pos) } else { map.h(body.pos) };
                     continue;
@@ -4005,6 +4010,9 @@ impl Lane<'_> {
     }
 }
 
+/// Seconds a turret keeps pointing where its target was after losing it, before swinging back to the front.
+const TURRET_HOLD: f32 = 4.0;
+
 #[allow(clippy::type_complexity, clippy::too_many_arguments)]
 fn weapons(
     mut q: Query<(&Unit, &Body, &mut Weapons, Option<&mut Mover>, Option<&Hosted>), Without<UnderConstruction>>,
@@ -4024,6 +4032,7 @@ fn weapons(
     let wx_spread = defs.rules.weather_of(game.weather).spread;
     for (u, body, mut ws, mut mover, hosted) in q.iter_mut().sort_by_key::<&Unit, _>(|u| u.id) {
         let mut ground_volleys = 0u16;
+        let mut face_set = false;
         // Still falling from an airdrop.
         if mover.as_ref().is_some_and(|m| m.drop > 0.0) {
             continue;
@@ -4227,8 +4236,16 @@ fn weapons(
             let aim_at = gpoint.map(|p| (p, v2(0.0, 0.0), 0.0)).or(target.map(|c| (c.center() + Vec3::Y * lift, c.vel, c.spin)));
             let Some((tp, tv, spin)) = aim_at else {
                 burst!();
-                // Nothing to shoot: a turret stays where it last pointed (no swing back to the front).
-                if w.turret.is_none() {
+                // Nothing to shoot: a turret keeps watching where it last pointed for `TURRET_HOLD`
+                // seconds (the target may come back into sight), then swings back to the front.
+                // (Armoured units only: infantry torsos keep the old behaviour.)
+                if let Some(t) = w.turret.as_ref().filter(|_| df.is_armored()) {
+                    st.idle += DT;
+                    if st.idle > TURRET_HOLD {
+                        st.yaw = turn_toward(st.yaw, body.yaw, t.yaw_speed.to_radians() * DT);
+                        st.pitch = turn_toward(st.pitch, 0.0, t.pitch_speed.to_radians() * DT);
+                    }
+                } else if w.turret.is_none() {
                     st.yaw = body.yaw;
                     st.pitch = 0.0;
                 }
@@ -4260,6 +4277,14 @@ fn weapons(
             }
 
             // --- lay the gun
+            st.idle = 0.0;
+            // An armoured unit with a turret that is shooting at an enemy unit squares its hull to it.
+            if w.turret.is_some() && !face_set && gpoint.is_none() && df.is_armored() && mover.as_ref().is_some_and(|m| m.goal.is_none()) {
+                if let (Some(c), Some(m)) = (target.filter(|c| !c.structure && !c.air && !c.mine && !c.fieldwork), mover.as_mut()) {
+                    m.face = Some(c.pos);
+                    face_set = true;
+                }
+            }
             let sol = solve(w, origin, tp, tv, spin, g);
             st.speed = sol.speed;
             let aligned = if let Some(t) = &w.turret {
