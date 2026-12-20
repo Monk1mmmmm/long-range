@@ -12,11 +12,9 @@ You start with 650 mass and 4000 energy. Costs are shown on each build button as
 
 Mass comes from deposits on the map. Build a {{unit:pump}} on a deposit to extract from it.
 
-- {{unit:pump}}: mass 2, upkeep 4 energy.
-- {{unit:pump2}}: triple output, mass 6, upkeep 20.
-- {{unit:pump3}}: mass 12, upkeep 60.
+The pump climbs a six-level ladder by itself; there is nothing to upgrade. All of your pumps run at the highest level that about three quarters of your spare energy (income minus other upkeep) pays for, and a few of them one level higher with what is left. Level by level, one pump gives mass 1 / 3 / 6 / 10 / 15 / 21 per second and costs energy 5 / 20 / 80 / 320 / 1280 / 5120. Lose energy and the pumps drop a level by themselves. Spare energy is therefore worth more than new deposits; the selection panel shows the current level.
 
-Press {{key:U}} on a pump to upgrade it in place. The upgrade is built like anything else, so engineers can assist it. Upgrading a pump is usually a better deal than hunting for new deposits, but it costs far more energy to keep running.
+The game data preset **NoLadder** brings back the old Mk1-3 pumps ({{unit:pump2}} and {{unit:pump3}} built or upgraded with {{key:U}}).
 
 To place pumps in bulk, select an engineer, pick a pump from the build menu and drag a circle on the map: every deposit inside gets a pump queued.
 

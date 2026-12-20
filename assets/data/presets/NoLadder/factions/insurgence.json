@@ -479,7 +479,7 @@
   {
    "id": "rpg",
    "name": "RPG Fighter",
-   "desc": "Infantry with a rocket-propelled grenade. One strong shot at armour, then a long reload; best from a window.",
+   "desc": "Infantry with a rocket-propelled grenade. One strong shot at armour, then a long reload; eight rounds, spent ones come back for mass; best from a window.",
    "stealth": 3,
    "assault": 6,
    "categories": [
@@ -524,6 +524,9 @@
    "weapons": [
     {
      "name": "RPG",
+     "ammo": 8,
+     "rearm": 30,
+     "rearm_mass": 12,
      "prefer": "armored",
      "damage": 150,
      "range": 45,
@@ -811,7 +814,7 @@
   {
    "id": "quad_pilot",
    "name": "Quadcopter Pilot",
-   "desc": "Hobbyist with a scout quadcopter that flies ahead and locks its camera on enemies. A lost quadcopter is replaced after 20 s. Armed only with a pistol.",
+   "desc": "Hobbyist with a scout quadcopter that flies ahead and locks its camera on enemies. A lost quadcopter is replaced after 20 s. Eight in stock, one more every 20 s for mass. Armed only with a pistol.",
    "stealth": 3,
    "assault": 3,
    "categories": [
@@ -878,7 +881,10 @@
    "drone": {
     "unit": "quadcopter",
     "cooldown": 20,
-    "leash": 75
+    "leash": 75,
+    "capacity": 8,
+    "recharge": 20,
+    "recharge_mass": 12
    },
    "model": {
     "mesh": "models/quad_pilot_hd.glb",
@@ -895,7 +901,7 @@
   {
    "id": "fpv_pilot",
    "name": "FPV Pilot",
-   "desc": "Wears goggles and flies a kamikaze FPV drone as strong as an anti-tank missile into the nearest target; a new drone is ready 20 s after the last. Armed only with a pistol.",
+   "desc": "Wears goggles and flies a kamikaze FPV drone as strong as an anti-tank missile into the nearest target; a new drone is ready 20 s after the last. Eight drones in stock, one more every 20 s for mass. Armed only with a pistol.",
    "stealth": 3,
    "assault": 3,
    "categories": [
@@ -962,7 +968,10 @@
    "drone": {
     "unit": "fpv_drone",
     "cooldown": 20,
-    "leash": 75
+    "leash": 75,
+    "capacity": 8,
+    "recharge": 20,
+    "recharge_mass": 12
    },
    "model": {
     "mesh": "models/fpv_pilot_hd.glb",
