@@ -3,10 +3,22 @@
 Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 (`scripts/release.sh` / `scripts/release.ps1` pick it up automatically).
 
-## Unreleased
+## v0.22.0
+
+Combat
+- Tanks square their hull to the enemy in a shootout, and a turret holds its aim 4 s after the target is lost before it returns to the front.
+- Drone operators hold a limited stock of drones that recharges slowly (`capacity`, `recharge`, `recharge_mass` in `drone`); none launches while the stock is empty.
+- Insurgence RPG and drones are bigger; the radar jammer's radius is longer.
 
 Death animations
 - Vehicles and ships (not foot soldiers, buildings or aircraft) now die one of several ways, picked by unit class: thrown upside down, tipped onto their side, nosed into the ground, rear blown down, cooked off (shakes, throws its turret and lumps, burns for a long time, ammunition pops again) or blown to bits (low heap, many lumps flung). Their wreck keeps that pose and height. The pose comes from the unit's id, so it is the same on every machine (`Wreck::style`, `sim::death_style`).
+
+Factories and economy
+- Units leaving a factory form a square round the rally point instead of piling up on it.
+- New game data preset **PumpLadder**: one mass pump replaces Mk1-3 and climbs a six-level ladder by itself as spare energy allows (energy 5/20/80/320/1280/5120, mass 1/3/6/10/15/21). Rules `pump_ladder`, `pump_ladder_share`, pump flag `eco.ladder`; `tools/ladder_preset.py` builds it, `LR_PRESET` selects a preset in headless tests.
+
+Docs
+- README and tools/README are shorter (release steps, Blender and map examples).
 
 ## v0.21.5
 
