@@ -1483,6 +1483,8 @@ pub(super) fn apc_tests(defs: &Defs) {
         let world = app.world_mut();
         let apc = spawn(world, &map, name, 0, v2(130.0, 128.0), 1.57);
         spawn(world, &map, "overtaker", 1, v2(130.0, 110.0), 1.57);
+        // On its own it would drive out of the gun's reach (`sim::tactics`).
+        world.resource_mut::<CommandQueue>().0.push((0, Command::HoldGround { ids: vec![apc], on: true }));
         let mut killed = None;
         for t in 0..1200u32 {
             world.run_schedule(SimTick);
@@ -3951,7 +3953,7 @@ pub(super) fn tank_tests(defs: &Defs) {
     }
 }
 
-/// Units looking after themselves (`sim::tactics`): kiting, giving way, coming back, obeying orders
+/// Units looking after themselves (`sim::tactics`): kiting, giving way, staying there, obeying orders
 /// (`--combattest`, or alone with `LR_TEST=tactics`).
 pub(super) fn tactics_tests(defs: &Defs) {
     if ["crony", "overtaker", "radar_car", "robin", "surf", "at_trooper", "gunboat", "fishing_boat", "radar_tower"].iter().any(|n| defs.id(n).is_none()) {
@@ -4050,7 +4052,7 @@ pub(super) fn tactics_tests(defs: &Defs) {
     assert!(!cost, "backing off must not cost the fight");
     assert!(better >= 2, "kiting pays off where the guns outrange the enemy by much");
 
-    // 2. An unarmed unit gets away from a tank coming at it, and drives back once it is gone.
+    // 2. An unarmed unit gets away from a tank coming at it, and stays where it ended up once it is gone.
     let post = v2(120.0, 128.0);
     let (mut app, ids) = world_with(false, &[("radar_car", 0, post, 0.0), ("overtaker", 1, v2(215.0, 128.0), 3.14)]);
     let world = app.world_mut();
@@ -4059,9 +4061,9 @@ pub(super) fn tactics_tests(defs: &Defs) {
     let away = at(world, ids[0]).map(|p| p.0);
     world.resource_mut::<CommandQueue>().0.push((1, Command::SelfDestruct { ids: vec![ids[1]] }));
     secs(world, 40);
-    let back = at(world, ids[0]).map(|p| p.0);
-    println!("== Tactics: a radar car {:?} from its post with a tank closing in, {:?} once it is gone", away.map(|p| p.dist(post)), back.map(|p| p.dist(post)));
-    assert!(away.is_some_and(|p| p.dist(post) > 3.0) && back.is_some_and(|p| p.dist(post) < 2.0), "gives way and comes back");
+    let later = at(world, ids[0]).map(|p| p.0);
+    println!("== Tactics: a radar car {:?} from its post with a tank closing in, {:?} long after it is gone", away.map(|p| p.dist(post)), later.map(|p| p.dist(post)));
+    assert!(away.is_some_and(|p| p.dist(post) > 3.0) && later.zip(away).is_some_and(|(l, a)| l.dist(a) < 6.0 && l.dist(post) > 3.0), "gives way and stays there");
 
     // 3. A move order is obeyed, whatever is in the way.
     let (mut app, ids) = world_with(false, &[("crony", 0, v2(80.0, 128.0), 0.0), ("overtaker", 1, v2(200.0, 128.0), 3.14)]);

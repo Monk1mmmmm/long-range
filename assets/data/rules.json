@@ -23,7 +23,7 @@
   "pump_ladder": [[1.0, 5.0], [3.0, 20.0], [6.0, 80.0], [10.0, 320.0], [15.0, 1280.0], [21.0, 5120.0]],
   "pump_ladder_share": 0.75,
   "friendly_fire": true,
-  "_comment_tactics": "Ground units and ships without orders look after themselves (tactics): they keep just outside the reach of enemies they outrange while shooting, get away from enemies they cannot hurt, and go back when it is quiet, never further than tactics_leash from where they stood. On attack-move and patrol they only keep their distance from an enemy that comes at them. The Stand your ground order switches it off per unit.",
+  "_comment_tactics": "Ground units and ships without orders look after themselves (tactics): they keep just outside the reach of enemies they outrange while shooting and get away from enemies they cannot hurt, never further than tactics_leash from where they stood; they stay where they end up. On attack-move and patrol they only keep their distance from an enemy that comes at them. The Stand your ground order switches it off per unit.",
   "tactics": true,
   "tactics_leash": 30,
   "_comment_armor_angle": "Armored units (unit category armored) take armor_front of a hit head on, armor_side from the side and armor_rear from behind, blended by the angle; the steeper a shell falls, the less the angle counts (straight down: 1).",

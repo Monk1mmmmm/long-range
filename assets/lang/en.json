@@ -1652,7 +1652,7 @@
     "switch_friendly_fire": "Friendly fire",
     "switch_friendly_fire_tip": "Shots and blasts also hurt your own and allied units, not just enemies.",
     "switch_tactics": "Unit tactics",
-    "switch_tactics_tip": "Ground units and ships without orders keep out of reach of enemies they outrange, get away from those they cannot hurt, and return when it is quiet.",
+    "switch_tactics_tip": "Ground units and ships without orders keep out of reach of enemies they outrange, get away from those they cannot hurt, and stay where they end up.",
     "eco_start_mass": "Starting mass",
     "eco_start_mass_tip": "Mass every player has at the start.",
     "eco_start_energy": "Starting energy",

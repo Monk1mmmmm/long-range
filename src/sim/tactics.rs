@@ -12,7 +12,8 @@
 // It starts only when such an enemy comes closer or the unit is under fire (`Hurt`), so a parked scout or a gun line
 // does not shuffle about because of an enemy standing still. Weapons with a set-up (`hold`) get their shot off first
 // when loaded and the enemy cannot reach the unit yet. Armoured units back off front to the enemy (`Tactic::covering`).
-// When it is quiet for `CALM` seconds an idle unit drives back to its post; one on attack-move goes on after `CALM_PUSH`.
+// Afterwards an idle unit stays where it ended up (requested; `CALM` quiet seconds later that is its new post); one on
+// attack-move goes on after `CALM_PUSH`.
 // `--combattest` "Tactics" (`LR_TEST=tactics`).
 
 use super::*;
@@ -35,16 +36,14 @@ const MENACE_SECS: f32 = 240.0;
 const ANSWER_SECS: f32 = 180.0;
 /// Below this share of its hit points an idle unit gives way to its equals too.
 const WOUNDED: f32 = 0.35;
-/// Quiet seconds before an idle unit goes back to its post; before an attack-move goes on.
+/// Quiet seconds before the place an idle unit ended up at becomes its post; before an attack-move goes on.
 const CALM: f32 = 10.0;
 const CALM_PUSH: f32 = 2.0;
-/// Quiet seconds after which a unit that cannot get back to its post stays where it is.
-const GIVE_UP: f32 = 60.0;
 
 /// What a unit giving way remembers (in `Mover`; default = it is not).
 #[derive(Clone, Copy, Serialize, Deserialize, Debug, Default, PartialEq)]
 pub struct Tactic {
-    /// Where it stood when it began: it stays near and comes back.
+    /// Where it stood when it began: it goes no further from there than the leash.
     pub post: Option<V2>,
     /// The spot it is going to now.
     pub to: Option<V2>,
@@ -123,7 +122,13 @@ fn danger(defs: &Defs, me: &Cen, df: &UnitDef, ws: Option<&Weapons>, foe: &Cen, 
     let keep = r + MARGIN;
     let out = |keep: f32| Some(Danger { pos: foe.pos, keep, reach: r, gun });
     if gun * 0.95 >= keep {
-        return out((keep + closing * LEAD).min(gun * 0.95));
+        let mut far = gun * 0.95;
+        // Not out of its own sight either, where it can see further than the enemy shoots and no radar has him:
+        // it would lose its target and just stand there.
+        if foe.radar & (1 << me.team) == 0 && df.vision * 0.95 > r {
+            far = far.min(df.vision * 0.95);
+        }
+        return out((keep + closing * LEAD).min(far));
     }
     if push {
         return None;
@@ -162,11 +167,10 @@ pub(super) fn step(defs: &Defs, foes: &[Cen], map: &MapData, nav: &Nav, tick: u3
     let leash = defs.rules.tactics_leash;
     let post = m.tactic.post;
     let left = leash - post.map_or(0.0, |p| p.dist(pos));
-    let (mut near, mut post_bad, mut start) = (false, false, false);
+    let (mut near, mut start) = (false, false);
     let mut dangers: Vec<Danger> = vec![];
     for f in foes.iter().filter(|f| hostile(me.team, f.team) && f.known_to(me.team)) {
         let Some(d) = danger(defs, me, df, ws, f, push, left) else { continue };
-        post_bad |= post.is_some_and(|p| p.dist(d.pos) < d.keep);
         let dist = d.pos.dist(pos);
         near |= dist < d.keep + BAND;
         if dist < d.keep {
@@ -175,7 +179,7 @@ pub(super) fn step(defs: &Defs, foes: &[Cen], map: &MapData, nav: &Nav, tick: u3
         }
     }
     if dangers.is_empty() || (post.is_none() && !start) {
-        let home = post?;
+        post?;
         if near {
             // Just out of its reach: stand and shoot.
             m.tactic.calm = 0.0;
@@ -183,20 +187,17 @@ pub(super) fn step(defs: &Defs, foes: &[Cen], map: &MapData, nav: &Nav, tick: u3
             return Some(None);
         }
         m.tactic.calm += EVERY as f32 * DT;
-        if push && m.tactic.calm >= CALM_PUSH {
+        if m.tactic.calm >= if push { CALM_PUSH } else { CALM } {
             m.tactic = Tactic::default();
+            if !push {
+                // Infantry look for cover around here from now on.
+                m.anchor = pos;
+            }
             return None;
         }
         m.tactic.covering = false;
         m.tactic.to = None;
-        if !push && m.tactic.calm >= CALM && !post_bad {
-            if home.dist(pos) < 1.5 || m.tactic.calm > GIVE_UP || !passable_for(nav.at(map, home), df.way()) {
-                m.tactic = Tactic::default();
-                return None;
-            }
-            m.tactic.to = Some(home);
-        }
-        return Some(there(m));
+        return Some(None);
     }
     let home = post.unwrap_or(pos);
     m.tactic.post = Some(home);

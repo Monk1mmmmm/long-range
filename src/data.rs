@@ -525,7 +525,7 @@ pub struct Rules {
     pub site_decay_secs: f32,
     #[serde(default = "yes")]
     pub friendly_fire: bool,
-    /// Ground units and ships without orders kite, give way and come back on their own (`sim::tactics`).
+    /// Ground units and ships without orders kite and give way on their own (`sim::tactics`).
     #[serde(default = "yes")]
     pub tactics: bool,
     /// ... never further than this from where they stood.

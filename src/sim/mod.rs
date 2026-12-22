@@ -301,7 +301,7 @@ pub const SPOTTED: u16 = u16::MAX;
 #[derive(Component, Clone, Copy, Serialize, Deserialize, Debug)]
 pub struct Paused;
 
-/// Told to stand its ground: no kiting, giving way or going back on its own (`sim::tactics`).
+/// Told to stand its ground: no kiting or giving way on its own (`sim::tactics`).
 #[derive(Component, Clone, Copy, Serialize, Deserialize, Debug)]
 pub struct HoldGround;
 

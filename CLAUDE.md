@@ -119,7 +119,7 @@ Wine: `LR_BACKEND=vulkan`. Never replace camera `Projection` wholesale (edit fie
 | `src/surface.rs`, `src/view/surface.rs` | ground textures (view only): layers, masks, biomes, roads; terrain material |
 | `src/sim/mod.rs` | components, resources, `Order`/`Command`, spawning, `Ground`, snapshots |
 | `src/sim/systems.rs` | tick systems: commands, visibility, economy, orders (`think`), factories, build, movement, transports, weapons, projectiles, reclaim, capture, deaths, terrain, control points, victory |
-| `src/sim/tactics.rs` | kiting, giving way, return to post of units without orders (design in its header) |
+| `src/sim/tactics.rs` | kiting and giving way of units without orders (design in its header) |
 | `src/ai.rs`, `src/ai/brain.rs` | AI types (`AiKind`), `Simple`, dispatch; zone AI behind most types (design in comment above `Brain`) |
 | `src/ai/insurgent.rs` | Insurgence AI (Cells, Partisans, Saboteurs): start ride, fit-outs, cells, raids, revival (design in its header) |
 | `src/net.rs`, `src/netplay.rs`, `src/simrun.rs`, `src/replay.rs` | network, host/client sim, sim thread, replays |
@@ -146,7 +146,7 @@ Wine: `LR_BACKEND=vulkan`. Never replace camera `Projection` wholesale (edit fie
 - Tiers (`UnitDef.tier`); in-place upgrades (`upgrade`, same footprint). Energy stall shares energy
   (`build_progress`); repair lockout (`sim::Hurt`); engineering stations; ammo (`WeaponState`); hold (`Mover`);
   reactive armor (`Reactive`); suicide drones/weapons (`fire`).
-- Units without orders kite / give way / come back by themselves (`sim::tactics`, `rules.tactics`, `Command::HoldGround`; `LR_TACTICS=0` off in headless tests).
+- Units without orders kite / give way by themselves and stay where they end up (`sim::tactics`, `rules.tactics`, `Command::HoldGround`; `LR_TACTICS=0` off in headless tests).
 - Movement `locomotion`; Ctrl orders add `Command::Pace`. Adaptive maps `MapData::adapt`.
 - Small arms do 0.1x to armored classes (requested). Mines `MineDef`. Transports `fits`, `carry`, ferries,
   factory lifts `factory_lifts`, airdrops `drop_spot`. Navy (`map::WAY_SEA`, shore buildings). Drones, jammers,
