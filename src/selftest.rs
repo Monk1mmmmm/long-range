@@ -1043,6 +1043,7 @@ pub(super) fn combattest() {
     binocular_tests(&defs);
     scavenger_tests(&defs);
     apc_tests(&defs);
+    tactics_tests(&defs);
     new_unit_tests(&defs);
     insurgence_tests(&defs);
 }
@@ -1482,6 +1483,8 @@ pub(super) fn apc_tests(defs: &Defs) {
         let world = app.world_mut();
         let apc = spawn(world, &map, name, 0, v2(130.0, 128.0), 1.57);
         spawn(world, &map, "overtaker", 1, v2(130.0, 110.0), 1.57);
+        // On its own it would drive out of the gun's reach (`sim::tactics`).
+        world.resource_mut::<CommandQueue>().0.push((0, Command::HoldGround { ids: vec![apc], on: true }));
         let mut killed = None;
         for t in 0..1200u32 {
             world.run_schedule(SimTick);
@@ -2042,6 +2045,8 @@ pub(super) fn infantry_tests(defs: &Defs) {
         let (mut app, map) = world_with(&[]);
         let world = app.world_mut();
         world.resource_mut::<Defs>().rules.friendly_fire = owner == 0;
+        // The staged targets stay put (`sim::tactics` would have them run from the gun).
+        world.resource_mut::<Defs>().rules.tactics = false;
         let gun = spawn(world, &map, "crony", 0, v2(100.0, 129.0), 0.0);
         set_hp(world, gun, 1.0e6);
         spawn(world, &map, "radar_car", 0, v2(96.0, 135.0), 0.0);
@@ -3946,6 +3951,144 @@ pub(super) fn tank_tests(defs: &Defs) {
             }
         }
     }
+}
+
+/// Units looking after themselves (`sim::tactics`): kiting, giving way, staying there, obeying orders
+/// (`--combattest`, or alone with `LR_TEST=tactics`).
+pub(super) fn tactics_tests(defs: &Defs) {
+    if ["crony", "overtaker", "radar_car", "robin", "surf", "at_trooper", "gunboat", "fishing_boat", "radar_tower"].iter().any(|n| defs.id(n).is_none()) {
+        return;
+    }
+    let faction = defs.playable_factions()[0] as u8;
+    let leash = defs.rules.tactics_leash;
+    let far = |i: u32| v2(16.0 + i as f32 * 224.0, 16.0 + i as f32 * 224.0);
+    // Flat ground or open water, a radar tower that sees everything for each side, the commanders in far corners.
+    // `units`: (type, owner, position, facing).
+    let world_with = |sea: bool, units: &[(&str, u8, V2, f32)]| -> (App, Vec<u32>) {
+        let mut d = defs.clone();
+        let tower = d.id("radar_tower").unwrap() as usize;
+        d.units[tower].radar = 400.0;
+        let mut app = headless(d);
+        let mut map = MapData::generate(128, 4242, 2);
+        map.lakes.clear();
+        map.lake_of.clear();
+        map.feature_kinds = vec![];
+        map.features = vec![];
+        map.water = if sea { 10.0 } else { 0.0 };
+        map.heights.iter_mut().for_each(|h| *h = 2.0);
+        map.rebuild_blocked();
+        let setup: Vec<PlayerSetup> = (0..2).map(|i| PlayerSetup { name: format!("P{i}"), team: i as u8, is_ai: false, slot: i, color: i as u8, faction }).collect();
+        setup_game(app.world_mut(), map.clone(), &setup);
+        let world = app.world_mut();
+        let mut game = world.resource::<Game>().clone();
+        let ids: Vec<u32> = {
+            let mut commands = world.commands();
+            for i in 0..2 {
+                spawn_unit(&mut commands, defs, &mut game, &map, defs.id("radar_tower").unwrap(), i as u8, v2(40.0 + i as f32 * 180.0, 16.0 + i as f32 * 224.0), 0.0, true, 0);
+            }
+            units.iter().map(|&(n, o, p, yaw)| spawn_unit(&mut commands, defs, &mut game, &map, defs.id(n).unwrap(), o, p, yaw, true, 0)).collect()
+        };
+        world.insert_resource(game);
+        world.flush();
+        for (u, mut b) in world.query::<(&Unit, &mut Body)>().iter_mut(world) {
+            if defs.factions.iter().any(|f| f.commander == Some(u.def)) {
+                b.pos = far(u.owner as u32);
+            }
+        }
+        world.resource_mut::<Nav>().dirty = true;
+        (app, ids)
+    };
+    let order = |world: &mut World, owner: u8, ids: &[u32], o: Order| world.resource_mut::<CommandQueue>().0.push((owner, Command::Orders { ids: ids.to_vec(), orders: vec![o], queue: false }));
+    let at = |world: &mut World, id: u32| -> Option<(V2, f32)> { world.query::<(&Unit, &Body, &Health)>().iter(world).find(|(u, ..)| u.id == id).map(|(_, b, h)| (b.pos, h.0)) };
+    let secs = |world: &mut World, n: u32| (0..n * 10).for_each(|_| world.run_schedule(SimTick));
+
+    // 1. Kiting: a unit that outranges what drives at it, with its own tactics and standing its ground.
+    let fights: &[(bool, &str, usize, &str, usize)] = &[(false, "crony", 1, "overtaker", 2), (false, "robin", 2, "overtaker", 2), (false, "crony", 1, "surf", 5), (false, "at_trooper", 3, "overtaker", 2), (true, "gunboat", 1, "fishing_boat", 3)];
+    let (mut better, mut strayed, mut cost) = (0, false, false);
+    for &(sea, name, n, foe, nf) in fights {
+        let mut worth = [0.0f32; 2];
+        for hold in [true, false] {
+            let start: Vec<V2> = (0..n).map(|k| v2(110.0, 124.0 + k as f32 * 6.0)).collect();
+            let mut units: Vec<(&str, u8, V2, f32)> = start.iter().map(|p| (name, 0u8, *p, 0.0)).collect();
+            units.extend((0..nf).map(|k| (foe, 1u8, v2(225.0, 118.0 + k as f32 * 6.0), 3.14)));
+            // (Standing ones may still step behind cover or aside for a clear shot.)
+            let (mut app, ids) = world_with(sea, &units);
+            let world = app.world_mut();
+            if hold {
+                world.resource_mut::<CommandQueue>().0.push((0, Command::HoldGround { ids: ids[..n].to_vec(), on: true }));
+            }
+            order(world, 1, &ids[n..], Order::AttackMove(v2(30.0, 126.0)));
+            let mut moved = 0.0f32;
+            let mut end = 0;
+            for t in 0..1800 {
+                world.run_schedule(SimTick);
+                end = t;
+                if t % 10 == 0 && std::env::var("LR_TRACE").is_ok() {
+                    for (u, b, h, m, w) in world.query::<(&Unit, &Body, &Health, &Mover, &Weapons)>().iter(world) {
+                        if ids.contains(&u.id) {
+                            println!("    {t} #{} at {:.0},{:.0} yaw {:.2} hp {:.0} rev {} to {:?} cd {:.1} aim {:.1} gun {:.2} target {} {:?}", u.id, b.pos.x, b.pos.y, b.yaw, h.0, m.reversing, m.goal, w.list[0].cd, w.list[0].aim, w.list[0].yaw, w.list[0].target, m.tactic);
+                        }
+                    }
+                }
+                for (k, id) in ids[..n].iter().enumerate() {
+                    if let Some((p, _)) = at(world, *id) {
+                        moved = moved.max(p.dist(start[k]));
+                    }
+                }
+                if ids[..n].iter().all(|i| at(world, *i).is_none()) || ids[n..].iter().all(|i| at(world, *i).is_none()) {
+                    break;
+                }
+            }
+            let share = |world: &mut World, ids: &[u32], name: &str| ids.iter().filter_map(|i| at(world, *i)).map(|(_, h)| h).sum::<f32>() / (defs.get(defs.id(name).unwrap()).hp * ids.len() as f32);
+            let (own, foes) = (share(world, &ids[..n], name), share(world, &ids[n..], foe));
+            worth[hold as usize] = own - foes;
+            println!("== Tactics: {n} {name} against {nf} {foe} driving at them, {}: {:.0}% of ours left, {:.0}% of theirs, {:.0} s, moved up to {moved:.0}", if hold { "standing their ground" } else { "on their own" }, own * 100.0, foes * 100.0, end as f32 / 10.0);
+            strayed |= if hold { moved >= 11.0 } else { moved <= 3.0 || moved >= leash + 6.0 };
+        }
+        better += (worth[0] > worth[1]) as i32;
+        cost |= worth[0] < worth[1] - 0.15;
+    }
+    assert!(!strayed, "units on their own back off within the leash, those told to stand stay");
+    assert!(!cost, "backing off must not cost the fight");
+    assert!(better >= 2, "kiting pays off where the guns outrange the enemy by much");
+
+    // 2. An unarmed unit gets away from a tank coming at it, and stays where it ended up once it is gone.
+    let post = v2(120.0, 128.0);
+    let (mut app, ids) = world_with(false, &[("radar_car", 0, post, 0.0), ("overtaker", 1, v2(215.0, 128.0), 3.14)]);
+    let world = app.world_mut();
+    order(world, 1, &ids[1..], Order::Move(v2(178.0, 128.0)));
+    secs(world, 25);
+    let away = at(world, ids[0]).map(|p| p.0);
+    world.resource_mut::<CommandQueue>().0.push((1, Command::SelfDestruct { ids: vec![ids[1]] }));
+    secs(world, 40);
+    let later = at(world, ids[0]).map(|p| p.0);
+    println!("== Tactics: a radar car {:?} from its post with a tank closing in, {:?} long after it is gone", away.map(|p| p.dist(post)), later.map(|p| p.dist(post)));
+    assert!(away.is_some_and(|p| p.dist(post) > 3.0) && later.zip(away).is_some_and(|(l, a)| l.dist(a) < 6.0 && l.dist(post) > 3.0), "gives way and stays there");
+
+    // 3. A move order is obeyed, whatever is in the way.
+    let (mut app, ids) = world_with(false, &[("crony", 0, v2(80.0, 128.0), 0.0), ("overtaker", 1, v2(200.0, 128.0), 3.14)]);
+    let world = app.world_mut();
+    order(world, 0, &ids[..1], Order::Move(v2(130.0, 128.0)));
+    order(world, 1, &ids[1..], Order::Move(v2(150.0, 128.0)));
+    let mut back = 0.0f32;
+    let mut best = 0.0f32;
+    for _ in 0..150 {
+        world.run_schedule(SimTick);
+        if let Some((p, _)) = at(world, ids[0]) {
+            best = best.max(p.x);
+            back = back.max(best - p.x);
+        }
+    }
+    println!("== Tactics: a tank ordered to move at an enemy gets to {best:.0} (from 80) without turning back (gave up {back:.1})");
+    assert!(best > 100.0 && back < 1.0, "a move order is obeyed");
+
+    // 4. An enemy that stands still makes nobody shuffle about.
+    let (mut app, ids) = world_with(false, &[("radar_car", 0, post, 0.0), ("overtaker", 1, v2(182.0, 128.0), 3.14)]);
+    let world = app.world_mut();
+    secs(world, 20);
+    let d = at(world, ids[0]).map(|p| p.0.dist(post));
+    println!("== Tactics: with a tank parked just outside its range a radar car moves {d:?}");
+    assert!(d.is_some_and(|d| d < 0.5), "a parked enemy scares nobody");
 }
 
 /// Insurgence (`--combattest`, or alone with `LR_TEST=insurgence`): the leader starts with his car; an organizer fits a

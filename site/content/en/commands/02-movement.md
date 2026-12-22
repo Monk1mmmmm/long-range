@@ -35,6 +35,13 @@ With {{key:Shift}} held, an order goes after the ones the unit already has inste
 
 {{demo:queue}}
 
+## Stand your ground {#stand-ground order=hold}
+{{keys:H|H}}
+
+Ground units and ships without orders look after themselves. They keep just outside the reach of an enemy they outrange while they shoot, get away from an enemy they cannot hurt, and pull back when badly damaged. They never go far from where they stood, and they stay where they end up. On an attack move or a patrol they only keep their distance from an enemy that comes at them. Every other order is obeyed to the letter.
+
+This button makes the selected units hold their position no matter what comes. Press it again to let them manoeuvre.
+
 ## Stop {#stop order=stop}
 {{keys:S|Esc}}
 

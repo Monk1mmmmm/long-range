@@ -81,6 +81,7 @@ pub const RULE_SWITCHES: &[Field] = &[
     yes("ai_reclaim", tx!("preset_rules.switch_ai_reclaim"), tx!("preset_rules.switch_ai_reclaim_tip")),
     yes("mound.enabled", tx!("preset_rules.switch_mound"), tx!("preset_rules.switch_mound_tip")),
     yes("friendly_fire", tx!("preset_rules.switch_friendly_fire"), tx!("preset_rules.switch_friendly_fire_tip")),
+    yes("tactics", tx!("preset_rules.switch_tactics"), tx!("preset_rules.switch_tactics_tip")),
 ];
 
 pub const RULE_ECONOMY: &[Field] = &[
@@ -111,6 +112,7 @@ pub const RULE_COMBAT: &[Field] = &[
     num("armor_rear", tx!("preset_rules.combat_armor_rear"), 1.5, 10.0, tx!("preset_rules.combat_armor_rear_tip")),
     num("splash_direct", tx!("preset_rules.combat_splash_direct"), 0.4, 1.0, tx!("preset_rules.combat_splash_direct_tip")),
     num("splash_armored", tx!("preset_rules.combat_splash_armored"), 0.5, 1.0, tx!("preset_rules.combat_splash_armored_tip")),
+    num("tactics_leash", tx!("preset_rules.combat_tactics_leash"), 30.0, 500.0, tx!("preset_rules.combat_tactics_leash_tip")),
 ];
 
 pub const RULE_INTEL: &[Field] = &[

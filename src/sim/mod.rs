@@ -12,6 +12,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
 pub mod systems;
+pub mod tactics;
 
 pub const DT: f32 = 0.1;
 /// Owner ids of the two non-player sides.
@@ -91,6 +92,8 @@ pub enum Command {
     /// Sent after `Orders` given with Ctrl held: the mobile units among `ids` (planes aside) move no
     /// faster (nor speed up quicker) than the slowest of them until they run out of orders or get a new order.
     Pace { ids: Vec<u32> },
+    /// Mobile ground units and ships: stand where they are told, no tactics of their own (`sim::tactics`), or allow them again.
+    HoldGround { ids: Vec<u32>, on: bool },
 }
 
 #[derive(Resource, Default)]
@@ -298,6 +301,10 @@ pub const SPOTTED: u16 = u16::MAX;
 #[derive(Component, Clone, Copy, Serialize, Deserialize, Debug)]
 pub struct Paused;
 
+/// Told to stand its ground: no kiting or giving way on its own (`sim::tactics`).
+#[derive(Component, Clone, Copy, Serialize, Deserialize, Debug)]
+pub struct HoldGround;
+
 #[derive(Component, Clone, Copy, Serialize, Deserialize, Debug)]
 pub struct Structure;
 
@@ -350,6 +357,9 @@ pub struct Mover {
     /// Land units with `move.turn_accel`: how fast the hull turns now (rad/s, + = towards +yaw).
     #[serde(default)]
     pub yaw_rate: f32,
+    /// Kiting or giving way on its own.
+    #[serde(default)]
+    pub tactic: tactics::Tactic,
 }
 
 // **Debris** (`rules.debris`): single hit of at least `min_hit` of finished building's hp, and its
@@ -2105,6 +2115,7 @@ fn spawn_full(commands: &mut Commands, defs: &Defs, game: &mut Game, map: &MapDa
         hurt: None,
         known: d.is_mine().then_some(Known(1 << team)),
         disguise: None,
+        hold_ground: None,
     };
     commands.queue(move |world: &mut World| {
         let e = claim(world, KIND_UNIT, id);
@@ -2282,6 +2293,8 @@ unit_state! {
         known: Known,
         /// What a converted building was.
         disguise: Disguise,
+        /// No tactics of its own.
+        hold_ground: HoldGround,
     }
 }
 
@@ -2589,6 +2602,7 @@ mod tests {
             hurt: Some(Hurt(12.0)),
             known: Some(Known(5)),
             disguise: Some(Disguise(2)),
+            hold_ground: Some(HoldGround),
         }
     }
 
@@ -2624,6 +2638,7 @@ mod tests {
             tether: None,
             jam: None,
             known: None,
+            hold_ground: None,
             ..full_unit()
         };
         bare.write(&mut world.entity_mut(e));

@@ -418,6 +418,7 @@ fn apply_commands(
                             m.path.clear();
                             m.stuck = 0;
                             m.cover = None;
+                            m.tactic = default();
                             m.pace = 0.0;
                             m.pace_accel = 0.0;
                             // A new order cuts a weapon's set-up/recoil hold short: the unit obeys at once.
@@ -462,6 +463,7 @@ fn apply_commands(
                         // Infantry look for cover around where they were stopped.
                         m.anchor = b.pos;
                         m.cover = None;
+                        m.tactic = default();
                     }
                     if let Some(mut w) = weapons {
                         w.focus = 0;
@@ -582,6 +584,16 @@ fn apply_commands(
                         } else {
                             commands.entity(e).remove::<Paused>();
                         }
+                    }
+                }
+            }
+            Command::HoldGround { ids, on } => {
+                for id in ids {
+                    let Some(e) = owned(id) else { continue };
+                    if !on {
+                        commands.entity(e).remove::<HoldGround>();
+                    } else if census.get(id).is_some_and(|c| !c.structure && !c.air) {
+                        commands.entity(e).insert(HoldGround);
                     }
                 }
             }
@@ -1268,7 +1280,7 @@ fn income(census: Res<Census>, mut game: ResMut<Game>, defs: Res<Defs>) {
 /// Turns the front order of every unit into a movement goal, a work target and a weapon focus.
 #[allow(clippy::type_complexity, clippy::too_many_arguments)]
 fn think(
-    mut q: Query<(&Unit, &Body, &mut Orders, Option<&mut Mover>, Option<&mut Builder>, Option<&mut Weapons>), (Without<UnderConstruction>, Without<Hosted>)>,
+    mut q: Query<(&Unit, &Body, &mut Orders, Option<&mut Mover>, Option<&mut Builder>, Option<&mut Weapons>, Has<HoldGround>), (Without<UnderConstruction>, Without<Hosted>)>,
     census: Res<Census>,
     wrecks: Res<WreckList>,
     defs: Res<Defs>,
@@ -1289,7 +1301,8 @@ fn think(
     };
     let lifts = factory_lifts(&q, &census, &defs, &facs);
     let routes = ferry_routes(&q, &defs);
-    for (u, body, mut orders, mut mover, mut builder, mut weapons) in q.iter_mut().sort_by_key::<&Unit, _>(|u| u.id) {
+    let foes = if defs.rules.tactics { tactics::armed(&census, &defs) } else { vec![] };
+    for (u, body, mut orders, mut mover, mut builder, mut weapons, hold_ground) in q.iter_mut().sort_by_key::<&Unit, _>(|u| u.id) {
         let df = defs.get(u.def);
         if df.is_factory() {
             continue;
@@ -1362,6 +1375,21 @@ fn think(
             m.cover.filter(|c| c.dist(pos) > 0.5)
         };
         let mut in_cover = false;
+        // Kiting and giving way (`tactics`): `None` = nothing of the kind to do.
+        let own_tactics = !foes.is_empty() && !hold_ground && !is_struct && !df.is_air();
+        let tactics = |mover: &mut Option<Mut<Mover>>, push: bool| -> Option<Option<V2>> {
+            let me = census.get(id).filter(|_| own_tactics)?;
+            let m = mover.as_mut()?;
+            // Men in a trench are where they should be.
+            if infantry && trench_of(&census, &defs, me).is_some() {
+                return None;
+            }
+            let ws = weapons.as_deref();
+            let live = ws.is_some_and(|ws| ws.list.iter().any(|s| s.target != 0 && !s.blocked));
+            tactics::step(&defs, &foes, &map, &nav, game.tick, me, df, m, ws, push, live)
+        };
+        // Set where `tactics` had its say: otherwise what it remembers is out of date.
+        let mut own_way = false;
         let cover = |mover: &mut Option<Mut<Mover>>, anchor: Option<V2>, search: f32| -> Option<V2> {
             let m = mover.as_mut()?;
             let anchor = anchor.unwrap_or(m.anchor);
@@ -1403,7 +1431,11 @@ fn think(
                 }
                 // Ground units with a target but no line of fire to it (a rock, a wreck, a hill or a
                 // friend in the way) step aside to a nearby spot that has one (`firing_spot`).
-                if !plane && goal.is_none() {
+                let dodge = tactics(&mut mover, false);
+                own_way = true;
+                if let Some(to) = dodge {
+                    goal = to;
+                } else if !plane && goal.is_none() {
                     goal = reposition(&mut mover);
                     // (The spot stays in `Mover.cover` until it is reached.)
                     in_cover |= goal.is_some();
@@ -1435,7 +1467,7 @@ fn think(
                     });
                     work = best.map_or(0, |b| b.1);
                 }
-                if infantry {
+                if infantry && dodge.is_none() {
                     // Standing near a building it may take, infantry take it without being told.
                     let auto = if game.infantry_capture { seize_target(&census, &defs, team, pos) } else { None };
                     if let Some(t) = auto {
@@ -1500,6 +1532,9 @@ fn think(
                         }
                     }
                 }
+                // Attacking, a unit still keeps out of reach of an enemy it outranges that comes at it.
+                own_way = !plane;
+                let dodge = tactics(&mut mover, true);
                 // A building infantry can take is not a fight: they walk up to it instead of
                 // stopping to shoot it down. Anything else in range is.
                 if engaged && infantry && game.infantry_capture {
@@ -1514,6 +1549,8 @@ fn think(
                 }
                 if is_struct {
                     pop = true;
+                } else if let Some(to) = dodge {
+                    goal = to;
                 } else if engaged && infantry {
                     // Fighting on the way: into cover close to where the fight found them.
                     in_cover = true;
@@ -2287,6 +2324,9 @@ fn think(
             if !in_cover {
                 m.cover = None;
             }
+            if !own_way || !own_tactics {
+                m.tactic = default();
+            }
         }
         if let Some(w) = weapons.as_mut() {
             w.focus = focus;
@@ -2338,7 +2378,7 @@ struct FerryRoute {
 
 /// Every mobile transport's ferry route, by id. Built at the start of `think`.
 #[allow(clippy::type_complexity)]
-fn ferry_routes(q: &Query<(&Unit, &Body, &mut Orders, Option<&mut Mover>, Option<&mut Builder>, Option<&mut Weapons>), (Without<UnderConstruction>, Without<Hosted>)>, defs: &Defs) -> Vec<FerryRoute> {
+fn ferry_routes(q: &Query<(&Unit, &Body, &mut Orders, Option<&mut Mover>, Option<&mut Builder>, Option<&mut Weapons>, Has<HoldGround>), (Without<UnderConstruction>, Without<Hosted>)>, defs: &Defs) -> Vec<FerryRoute> {
     let mut out: Vec<FerryRoute> = vec![];
     for (u, _, o, ..) in q.iter() {
         if !ferries(defs.get(u.def)) {
@@ -2358,7 +2398,7 @@ fn ferry_routes(q: &Query<(&Unit, &Body, &mut Orders, Option<&mut Mover>, Option
 }
 
 #[allow(clippy::type_complexity)]
-fn factory_lifts(q: &Query<(&Unit, &Body, &mut Orders, Option<&mut Mover>, Option<&mut Builder>, Option<&mut Weapons>), (Without<UnderConstruction>, Without<Hosted>)>, census: &Census, defs: &Defs, facs: &Query<&Factory>) -> Vec<Lift> {
+fn factory_lifts(q: &Query<(&Unit, &Body, &mut Orders, Option<&mut Mover>, Option<&mut Builder>, Option<&mut Weapons>, Has<HoldGround>), (Without<UnderConstruction>, Without<Hosted>)>, census: &Census, defs: &Defs, facs: &Query<&Factory>) -> Vec<Lift> {
     let mut lifts: Vec<Lift> = vec![];
     for (u, _, o, ..) in q.iter() {
         let Some(Order::Assist(fid)) = o.0.first() else { continue };
@@ -2546,10 +2586,12 @@ fn firing_spot(defs: &Defs, census: &Census, features: &Features, wrecks: &Wreck
         }
     }
     cands.into_iter().find(|&spot| {
-        if map.clamp(spot) != spot || nav.at(map, spot) != 0 || map.h(spot) < map.water_at(spot) + 0.4 {
+        let occ = nav.at(map, spot);
+        let free = if df.floats() { crate::map::passable_for(occ, df.way()) } else { occ == 0 && map.h(spot) >= map.water_at(spot) + 0.4 };
+        if map.clamp(spot) != spot || !free {
             return false;
         }
-        let origin = spot.at(map.h(spot) + h);
+        let origin = spot.at(if df.floats() { map.surface(spot) } else { map.h(spot) } + h);
         jobs.iter().all(|(w, c)| {
             let d = c.pos.dist(spot);
             d <= w.range * 0.95 && d >= w.min_range && lane.aim(w, origin, c).is_some()
@@ -3518,7 +3560,10 @@ fn locomotion(
                 if mv.reverse > 0.1 {
                     let cost_f = diff_f / turn.max(0.05) + remaining / mv.speed.max(0.1);
                     let cost_r = diff_r / turn.max(0.05) + remaining / mv.reverse;
-                    if m.reversing {
+                    if m.tactic.covering && diff_r < 1.3 {
+                        // Backing off from an enemy it fights: front armour towards him, however slow.
+                        m.reversing = true;
+                    } else if m.reversing {
                         if cost_f * 1.2 < cost_r {
                             m.reversing = false;
                         }

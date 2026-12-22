@@ -3,6 +3,22 @@
 Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 (`scripts/release.sh` / `scripts/release.ps1` pick it up automatically).
 
+## Unreleased
+
+Combat
+- **Units look after themselves.** Ground units and ships without orders now act on their own when an enemy comes at them: they back away from an enemy they outrange while they keep shooting (tanks front first; mortars and missile troopers fire, then move while reloading), get away from an enemy they cannot hurt (engineers, radar cars, anti-air, empty launchers), pull back when badly damaged or shelled from beyond their range. They never go further than 30 from where they stood, and then stay where they ended up. On attack-move and patrol they only keep their distance from an enemy that comes at them. Any other order is obeyed to the letter.
+- **Stand your ground** (H, new order button) switches this off for the selected units. Data: `tactics` and `tactics_leash` in `rules.json` (preset editor too).
+- Ships with no line of fire to their target move to a spot that has one, like tanks do.
+
+## v0.23.0
+
+Tactics
+- Ground units and ships without orders now look after themselves when an enemy comes at them (`src/sim/tactics.rs`, design in its header). They **kite**: back off from an enemy they outrange, staying just outside its reach but inside their own sight, and keep shooting (tanks keep their front armour to it; mortars and AT troopers fire first, then move while reloading). Engineers, radar cars, anti-air and empty launchers **give way** to an enemy they cannot hurt. Badly damaged units, and units shelled from beyond their range, **retreat** if that takes them out of reach. Afterwards they stay where they ended up, never further than 30 from where they stood (`tactics_leash`).
+- On attack-move and patrol they only keep their distance from an enemy that is coming at them; every other order is obeyed to the letter. AI units use it too.
+- New order **Stand your ground** (H) switches this off per unit; the rule `tactics` (preset editor) switches it off for a game.
+- Ships with a blocked line of fire now step aside to a clear spot (the search used to accept only dry land).
+- Infantry dig in with the **B** hotkey (Shift+B queues it).
+
 ## v0.22.1
 
 Economy
