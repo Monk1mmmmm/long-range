@@ -3,6 +3,13 @@
 Each `## vX.Y.Z` section is used as the text of the GitHub release with that tag
 (`scripts/release.sh` / `scripts/release.ps1` pick it up automatically).
 
+## Unreleased
+
+Combat
+- **Units look after themselves.** Ground units and ships without orders now act on their own when an enemy comes at them: they back away from an enemy they outrange while they keep shooting (tanks front first; mortars and missile troopers fire, then move while reloading), get away from an enemy they cannot hurt (engineers, radar cars, anti-air, empty launchers), pull back when badly damaged or shelled from beyond their range, and drive back to their post when it is quiet. They never go further than 30 from where they stood. On attack-move and patrol they only keep their distance from an enemy that comes at them. Any other order is obeyed to the letter.
+- **Stand your ground** (H, new order button) switches this off for the selected units. Data: `tactics` and `tactics_leash` in `rules.json` (preset editor too).
+- Ships with no line of fire to their target move to a spot that has one, like tanks do.
+
 ## v0.22.1
 
 Economy

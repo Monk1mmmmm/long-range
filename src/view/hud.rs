@@ -51,7 +51,7 @@ impl HudAssets {
     fn order_icons(&mut self, ctx: &egui::Context) -> std::sync::Arc<HashMap<&'static str, TextureHandle>> {
         if self.orders.is_empty() {
             let mut orders = HashMap::new();
-            for k in ["move", "attack_move", "patrol", "ground", "reclaim", "stop", "pause", "resume", "repeat", "upgrade", "assist", "mass", "energy", "time", "power", "capture", "revive", "terraform", "load", "unload", "ferry", "flag", "dig"] {
+            for k in ["move", "attack_move", "patrol", "ground", "reclaim", "stop", "pause", "resume", "repeat", "upgrade", "assist", "mass", "energy", "time", "power", "capture", "revive", "terraform", "load", "unload", "ferry", "flag", "dig", "hold"] {
                 // Made near the pixel size the buttons show them at (24 points): sharper than
                 // shrinking the big sheet texture, which egui does without mipmaps.
                 let n = ((24.0 * ctx.pixels_per_point()).round() as usize).clamp(20, icons::ICON);
@@ -131,6 +131,8 @@ struct Info {
     /// In direct sight of the local team (not just on radar).
     seen: bool,
     paused: bool,
+    /// Told to stand its ground (`sim::tactics` off).
+    hold_ground: bool,
     /// Progress of somebody's capture of this unit.
     capture: Option<f32>,
     /// The factory or transport the unit is inside (0 = none).
@@ -142,6 +144,12 @@ struct Info {
     reactive: Option<u8>,
     /// Seconds of repair lockout left after a hit (`sim::Hurt`).
     hurt: Option<f32>,
+}
+
+/// Does the unit have tactics of its own to switch off (`Command::HoldGround`)?
+fn tactical(fr: &Frame, u: &Info) -> bool {
+    let d = fr.d(u.def);
+    fr.defs.rules.tactics && !d.is_structure() && !d.is_air()
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -215,7 +223,7 @@ pub struct UiParams<'w, 's> {
     wheel: MessageReader<'w, 's, MouseWheel>,
     gizmos: Gizmos<'w, 's>,
     #[allow(clippy::type_complexity)]
-    units: Query<'w, 's, (&'static Unit, &'static Interp, &'static Health, &'static Intel, &'static Orders, Option<&'static Weapons>, Option<&'static Factory>, Option<&'static Builder>, Option<&'static UnderConstruction>, Option<&'static Upgrading>, Option<&'static Hosted>, Has<Paused>, (Option<&'static Capture>, Option<&'static Reactive>, Option<&'static Hurt>, Option<&'static Disguise>))>,
+    units: Query<'w, 's, (&'static Unit, &'static Interp, &'static Health, &'static Intel, &'static Orders, Option<&'static Weapons>, Option<&'static Factory>, Option<&'static Builder>, Option<&'static UnderConstruction>, Option<&'static Upgrading>, Option<&'static Hosted>, Has<Paused>, (Option<&'static Capture>, Option<&'static Reactive>, Option<&'static Hurt>, Option<&'static Disguise>, Has<HoldGround>))>,
     ui_sounds: ResMut<'w, super::sound::UiSounds>,
     marks: ResMut<'w, super::marks::Marks>,
     cursor: ResMut<'w, super::cursor::CursorWant>,
@@ -1387,7 +1395,7 @@ pub fn ui_system(mut p: UiParams) -> Result {
 
     // ---------------------------------------------------------------- per-frame unit data
     let mut infos: Infos = Infos::with_capacity(512);
-    for (u, i, h, intel, orders, w, f, b, uc, up, host, paused, (cap, era, hurt, dis)) in &p.units {
+    for (u, i, h, intel, orders, w, f, b, uc, up, host, paused, (cap, era, hurt, dis, hold_ground)) in &p.units {
         let known = reveal || game.team_of(u.owner) == team || (intel.seen | intel.radar) & (1 << team) != 0;
         let is_hosted = host.is_some();
         if !known && !is_hosted {
@@ -1418,6 +1426,7 @@ pub fn ui_system(mut p: UiParams) -> Result {
                 work: b.map_or(0, |b| b.work),
                 seen: reveal || intel.seen & (1 << team) != 0,
                 paused,
+                hold_ground,
                 capture: cap.map(|c| c.progress),
                 host: host.map_or(0, |h| h.0),
                 look: intel.look,
@@ -2086,6 +2095,7 @@ pub fn ui_system(mut p: UiParams) -> Result {
     let mut do_stop = false;
     let mut do_upgrade = false;
     let mut do_repeat = false;
+    let mut do_hold = false;
     view.preset = (p.settings.hotkeys == "faf_alternative") as u8;
     let faf = view.preset == 1;
     let stats_esc = view.stats.open && p.keys.just_pressed(KeyCode::Escape);
@@ -2211,6 +2221,7 @@ pub fn ui_system(mut p: UiParams) -> Result {
             if jp(KeyCode::KeyJ) {
                 view.mode = Mode::Revive;
             }
+            do_hold = jp(KeyCode::KeyH);
             if faf {
                 if jp(KeyCode::KeyQ) {
                     view.mode = Mode::Reclaim;
@@ -3867,6 +3878,12 @@ pub fn ui_system(mut p: UiParams) -> Result {
         if action("stop", tr!("hud_orders.stop"), if faf { "Esc" } else { "S" }, false) {
             do_stop = true;
         }
+        // Stand your ground: the units kite and give way on their own unless told not to (`sim::tactics`).
+        let tactical: Vec<bool> = units.iter().filter(|u| tactical(&fr, u)).map(|u| u.hold_ground).collect();
+        let holding = !tactical.is_empty() && tactical.iter().all(|h| *h);
+        if !tactical.is_empty() && action("hold", if holding { tr!("hud_orders.hold_ground_on") } else { tr!("hud_orders.hold_ground_off") }, "H", holding) {
+            do_hold = true;
+        }
         // Pause: builders and factories stop working, pumps and radars switch off and cost no energy.
         let pausable = units.iter().any(|u| {
             let d = fr.d(u.def);
@@ -3894,6 +3911,13 @@ pub fn ui_system(mut p: UiParams) -> Result {
     if do_pause && !units.is_empty() {
         let on = !units.iter().all(|u| u.paused);
         out.push(Command::Pause { ids: view.sel.clone(), on });
+    }
+    if do_hold {
+        let mobile: Vec<&Info> = units.iter().copied().filter(|u| tactical(&fr, u)).collect();
+        if !mobile.is_empty() {
+            let on = !mobile.iter().all(|u| u.hold_ground);
+            out.push(Command::HoldGround { ids: mobile.iter().map(|u| u.id).collect(), on });
+        }
     }
     if do_upgrade {
         out.push(Command::Upgrade { ids: view.sel.clone() });

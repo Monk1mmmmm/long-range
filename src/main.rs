@@ -154,7 +154,11 @@ fn load_defs() -> Defs {
 }
 
 /// Headless world with just the simulation.
-fn headless(defs: Defs) -> App {
+fn headless(mut defs: Defs) -> App {
+    // LR_TACTICS=0: units have no tactics of their own (`sim::tactics`), to compare.
+    if std::env::var("LR_TACTICS").as_deref() == Ok("0") {
+        defs.rules.tactics = false;
+    }
     init_headless_pool();
     let mut app = App::new();
     app.insert_resource(defs);
@@ -189,7 +193,7 @@ fn client_ai(world: &mut World, ai: &mut Option<Ai>, last: &mut u32) -> Vec<Comm
 fn icon_sheet(path: &str) {
     use longrange::view::{cursor, icons};
     let defs = load_defs();
-    let orders = ["move", "attack_move", "patrol", "ground", "reclaim", "revive", "capture", "terraform", "load", "unload", "ferry", "assist", "stop", "pause", "resume", "repeat", "upgrade", "mass", "energy", "time", "power", "flag", "dig"];
+    let orders = ["move", "attack_move", "patrol", "ground", "reclaim", "revive", "capture", "terraform", "load", "unload", "ferry", "assist", "stop", "pause", "resume", "repeat", "upgrade", "mass", "energy", "time", "power", "flag", "dig", "hold"];
     let (cell, cols) = (icons::ICON + 8, 12);
     let n0 = defs.units.len() + orders.len();
     let cur0 = (n0 + cols - 1) / cols * cols;
@@ -268,6 +272,9 @@ fn main() {
         }
         if std::env::var("LR_TEST").as_deref() == Ok("apc") {
             return apc_tests(&load_defs());
+        }
+        if std::env::var("LR_TEST").as_deref() == Ok("tactics") {
+            return tactics_tests(&load_defs());
         }
         if std::env::var("LR_TEST").as_deref() == Ok("newunits") {
             return new_unit_tests(&load_defs());

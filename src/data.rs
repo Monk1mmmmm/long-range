@@ -135,6 +135,9 @@ fn cover_grace() -> f32 {
 fn cover_search() -> f32 {
     10.0
 }
+fn tactics_leash() -> f32 {
+    30.0
+}
 fn cover_threat_range() -> f32 {
     100.0
 }
@@ -522,6 +525,12 @@ pub struct Rules {
     pub site_decay_secs: f32,
     #[serde(default = "yes")]
     pub friendly_fire: bool,
+    /// Ground units and ships without orders kite, give way and come back on their own (`sim::tactics`).
+    #[serde(default = "yes")]
+    pub tactics: bool,
+    /// ... never further than this from where they stood.
+    #[serde(default = "tactics_leash")]
+    pub tactics_leash: f32,
     /// Armored units (category `armored`) take this share of a hit on their front, side or rear,
     /// blended by the angle the shot comes in at; the steeper a shell falls, the less the angle
     /// counts (straight down: 1). See `systems::armor_angle`.

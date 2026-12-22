@@ -156,6 +156,7 @@ function orderSd(kind, x, y) {
     case "reclaim": return Math.min(arrow(x, y, 0, -0.7, 0, 0.25, 0.4), tray());
     case "stop": { const a = 0.27, b = 0.65; return poly(x, y, [[-a, -b], [a, -b], [b, -a], [b, a], [a, b], [-a, b], [-b, a], [-b, -a]]); }
     case "pause": return Math.max(Math.abs(Math.abs(x) - 0.3), Math.abs(y) - 0.55) - 0.14;
+    case "hold": return poly(x, y, [[-0.58, -0.62], [0, -0.78], [0.58, -0.62], [0.52, 0.15], [0, 0.8], [-0.52, 0.15]]);
     case "repeat": {
       let d = ring(x, y, 0, 0, 0.5);
       if (x > 0 && y < 0) d = Math.max(d, Math.min(x, -y) * 2);

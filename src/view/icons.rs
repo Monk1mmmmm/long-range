@@ -250,6 +250,8 @@ fn order_sd(kind: &str, x: f32, y: f32) -> f32 {
                 poly(x, y, &[(-a, -b), (a, -b), (b, -a), (b, a), (a, b), (-a, b), (-b, a), (-b, -a)])
             }
             "pause" => (x.abs() - 0.3).abs().max(y.abs() - 0.55) - 0.14,
+            // A shield.
+            "hold" => poly(x, y, &[(-0.58, -0.62), (0.0, -0.78), (0.58, -0.62), (0.52, 0.15), (0.0, 0.8), (-0.52, 0.15)]),
             "resume" => tri(x, y, (-0.4, -0.6), (0.6, 0.0), (-0.4, 0.6)),
             "repeat" => {
                 // A ring with a gap and an arrowhead: "again".
