@@ -2222,6 +2222,13 @@ pub fn ui_system(mut p: UiParams) -> Result {
                 view.mode = Mode::Revive;
             }
             do_hold = jp(KeyCode::KeyH);
+            // Infantry dig in (same preset-independent key as the button).
+            if jp(KeyCode::KeyB) && fr.game.dig_in {
+                let ids: Vec<u32> = fr.selected(view).iter().filter(|u| fr.d(u.def).is_infantry() && !fr.d(u.def).is_structure() && u.host == 0).map(|u| u.id).collect();
+                if !ids.is_empty() {
+                    out.push(Command::Orders { ids, orders: vec![Order::DigIn], queue: shift });
+                }
+            }
             if faf {
                 if jp(KeyCode::KeyQ) {
                     view.mode = Mode::Reclaim;
@@ -3839,7 +3846,7 @@ pub fn ui_system(mut p: UiParams) -> Result {
         // Infantry dig in (on by default): the infantry stop and dig a trench where they stand
         // (Shift: after their other orders).
         let diggers: Vec<u32> = if fr.game.dig_in { units.iter().filter(|u| fr.d(u.def).is_infantry() && !fr.d(u.def).is_structure() && u.host == 0).map(|u| u.id).collect() } else { vec![] };
-        if !diggers.is_empty() && action("dig", tr!("hud_orders.dig_in"), "", false) {
+        if !diggers.is_empty() && action("dig", tr!("hud_orders.dig_in"), "B", false) {
             out.push(Command::Orders { ids: diggers, orders: vec![Order::DigIn], queue: shift });
         }
         if can_reclaim && action("reclaim", tr!("hud_orders.reclaim"), if faf { "Q" } else { "E" }, view.mode == Mode::Reclaim) {
